@@ -258,6 +258,7 @@ export default function App() {
   const [duration, setDuration] = useState<number>(0);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const wasPlayingRef = useRef(false);
+  const isScrubbingRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -300,6 +301,12 @@ export default function App() {
       const barText = barFile ? await barFile.text() : undefined;
       const hrText = hrFile ? await hrFile.text() : undefined;
       const data = await parseCSVData(accText, locText, barText, hrText);
+      console.log('Telemetry loaded:', {
+        merged: data.merged.length,
+        chartData: data.chartData.length,
+        firstPoint: data.chartData[0],
+        lastPoint: data.chartData[data.chartData.length - 1]
+      });
       setTelemetry(data);
     } catch (err) {
       console.error(err);
@@ -309,84 +316,76 @@ export default function App() {
     }
   };
 
-  // Auto trigger removed
-  // useEffect(() => {
-  //   if (accFile && locFile) {
-  //     processDataFiles();
-  //   }
-  // }, [accFile, locFile, barFile, hrFile]);
-
   // Sync loop for Chart and UI only (Throttled)
-  let animationFrameId: number;
-  let lastChartUpdate = 0;
+  useEffect(() => {
+    let animationFrameId: number;
+    let lastChartUpdate = 0;
 
-  const updateMetrics = (time: number) => {
-    if (videoRef.current && !isScrubbingRef.current) {
-      const vt = videoRef.current.currentTime;
-      
-      // Force immediate update when telemetry first loads
-      if (!telemetry) {
-        lastChartUpdate = 0;
-      }
-      
-      if (time - lastChartUpdate > 200) {
-        setVideoTime(vt);
-        setChartTime(vt);
-        if (videoRef.current.duration && duration !== videoRef.current.duration) {
-          setDuration(videoRef.current.duration);
+    const updateMetrics = (time: number) => {
+      if (videoRef.current && !isScrubbingRef.current) {
+        const vt = videoRef.current.currentTime;
+        
+        // Force immediate update when telemetry first loads
+        if (!telemetry) {
+          lastChartUpdate = 0;
         }
-        lastChartUpdate = time;
+        
+        if (time - lastChartUpdate > 200) {
+          setVideoTime(vt);
+          setChartTime(vt);
+          if (videoRef.current.duration && duration !== videoRef.current.duration) {
+            setDuration(videoRef.current.duration);
+          }
+          lastChartUpdate = time;
+        }
       }
-    }
+      animationFrameId = requestAnimationFrame(updateMetrics);
+    };
+
     animationFrameId = requestAnimationFrame(updateMetrics);
-  };
-
-  animationFrameId = requestAnimationFrame(updateMetrics);
-  return () => cancelAnimationFrame(animationFrameId);
-}, [telemetry, syncOffset, isScrubbing, duration]); // Added duration to deps
-
-  const isScrubbingRef = useRef(false);
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [telemetry, syncOffset, isScrubbing, duration]);
 
   const handleScrubChange = (val: number | number[]) => {
-  const newTime = Array.isArray(val) ? val[0] : val;
-  if (newTime === undefined || !isFinite(newTime) || isNaN(newTime)) {
-    return;
-  }
-
-  if (!isScrubbingRef.current) {
-    isScrubbingRef.current = true;
-    setIsScrubbing(true);
-    if (videoRef.current && !videoRef.current.paused) {
-      wasPlayingRef.current = true;
-      videoRef.current.pause();
-      setIsPlaying(false);
-    } else {
-      wasPlayingRef.current = false;
+    const newTime = Array.isArray(val) ? val[0] : val;
+    if (newTime === undefined || !isFinite(newTime) || isNaN(newTime)) {
+      return;
     }
-  }
 
-  setVideoTime(newTime);
-  setChartTime(newTime);
-  if (videoRef.current) {
-    videoRef.current.currentTime = newTime;
-  }
-};
+    if (!isScrubbingRef.current) {
+      isScrubbingRef.current = true;
+      setIsScrubbing(true);
+      if (videoRef.current && !videoRef.current.paused) {
+        wasPlayingRef.current = true;
+        videoRef.current.pause();
+        setIsPlaying(false);
+      } else {
+        wasPlayingRef.current = false;
+      }
+    }
 
-const handleScrubCommit = (val: number | number[]) => {
-  const newTime = Array.isArray(val) ? val[0] : val;
-  isScrubbingRef.current = false;
-  setIsScrubbing(false);
-  
-  if (newTime !== undefined && isFinite(newTime) && !isNaN(newTime)) {
+    setVideoTime(newTime);
+    setChartTime(newTime);
     if (videoRef.current) {
       videoRef.current.currentTime = newTime;
     }
-  }
-  if (videoRef.current && wasPlayingRef.current) {
-    videoRef.current.play();
-    setIsPlaying(true);
-  }
-};
+  };
+
+  const handleScrubCommit = (val: number | number[]) => {
+    const newTime = Array.isArray(val) ? val[0] : val;
+    isScrubbingRef.current = false;
+    setIsScrubbing(false);
+    
+    if (newTime !== undefined && isFinite(newTime) && !isNaN(newTime)) {
+      if (videoRef.current) {
+        videoRef.current.currentTime = newTime;
+      }
+    }
+    if (videoRef.current && wasPlayingRef.current) {
+      videoRef.current.play();
+      setIsPlaying(true);
+    }
+  };
 
   const togglePlay = () => {
     if (videoRef.current) {
@@ -439,7 +438,7 @@ const handleScrubCommit = (val: number | number[]) => {
                 <CardTitle className="text-white">1. Media Source</CardTitle>
               </CardHeader>
               <CardContent>
-                <label className="border-2 border-dashed border-white/20 hover:border-blue-500/50 rounded-xl p-12 flex flex-col items-center justify-center cursor-pointer transition-all bg-white/5 hover:bg-white/10">
+                <label className="border-2 border-dashed border-white/20 hover:border-blue-500/50 rounded-xl p-12 flex flex-col items-center justify-center cursor-pointer transition-all bg-white/5">
                   <UploadCloud className="w-10 h-10 mb-4 text-blue-400" />
                   <span className="text-sm font-medium text-slate-300">
                     Select POV Video (.mp4)
@@ -469,7 +468,7 @@ const handleScrubCommit = (val: number | number[]) => {
                   </p>
                   <input
                     type="file"
-                    className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-500 transition-colors file:cursor-pointer"
+                    className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-500 transition"
                     onChange={(e) => setAccFile(e.target.files?.[0] || null)}
                   />
                 </div>
@@ -479,7 +478,7 @@ const handleScrubCommit = (val: number | number[]) => {
                   </p>
                   <input
                     type="file"
-                    className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-500 transition-colors file:cursor-pointer"
+                    className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-500 transition"
                     onChange={(e) => setLocFile(e.target.files?.[0] || null)}
                   />
                 </div>
@@ -490,7 +489,7 @@ const handleScrubCommit = (val: number | number[]) => {
                   </p>
                   <input
                     type="file"
-                    className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-purple-600 file:text-white hover:file:bg-purple-500 transition-colors file:cursor-pointer"
+                    className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-purple-600 file:text-white hover:file:bg-purple-500 transition"
                     onChange={(e) => setBarFile(e.target.files?.[0] || null)}
                   />
                 </div>
@@ -501,7 +500,7 @@ const handleScrubCommit = (val: number | number[]) => {
                   </p>
                   <input
                     type="file"
-                    className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-red-600 file:text-white hover:file:bg-red-500 transition-colors file:cursor-pointer"
+                    className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-red-600 file:text-white hover:file:bg-red-500 transition"
                     onChange={(e) => setHrFile(e.target.files?.[0] || null)}
                   />
                 </div>
@@ -546,7 +545,7 @@ const handleScrubCommit = (val: number | number[]) => {
                   watermark="RAY-BAN META POV"
                 />
                 {showTrackOverlay && telemetry && (
-                  <div className="absolute top-2 w-48 h-48 pointer-events-auto bg-black/40 backdrop-blur-md rounded-xl overflow-hidden border border-white/10 left-1/2 -translate-x-1/2 md:left-4 md:translate-x-0">
+                  <div className="absolute top-2 w-48 h-48 pointer-events-auto bg-black/40 backdrop-blur-md rounded-xl overflow-hidden border border-white/10 left-1/2 -translate-x-1/2 md:left-4">
                     <TrackPlot3D
                       telemetry={telemetry}
                       chartTime={chartTime}
@@ -668,7 +667,7 @@ const handleScrubCommit = (val: number | number[]) => {
                                       [metric]: pos,
                                     }))
                                   }
-                                  className={`p-2 text-xs rounded-lg border transition-all ${positions[metric as keyof typeof positions] === pos ? "bg-blue-600 border-blue-500 text-white font-semibold accent-glow" : "bg-white/5 border-white/5 text-slate-400 hover:bg-white/10 hover:border-white/20"}`}
+                                  className={`p-2 text-xs rounded-lg border transition-all ${positions[metric as keyof typeof positions] === pos ? "bg-blue-600 border-blue-500 text-white font-semibold" : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10"}`}
                                 >
                                   {pos.split(" ")[0][0] + pos.split(" ")[1][0]}
                                 </button>
