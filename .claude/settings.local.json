@@ -25,7 +25,8 @@
       "Bash(node -e \"const p=JSON.parse\\(require\\('fs'\\).readFileSync\\('/dev/stdin','utf8'\\)\\); console.log\\('peerDeps:', p.peerDependencies\\)\")",
       "Bash(node -e \"const p=require\\('./node_modules/vite-plugin-node-polyfills/package.json'\\); console.log\\('v'+p.version, 'peers:', JSON.stringify\\(p.peerDependencies\\)\\)\")",
       "Bash(npm uninstall *)",
-      "Bash(node -e \"console.log\\(require\\('buffer/'\\).Buffer !== undefined ? 'buffer/ OK' : 'FAIL'\\)\")"
+      "Bash(node -e \"console.log\\(require\\('buffer/'\\).Buffer !== undefined ? 'buffer/ OK' : 'FAIL'\\)\")",
+      "Bash(timeout 8 npx vite --port=3099)"
     ]
   }
 }
