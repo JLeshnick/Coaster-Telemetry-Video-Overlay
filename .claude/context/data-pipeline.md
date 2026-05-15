@@ -2,7 +2,7 @@
 
 ## Overview
 
-CSV files → parsed rows → sensor-specific processing → merge/interpolation → unified 10Hz timeline
+CSV files → parsed rows → sensor fusion (accelerometer + orientation + GPS + barometer) → sensor-specific processing → merge/interpolation → unified 10Hz timeline
 
 Entry point: `src/lib/data-pipeline.ts` → `runPipeline(detectedFiles, videoDuration?, onProgress?)`
 
@@ -103,6 +103,30 @@ gForce = max(0, smooth21(magnitude - baseline) / 9.81 + 1)
 
 **Altitude conversion**: `meters × 3.28084 = feet`
 
+### Stage 3b: Sensor Fusion (`src/lib/sensor-fusion.ts`)
+
+**New stage** that runs after CSV parsing but before `buildTimeline`. Uses IMU dead-reckoning corrected by GPS to produce accurate speed, position, and directional g-forces.
+
+**Why**: GPS at 1Hz severely underreports speed on roller coasters (e.g., 37 mph GPS vs 73 mph actual for Lightning Rod). The accelerometer captures true forces at 100Hz.
+
+**Algorithm**:
+1. **Bias estimation**: averages world-frame acceleration during static periods (GPS speed < 0.5 m/s)
+2. **Body-to-world rotation**: uses iOS AHRS quaternions from `Orientation.csv` (qw, qx, qy, qz) to rotate calibrated accelerometer (gravity-subtracted) to earth frame via `quatConjugate(q)`
+3. **Low-pass filter**: 2Hz cutoff EMA removes phone vibration noise (10-50Hz) while preserving real coaster forces (<2Hz)
+4. **3D velocity integration**: trapezoidal integration of filtered world-frame acceleration
+5. **Barometer vertical constraint**: replaces integrated vz with barometer-derived vertical velocity (central difference, 5-sample window)
+6. **Adaptive GPS correction**: at each GPS fix, blends speed toward GPS with speed/accuracy-dependent alpha (0.9 at low speed/good accuracy, 0.15 at high speed)
+7. **Running bias update**: estimates residual accelerometer bias from speed error at each GPS correction
+8. **Friction-decay speed cap**: during GPS gaps, caps speed at `peakCorrectedSpeed * exp(-0.028 * timeSincePeak)` to prevent drift runaway
+9. **Position integration**: integrates velocity for 3D track, with GPS position soft-corrections
+10. **Directional g-force**: decomposes world-frame acceleration into longitudinal (along travel), lateral (perpendicular), and vertical components
+
+**Output**: `FusedPoint[]` at 100Hz containing speed (mph), groundSpeed, velocity components, position, and directional g-forces.
+
+**Fallback**: if Orientation.csv is missing or has no quaternion data, returns null → pipeline falls back to GPS-only speed (existing behavior).
+
+**Math utilities** in `src/lib/quaternion.ts`: `rotateVec3`, `quatConjugate`, `quatNormalize`, `slerp`.
+
 ### Stage 4: Merge & Interpolation (`src/lib/interpolation.ts`)
 
 Creates a unified `TelemetryFrame[]` at 10Hz (100ms steps).
@@ -110,9 +134,9 @@ Creates a unified `TelemetryFrame[]` at 10Hz (100ms steps).
 ```typescript
 interface TelemetryFrame {
   t: number;
-  speed: number | null;
+  speed: number | null;         // fused speed preferred, falls back to GPS
   gForce: number | null;
-  altitude: number | null;  // barometer preferred, falls back to GPS
+  altitude: number | null;      // barometer preferred, falls back to GPS
   heartRate: number | null;
   roll: number | null;
   pitch: number | null;
@@ -121,15 +145,24 @@ interface TelemetryFrame {
   dbfs: number | null;
   angularVelocity: number | null;
   heading: number | null;
-  trackX: number | null;
+  trackX: number | null;        // fused position preferred, falls back to GPS
   trackY: number | null;
   trackZ: number | null;
+  lateralG: number | null;      // from sensor fusion (side-to-side)
+  longitudinalG: number | null; // from sensor fusion (fore-aft)
+  verticalG: number | null;     // from sensor fusion (up-down, 1G = baseline)
 }
 ```
 
 Binary search + linear interpolation for each metric at each time step.  
 Null when no sensor data covers that window.  
 Duration capped at `min(videoDuration, maxSensorTime, 7200s)`.
+
+**Fused data priority**: When `fusedData` is present (sensor fusion succeeded):
+- `speed` → from fusedData (not GPS)
+- `trackX/Y/Z` → from fusedData positions (not GPS lat/lon)
+- `lateralG/longitudinalG/verticalG` → from fusedData
+- Track points built from fused positions (100Hz, downsampled to ~10Hz for rendering)
 
 ### Stage 5: Chart Downsampling
 
@@ -138,7 +171,9 @@ Stored as `chartData: ChartPoint[]` (subset of TelemetryFrame fields).
 
 ### Stage 6: Track Points (3D Map)
 
-GPS `LocationPoint[]` kept at full resolution, then cleaned in three steps:
+**When sensor fusion is available**: Fused positions (100Hz) are downsampled to ~10Hz, then proximity-deduped at 0.3m threshold. These positions are already smooth (LP-filtered acceleration integrated into velocity integrated into position), so no Gaussian smoothing is needed.
+
+**Fallback (no sensor fusion)**: GPS `LocationPoint[]` kept at full resolution, then cleaned in three steps:
 
 1. **Outlier rejection** (`rejectGPSOutliers`): drops any point where the implied ground speed to the next point exceeds 100 m/s (~224 mph). Removes the worst zig-zags from bad GPS readings.
 2. **Gaussian smoothing** (`gaussianSmooth`, sigma=2.5 pts ≈ 0.7s at 3-4Hz): independently smooths X, Y, Z coordinates. Removes random GPS noise while preserving turns, climbs, and drops. Speed/gForce values are **not** smoothed.

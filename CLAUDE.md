@@ -22,10 +22,12 @@ Before making changes, read the relevant context file:
 - **Type check**: `npm run lint` (runs `tsc --noEmit`)
 - **Path alias**: `@/` maps to `src/` (configured in `tsconfig.json` and `vite.config.ts`)
 - **Sensor data**: Coaster Logger iOS app exports ~20 CSV files; app uses 11 of them (including both GPS files)
+- **Sensor fusion**: `sensor-fusion.ts` integrates 100Hz accelerometer data (rotated to world-frame via iOS AHRS quaternions from Orientation.csv) to derive accurate speed. GPS alone at 1Hz underreports by ~50% on fast coasters. Uses adaptive complementary filter for drift correction, 2Hz LP filter for vibration rejection, barometer for vertical velocity constraint, and friction-decay cap during GPS gaps.
 - **Dual GPS merging**: `file-detection.ts` detects `WatchLocation.csv` as `location` (primary, ~3 Hz) AND `Location.csv` as `locationPhone` (secondary, ~1 Hz). `data-pipeline.ts` time-aligns both using `epochSeconds` from each `ParsedCSV`, then merges + deduplicates before calling `processLocation` once. This gives a denser, more accurate GPS track.
 - **WatchLocation mixed-format bug**: WatchLocation.csv has rows in two formats — Type A with nanosecond `seconds_elapsed` and Type B with pre-converted seconds. `csv-parser.ts` detects this **per-row** (not globally) so only Type A rows are divided by 1e9. The global-min approach caused all pre-converted rows to collapse to t≈0.
-- **GPS track smoothing**: `interpolation.ts` applies outlier rejection (>100 m/s implied speed), Gaussian smoothing (sigma=2.5 on X/Y/Z), and proximity dedup (>0.5m) to `trackPoints` before Plotly renders them. Speed/gForce values are not smoothed.
+- **GPS track smoothing**: When sensor fusion is unavailable, `interpolation.ts` applies outlier rejection (>100 m/s implied speed), Gaussian smoothing (sigma=2.5 on X/Y/Z), and proximity dedup (>0.5m) to `trackPoints`. When sensor fusion IS available, fused positions (100Hz, already smooth) are used directly for the 3D track.
 - **Telemetry timeline**: All sensors are interpolated to a unified 10Hz array (`TelemetryFrame[]`)
+- **Directional g-forces**: `sensor-fusion.ts` decomposes world-frame acceleration into lateral G (side-to-side), longitudinal G (braking/acceleration), and vertical G (airtime/positive-G). Available as `lateralG`, `longitudinalG`, `verticalG` in TelemetryFrame.
 - **Sync offset**: `telemetryTime = videoCurrentTime - syncOffset` (stored in `usePlaybackStore`)
 - **Portrait video support**: `VideoPlayer` uses an `inline-block` container (no fixed aspect ratio) so the container shrinks to the video's natural rendered size. `HUDLayer absolute inset-0` then covers exactly the video — no black bars for any orientation.
 - **Plotly polyfill**: `buffer` npm package + `resolve.alias` maps `buffer/` → the buffer package. `optimizeDeps.include: ['plotly.js']` forces esbuild pre-bundling. `define: { global: 'globalThis' }` covers any remaining global refs. Always `import Plotly from 'plotly.js-dist-min'` — never `window.Plotly`. Do NOT use `vite-plugin-node-polyfills` — it causes a blank-screen runtime error.
@@ -38,6 +40,8 @@ Before making changes, read the relevant context file:
 - `src/App.tsx` — thin shell, just renders `<AppShell />`
 - `src/components/layout/AppShell.tsx` — workflow state machine (upload → sync → play) + overall layout
 - `src/lib/data-pipeline.ts` — main orchestrator for CSV → telemetry pipeline
+- `src/lib/sensor-fusion.ts` — IMU sensor fusion algorithm (accel + orientation + GPS → accurate speed)
+- `src/lib/quaternion.ts` — quaternion math utilities (rotation, SLERP, conjugate)
 - `src/stores/` — all 6 Zustand stores
 
 ## Workflow Steps

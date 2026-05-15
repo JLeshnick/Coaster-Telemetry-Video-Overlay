@@ -107,7 +107,7 @@ State:
 
 interface HUDWidget {
   id: string                       // random ID
-  metric: MetricKey                // 'speed' | 'gForce' | etc.
+  metric: MetricKey                // 'speed' | 'gForce' | 'lateralG' | 'longitudinalG' | 'verticalG' | etc.
   type: WidgetType                 // 'gauge' | 'readout' | 'sparkline' | 'orientation'
   anchor: WidgetAnchor             // 'top-left' | 'mid-center' | 'bottom-right' | etc.
   visible: boolean

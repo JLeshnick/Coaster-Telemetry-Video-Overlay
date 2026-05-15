@@ -89,6 +89,30 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     defaultColor: '#60a5fa',
     defaultWidgetType: 'readout',
   },
+  lateralG: {
+    key: 'lateralG',
+    label: 'Lateral G',
+    unit: 'G',
+    defaultMax: 4,
+    defaultColor: '#fb923c',
+    defaultWidgetType: 'gauge',
+  },
+  longitudinalG: {
+    key: 'longitudinalG',
+    label: 'Long. G',
+    unit: 'G',
+    defaultMax: 5,
+    defaultColor: '#facc15',
+    defaultWidgetType: 'gauge',
+  },
+  verticalG: {
+    key: 'verticalG',
+    label: 'Vert. G',
+    unit: 'G',
+    defaultMax: 5,
+    defaultColor: '#c084fc',
+    defaultWidgetType: 'gauge',
+  },
 };
 
 export const ANCHOR_POSITIONS: Record<WidgetAnchor, string> = {

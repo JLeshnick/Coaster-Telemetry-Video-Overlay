@@ -5,6 +5,7 @@ import {
   processGravity, processMicrophone, processMagnetometer,
 } from './metrics';
 import { buildTimeline } from './interpolation';
+import { fuseSensors } from './sensor-fusion';
 import type { DetectedFile, ProcessedTelemetry, RawRow, SensorType } from './types';
 
 type ProgressCallback = (progress: number, message: string) => void;
@@ -106,10 +107,21 @@ export async function runPipeline(
   const mic      = parsed.microphone    ? processMicrophone(parsed.microphone.rows)       : [];
   const mag      = parsed.magnetometer  ? processMagnetometer(parsed.magnetometer.rows)   : [];
 
-  onProgress?.(85, 'Building unified timeline...');
+  onProgress?.(80, 'Running sensor fusion...');
+
+  const fusedData = (parsed.orientation && parsed.accelerometer)
+    ? fuseSensors({
+        accelRows: parsed.accelerometer.rows,
+        orientRows: parsed.orientation.rows,
+        locationRows,
+        baroRows: parsed.barometer?.rows ?? [],
+      })
+    : null;
+
+  onProgress?.(90, 'Building unified timeline...');
 
   const { timeline, chartData, trackPoints, duration } = buildTimeline(
-    { accel, location, baro, hr, gyro, orient, gravity, mic, mag },
+    { accel, location, baro, hr, gyro, orient, gravity, mic, mag, fusedData },
     videoDuration,
   );
 

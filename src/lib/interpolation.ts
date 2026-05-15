@@ -4,6 +4,7 @@ import type {
   AccelPoint, LocationPoint, BaroPoint, HRPoint,
   GyroPoint, OrientPoint, GravityPoint, MicPoint, MagPoint,
 } from './metrics';
+import type { FusedPoint } from './sensor-fusion';
 
 // Linear interpolation between two sorted arrays at a given time t
 function interp(
@@ -76,6 +77,7 @@ export interface MergeInputs {
   gravity: GravityPoint[];
   mic: MicPoint[];
   mag: MagPoint[];
+  fusedData?: FusedPoint[] | null;
 }
 
 export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
@@ -84,9 +86,12 @@ export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
   trackPoints: TrackPoint[];
   duration: number;
 } {
+  const { fusedData } = inputs;
+
   const allTimes = [
     ...inputs.accel, ...inputs.location, ...inputs.baro, ...inputs.hr,
     ...inputs.gyro, ...inputs.orient, ...inputs.gravity, ...inputs.mic, ...inputs.mag,
+    ...(fusedData ?? []),
   ].map((p) => p.t);
 
   if (!allTimes.length) {
@@ -108,9 +113,37 @@ export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
     const gpsAlt = interp(inputs.location, t, (p) => (p as LocationPoint).altitude);
     const altitude = baroAlt ?? gpsAlt;
 
+    // Speed: prefer fused, fall back to GPS
+    const fusedSpeed = fusedData
+      ? interp(fusedData, t, (p) => (p as FusedPoint).speed)
+      : null;
+    const gpsSpeed = interp(inputs.location, t, (p) => (p as LocationPoint).speed);
+
+    // Track position: prefer fused, fall back to GPS
+    const fusedTrackX = fusedData
+      ? interp(fusedData, t, (p) => (p as FusedPoint).posX)
+      : null;
+    const fusedTrackY = fusedData
+      ? interp(fusedData, t, (p) => (p as FusedPoint).posY)
+      : null;
+    const fusedTrackZ = fusedData
+      ? interp(fusedData, t, (p) => (p as FusedPoint).posZ)
+      : null;
+
+    // Directional g-forces from fused data
+    const lateralG = fusedData
+      ? interp(fusedData, t, (p) => (p as FusedPoint).lateralG)
+      : null;
+    const longitudinalG = fusedData
+      ? interp(fusedData, t, (p) => (p as FusedPoint).longitudinalG)
+      : null;
+    const verticalG = fusedData
+      ? interp(fusedData, t, (p) => (p as FusedPoint).verticalG)
+      : null;
+
     timeline[i] = {
       t,
-      speed: interp(inputs.location, t, (p) => (p as LocationPoint).speed),
+      speed: fusedSpeed ?? gpsSpeed,
       gForce: interp(inputs.accel, t, (p) => (p as AccelPoint).gForce),
       altitude,
       heartRate: interp(inputs.hr, t, (p) => (p as HRPoint).bpm),
@@ -121,9 +154,12 @@ export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
       dbfs: interp(inputs.mic, t, (p) => (p as MicPoint).dbfs),
       angularVelocity: interp(inputs.gyro, t, (p) => (p as GyroPoint).angularVelocity),
       heading: interp(inputs.mag, t, (p) => (p as MagPoint).heading),
-      trackX: interp(inputs.location, t, (p) => (p as LocationPoint).trackX),
-      trackY: interp(inputs.location, t, (p) => (p as LocationPoint).trackY),
-      trackZ: altitude,
+      trackX: fusedTrackX ?? interp(inputs.location, t, (p) => (p as LocationPoint).trackX),
+      trackY: fusedTrackY ?? interp(inputs.location, t, (p) => (p as LocationPoint).trackY),
+      trackZ: fusedTrackZ != null ? (fusedTrackZ * 3.28084) : altitude,
+      lateralG,
+      longitudinalG,
+      verticalG,
     };
   }
 
@@ -136,48 +172,78 @@ export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
       t: f.t, speed: f.speed, gForce: f.gForce, altitude: f.altitude,
       heartRate: f.heartRate, roll: f.roll, pitch: f.pitch,
       leanAngle: f.leanAngle, dbfs: f.dbfs,
+      lateralG: f.lateralG, longitudinalG: f.longitudinalG, verticalG: f.verticalG,
     });
   }
 
-  // Build track points from location data (full resolution)
-  const rawTrackPoints: TrackPoint[] = inputs.location.map((p) => {
-    const t = p.t;
-    const gForce = interp(inputs.accel, t, (a) => (a as AccelPoint).gForce);
-    return {
-      x: p.trackX, y: p.trackY,
-      z: interp(inputs.baro, t, (b) => (b as BaroPoint).altitude) ?? p.altitude,
-      t, speed: p.speed, gForce,
-    };
-  });
+  // Build track points
+  let trackPoints: TrackPoint[];
 
-  // 1. Reject outliers: drop points implying ground speed > 100 m/s (~224 mph)
-  const noOutliers = rejectGPSOutliers(rawTrackPoints);
+  if (fusedData && fusedData.length > 0) {
+    // Use fused position data (100 Hz) — much denser than GPS
+    // Downsample to ~10 Hz for rendering performance
+    const fusedStride = Math.max(1, Math.round(fusedData.length / (duration * 10)));
+    const rawFused: TrackPoint[] = [];
+    for (let i = 0; i < fusedData.length; i += fusedStride) {
+      const fp = fusedData[i];
+      rawFused.push({
+        x: fp.posX,
+        y: fp.posY,
+        z: fp.posZ * 3.28084, // meters → feet for display consistency
+        t: fp.t,
+        speed: fp.speed,
+        gForce: interp(inputs.accel, fp.t, (a) => (a as AccelPoint).gForce),
+      });
+    }
 
-  // 2. Gaussian smooth X, Y, Z coordinates independently (sigma=2.5 pts ≈ 0.7s at 3-4 Hz)
-  //    This removes GPS noise while preserving the overall track shape.
-  //    Speed and gForce values are NOT smoothed (they feed the HUD gauges directly).
-  const sigma = 2.5;
-  const smoothX = gaussianSmooth(noOutliers.map((p) => p.x), sigma);
-  const smoothY = gaussianSmooth(noOutliers.map((p) => p.y), sigma);
-  const smoothZ = gaussianSmooth(noOutliers.map((p) => p.z), sigma);
+    // Proximity dedup for fused track (0.3m threshold — fused is already smooth)
+    const FUSED_MIN_DIST_SQ = 0.09;
+    trackPoints = rawFused.length ? [rawFused[0]] : [];
+    for (let i = 1; i < rawFused.length; i++) {
+      const prev = trackPoints[trackPoints.length - 1];
+      const curr = rawFused[i];
+      const dx = curr.x - prev.x;
+      const dy = curr.y - prev.y;
+      if (dx * dx + dy * dy >= FUSED_MIN_DIST_SQ) {
+        trackPoints.push(curr);
+      }
+    }
+  } else {
+    // Fallback: GPS-only track with smoothing (original behavior)
+    const rawTrackPoints: TrackPoint[] = inputs.location.map((p) => {
+      const t = p.t;
+      const gForce = interp(inputs.accel, t, (a) => (a as AccelPoint).gForce);
+      return {
+        x: p.trackX, y: p.trackY,
+        z: interp(inputs.baro, t, (b) => (b as BaroPoint).altitude) ?? p.altitude,
+        t, speed: p.speed, gForce,
+      };
+    });
 
-  const smoothed: TrackPoint[] = noOutliers.map((p, i) => ({
-    ...p,
-    x: smoothX[i],
-    y: smoothY[i],
-    z: smoothZ[i],
-  }));
+    const noOutliers = rejectGPSOutliers(rawTrackPoints);
 
-  // 3. Proximity dedup: skip consecutive points closer than 0.5 m in XY
-  const MIN_DIST_SQ = 0.25;
-  const trackPoints: TrackPoint[] = smoothed.length ? [smoothed[0]] : [];
-  for (let i = 1; i < smoothed.length; i++) {
-    const prev = trackPoints[trackPoints.length - 1];
-    const curr = smoothed[i];
-    const dx = curr.x - prev.x;
-    const dy = curr.y - prev.y;
-    if (dx * dx + dy * dy >= MIN_DIST_SQ) {
-      trackPoints.push(curr);
+    const sigma = 2.5;
+    const smoothX = gaussianSmooth(noOutliers.map((p) => p.x), sigma);
+    const smoothY = gaussianSmooth(noOutliers.map((p) => p.y), sigma);
+    const smoothZ = gaussianSmooth(noOutliers.map((p) => p.z), sigma);
+
+    const smoothed: TrackPoint[] = noOutliers.map((p, i) => ({
+      ...p,
+      x: smoothX[i],
+      y: smoothY[i],
+      z: smoothZ[i],
+    }));
+
+    const MIN_DIST_SQ = 0.25;
+    trackPoints = smoothed.length ? [smoothed[0]] : [];
+    for (let i = 1; i < smoothed.length; i++) {
+      const prev = trackPoints[trackPoints.length - 1];
+      const curr = smoothed[i];
+      const dx = curr.x - prev.x;
+      const dy = curr.y - prev.y;
+      if (dx * dx + dy * dy >= MIN_DIST_SQ) {
+        trackPoints.push(curr);
+      }
     }
   }
 
