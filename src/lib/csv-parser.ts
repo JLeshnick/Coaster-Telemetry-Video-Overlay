@@ -110,17 +110,15 @@ export function parseCSV(file: File): Promise<ParsedCSV> {
             // Type B rows with already-converted seconds stay unchanged
           }
         } else {
-          // All rows are pre-converted seconds; normalize to start at 0.
-          // Capture Unix epoch from the 'time' column of the first row if available.
+          // Sensor Logger's seconds_elapsed is relative to the recording start button
+          // press for ALL sensors. Preserve this common reference — do NOT independently
+          // zero each file (that would lose cross-sensor alignment).
+          // Only capture epochSeconds for GPS time-alignment purposes.
           if (hasTime) {
             const firstTime = rows[0]['time'] as number;
             if (Math.abs(firstTime) >= NANOSEC_THRESHOLD) {
               epochSeconds = firstTime / 1e9;
             }
-          }
-          const firstElapsed = rows[0].seconds_elapsed as number;
-          if (firstElapsed !== 0 && Math.abs(firstElapsed) < 1e9) {
-            for (const r of rows) r.seconds_elapsed = (r.seconds_elapsed as number) - firstElapsed;
           }
         }
 

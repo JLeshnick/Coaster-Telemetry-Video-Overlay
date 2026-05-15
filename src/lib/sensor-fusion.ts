@@ -400,13 +400,21 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
           vy *= capScale;
         }
 
-        // Floor: if altitude dropped significantly, speed MUST be at least
-        // 60% of energy-based speed (prevents GPS from over-suppressing)
-        const energyFloor = energySpeed * 0.6;
-        if (currentSpeed < energyFloor && altDrop > 5) {
-          const boostScale = energyFloor / Math.max(currentSpeed, 0.1);
-          vx *= boostScale;
-          vy *= boostScale;
+        // Floor: only apply when altitude is ACTIVELY dropping (not on brake run).
+        // The floor prevents GPS from suppressing speed below physics during descents.
+        // Do NOT apply when: altitude is flat/rising (brake run) or GPS confirms low speed.
+        const currentVzForFloor = interpBaroVz(baroVz, t);
+        const isDescending = currentVzForFloor !== null && currentVzForFloor < -1;
+        const gpsConfirmsLow = gpsIdx < gpsFixes.length &&
+          gpsFixes[gpsIdx].speed < 5 && Math.abs(gpsFixes[gpsIdx].t - t) < 3;
+
+        if (isDescending && !gpsConfirmsLow && altDrop > 5) {
+          const energyFloor = energySpeed * 0.6;
+          if (currentSpeed < energyFloor) {
+            const boostScale = energyFloor / Math.max(currentSpeed, 0.1);
+            vx *= boostScale;
+            vy *= boostScale;
+          }
         }
       }
     }
