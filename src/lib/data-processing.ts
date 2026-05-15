@@ -44,16 +44,28 @@ export function parseCSVData(
       // Helper to extract time
       const getTime = (row: any) => {
         let val;
-        // normKeys might be just 'time', 'loggingtime', 'timestamp', 'secondselapsed'
+        // normKeys might be just 'time', 'loggingtime', 'timestamp', 'seconds_elapsed'
         if (row['time'] !== undefined) val = row['time'];
         else if (row['loggingtime'] !== undefined) val = row['loggingtime'];
         else if (row['timestamp'] !== undefined) val = row['timestamp'];
+        else if (row['seconds_elapsed'] !== undefined) val = row['seconds_elapsed'];
         else if (row['secondselapsed'] !== undefined) val = row['secondselapsed'];
         else val = Object.values(row)[0];
         
         let t = Number(val);
         if (isNaN(t) && typeof val === 'string') {
-           t = new Date(val).getTime() / 1000;
+           if (val.includes(':')) {
+             const parts = val.split(':').map(Number);
+             if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+               t = parts[0] * 60 + parts[1];
+             } else if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+               t = parts[0] * 3600 + parts[1] * 60 + parts[2];
+             } else {
+               t = new Date(val).getTime() / 1000;
+             }
+           } else {
+             t = new Date(val).getTime() / 1000;
+           }
         }
 
         if (isNaN(t)) {

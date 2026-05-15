@@ -53,8 +53,10 @@ const TelemetryChart = React.memo(
           >
             <XAxis
               dataKey="t"
+              type="number"
+              domain={["dataMin", "dataMax"]}
               tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 10 }}
-              tickFormatter={(val) => Number(val).toFixed(1) + "s"}
+              tickFormatter={(val) => Number(val).toFixed(0) + "s"}
             />
             <YAxis
               yAxisId="left"
@@ -320,7 +322,7 @@ export default function App() {
     let lastChartUpdate = 0;
 
     const updateMetrics = (time: number) => {
-      if (videoRef.current && !isScrubbing) {
+      if (videoRef.current && !isScrubbingRef.current) {
         const vt = videoRef.current.currentTime;
         
         // Only update App state for videoTime and chartTime at a lower frequency
@@ -328,6 +330,9 @@ export default function App() {
         if (time - lastChartUpdate > 200) {
           setVideoTime(vt);
           setChartTime(vt);
+          if (videoRef.current.duration && duration !== videoRef.current.duration) {
+              setDuration(videoRef.current.duration);
+          }
           lastChartUpdate = time;
         }
       }
@@ -590,12 +595,14 @@ export default function App() {
                       variant="outline"
                       className="font-mono text-blue-400 bg-blue-500/10 border-blue-500/30"
                     >
-                      Offset: {syncOffset.toFixed(2)}s
+                      Offset: {syncOffset.toFixed(2)}s | Pts: {telemetry.chartData.length} (MaxT: {telemetry.chartData[telemetry.chartData.length-1]?.t.toFixed(1)}s)
                     </Badge>
                   </div>
-                  <p className="text-xs text-white/40 uppercase tracking-widest mt-2">
-                    1. Pause video at landmark. 2. Click corresponding peak on
-                    chart to sync.
+                  <p className="text-xs text-white/40 uppercase tracking-widest mt-2 flex flex-wrap gap-2">
+                    <span>1. Pause video at landmark. 2. Click corresponding peak on chart to sync.</span>
+                    <span className="text-orange-300 ml-auto">
+                      Diag: Acc={telemetry.accel.length} Loc={telemetry.loc.length} Bar={telemetry.baro.length} Hr={telemetry.hr.length}
+                    </span>
                   </p>
                 </CardHeader>
                 <CardContent className="h-64 min-h-[256px]">
