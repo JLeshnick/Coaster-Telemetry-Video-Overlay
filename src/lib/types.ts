@@ -1,0 +1,127 @@
+export type SensorType =
+  | 'accelerometer'
+  | 'location'
+  | 'barometer'
+  | 'heartRate'
+  | 'gyroscope'
+  | 'orientation'
+  | 'gravity'
+  | 'microphone'
+  | 'magnetometer'
+  | 'metadata';
+
+export type MetricKey =
+  | 'speed'
+  | 'gForce'
+  | 'altitude'
+  | 'heartRate'
+  | 'roll'
+  | 'pitch'
+  | 'yaw'
+  | 'leanAngle'
+  | 'dbfs'
+  | 'angularVelocity'
+  | 'heading';
+
+export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation';
+
+export type WidgetAnchor =
+  | 'top-left'
+  | 'top-center'
+  | 'top-right'
+  | 'mid-left'
+  | 'mid-center'
+  | 'mid-right'
+  | 'bottom-left'
+  | 'bottom-center'
+  | 'bottom-right';
+
+export type WorkflowStep = 'upload' | 'sync' | 'play';
+
+export interface HUDWidget {
+  id: string;
+  metric: MetricKey;
+  type: WidgetType;
+  anchor: WidgetAnchor;
+  visible: boolean;
+  color: string;
+  maxValue: number;
+  size: 'sm' | 'md' | 'lg';
+}
+
+// Raw parsed row from a CSV file (before processing)
+export interface RawRow {
+  seconds_elapsed: number;
+  [key: string]: number | string;
+}
+
+// One frame in the unified 10Hz timeline
+export interface TelemetryFrame {
+  t: number;
+  speed: number | null;
+  gForce: number | null;
+  altitude: number | null;
+  heartRate: number | null;
+  roll: number | null;
+  pitch: number | null;
+  yaw: number | null;
+  leanAngle: number | null;
+  dbfs: number | null;
+  angularVelocity: number | null;
+  heading: number | null;
+  trackX: number | null;
+  trackY: number | null;
+  trackZ: number | null;
+}
+
+// Downsampled point for chart rendering
+export interface ChartPoint {
+  t: number;
+  speed: number | null;
+  gForce: number | null;
+  altitude: number | null;
+  heartRate: number | null;
+  roll: number | null;
+  pitch: number | null;
+  leanAngle: number | null;
+  dbfs: number | null;
+}
+
+// 3D track point for the Plotly map
+export interface TrackPoint {
+  x: number;
+  y: number;
+  z: number;
+  t: number;
+  speed: number | null;
+  gForce: number | null;
+}
+
+export interface ProcessedTelemetry {
+  timeline: TelemetryFrame[];
+  chartData: ChartPoint[];
+  trackPoints: TrackPoint[];
+  duration: number;
+  sensorCoverage: Partial<Record<SensorType, number>>;
+}
+
+export interface DetectedFile {
+  sensor: SensorType;
+  file: File;
+  rowCount?: number;
+}
+
+export interface SyncPoint {
+  videoTime: number;
+  dataTime: number;
+  label: string;
+}
+
+export interface MetricDef {
+  key: MetricKey;
+  label: string;
+  unit: string;
+  defaultMax: number;
+  defaultColor: string;
+  defaultWidgetType: WidgetType;
+}

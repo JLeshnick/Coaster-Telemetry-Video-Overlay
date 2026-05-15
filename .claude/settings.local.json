@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd C:\\\\Users\\\\jleshnick\\\\Coaster-Telemetry-Video-Overlay *)",
+      "Bash(npm run *)",
+      "Bash(npx tsc *)",
+      "Bash(npx -y typescript --noEmit)",
+      "Bash(npm install *)",
+      "Bash(npx shadcn@latest add button card slider badge tabs switch select tooltip separator checkbox dialog scroll-area dropdown-menu label --yes)",
+      "Bash(del src\\\\components\\\\HUDOverlay.tsx src\\\\lib\\\\data-processing.ts)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000)",
+      "Bash(pkill -f \"vite\")",
+      "Bash(taskkill /F /IM node.exe)",
+      "PowerShell(Get-Process *)",
+      "Bash(grep -v \"speed$\\\\|,-1$\" \"C:\\\\Users\\\\jleshnick\\\\Downloads\\\\2026-05-11_14-18-28_Lighting_Rod\\\\Location.csv\")",
+      "Bash(PowerShell -Command \"Get-Content 'C:\\\\Users\\\\jleshnick\\\\Downloads\\\\2026-05-11_14-18-28_Lighting_Rod\\\\Location.csv' | Select-String -NotMatch ',-1$' | Select-Object -First 10\")",
+      "Bash(PowerShell *)",
+      "PowerShell(Import-Csv *)"
+    ]
+  }
+}

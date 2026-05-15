@@ -1,0 +1,51 @@
+import { create } from 'zustand';
+
+interface PlaybackState {
+  currentTime: number;
+  duration: number;
+  isPlaying: boolean;
+  playbackRate: number;
+  syncOffset: number;
+  isScrubbing: boolean;
+
+  // Derived: telemetry time = currentTime - syncOffset
+  getTelemetryTime: () => number;
+
+  setCurrentTime: (t: number) => void;
+  setDuration: (d: number) => void;
+  setPlaying: (p: boolean) => void;
+  setPlaybackRate: (r: number) => void;
+  setSyncOffset: (offset: number) => void;
+  adjustSyncOffset: (delta: number) => void;
+  setIsScrubbing: (s: boolean) => void;
+  reset: () => void;
+}
+
+export const usePlaybackStore = create<PlaybackState>((set, get) => ({
+  currentTime: 0,
+  duration: 0,
+  isPlaying: false,
+  playbackRate: 1,
+  syncOffset: 0,
+  isScrubbing: false,
+
+  getTelemetryTime: () => {
+    const { currentTime, syncOffset } = get();
+    return Math.max(0, currentTime - syncOffset);
+  },
+
+  setCurrentTime: (currentTime) => set({ currentTime }),
+  setDuration: (duration) => set({ duration }),
+  setPlaying: (isPlaying) => set({ isPlaying }),
+  setPlaybackRate: (playbackRate) => set({ playbackRate }),
+
+  setSyncOffset: (syncOffset) => set({ syncOffset }),
+
+  adjustSyncOffset: (delta) =>
+    set((s) => ({ syncOffset: Math.round((s.syncOffset + delta) * 1000) / 1000 })),
+
+  setIsScrubbing: (isScrubbing) => set({ isScrubbing }),
+
+  reset: () =>
+    set({ currentTime: 0, duration: 0, isPlaying: false, syncOffset: 0, isScrubbing: false }),
+}));
