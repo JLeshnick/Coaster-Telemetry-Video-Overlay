@@ -150,4 +150,11 @@ Themes use `[data-theme="xxx"]` on `<html>` with CSS custom properties (`--t-pri
 All file reading uses browser APIs. The video is loaded via `URL.createObjectURL(file)`. CSVs are parsed by PapaParse. Video export uses `canvas.captureStream()` + `MediaRecorder`.
 
 ### Plotly + Vite Polyfill
-Plotly.js requires Node.js built-ins (`buffer`, `process`). `vite-plugin-node-polyfills` is configured in `vite.config.ts` to provide these in the browser. Plotly is imported as an ES module (`import Plotly from 'plotly.js'`) — **do not use `window.Plotly`** as it won't exist in this setup.
+Plotly.js uses `require('buffer/').Buffer` (CommonJS Node.js built-in). Fix in `vite.config.ts`:
+- `resolve.alias: { 'buffer/': path.resolve('node_modules/buffer/') }` — maps the trailing-slash require to the browser-compatible `buffer` npm package
+- `optimizeDeps.include: ['plotly.js']` — forces Vite to pre-bundle Plotly with esbuild (which handles CommonJS better than Rollup)
+- `define: { global: 'globalThis' }` — covers any remaining `global.xxx` usage
+
+**Do NOT use `vite-plugin-node-polyfills`** — it causes a blank-screen runtime error by interfering with React's `process.env.NODE_ENV` detection.
+
+Plotly is imported as an ES module (`import Plotly from 'plotly.js'`) — **never use `window.Plotly`** as it doesn't exist with ES module bundling.

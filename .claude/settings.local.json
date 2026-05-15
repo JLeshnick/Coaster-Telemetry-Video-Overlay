@@ -18,7 +18,14 @@
       "PowerShell(Import-Csv *)",
       "Bash(git add *)",
       "Bash(git commit -m ' *)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(python3 -c \"import sys,json; p=json.load\\(sys.stdin\\); print\\('exports:', list\\(p.get\\('exports',{}\\).keys\\(\\)\\)[:10]\\)\")",
+      "Bash(node -e \"const p=require\\('./node_modules/shadcn/package.json'\\); console.log\\('exports:', Object.keys\\(p.exports||{}\\).slice\\(0,10\\)\\)\")",
+      "Bash(node -e \"console.log\\(require\\('./node_modules/vite-plugin-node-polyfills/package.json'\\).version\\)\")",
+      "Bash(node -e \"const p=JSON.parse\\(require\\('fs'\\).readFileSync\\('/dev/stdin','utf8'\\)\\); console.log\\('peerDeps:', p.peerDependencies\\)\")",
+      "Bash(node -e \"const p=require\\('./node_modules/vite-plugin-node-polyfills/package.json'\\); console.log\\('v'+p.version, 'peers:', JSON.stringify\\(p.peerDependencies\\)\\)\")",
+      "Bash(npm uninstall *)",
+      "Bash(node -e \"console.log\\(require\\('buffer/'\\).Buffer !== undefined ? 'buffer/ OK' : 'FAIL'\\)\")"
     ]
   }
 }
