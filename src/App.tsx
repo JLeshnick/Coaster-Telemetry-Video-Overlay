@@ -317,73 +317,76 @@ export default function App() {
   // }, [accFile, locFile, barFile, hrFile]);
 
   // Sync loop for Chart and UI only (Throttled)
-  useEffect(() => {
-    let animationFrameId: number;
-    let lastChartUpdate = 0;
+  let animationFrameId: number;
+  let lastChartUpdate = 0;
 
-    const updateMetrics = (time: number) => {
-      if (videoRef.current && !isScrubbingRef.current) {
-        const vt = videoRef.current.currentTime;
-        
-        // Only update App state for videoTime and chartTime at a lower frequency
-        // to prevent full app reconciliation loops every 16ms
-        if (time - lastChartUpdate > 200) {
-          setVideoTime(vt);
-          setChartTime(vt);
-          if (videoRef.current.duration && duration !== videoRef.current.duration) {
-              setDuration(videoRef.current.duration);
-          }
-          lastChartUpdate = time;
-        }
+  const updateMetrics = (time: number) => {
+    if (videoRef.current && !isScrubbingRef.current) {
+      const vt = videoRef.current.currentTime;
+      
+      // Force immediate update when telemetry first loads
+      if (!telemetry) {
+        lastChartUpdate = 0;
       }
-      animationFrameId = requestAnimationFrame(updateMetrics);
-    };
-
+      
+      if (time - lastChartUpdate > 200) {
+        setVideoTime(vt);
+        setChartTime(vt);
+        if (videoRef.current.duration && duration !== videoRef.current.duration) {
+          setDuration(videoRef.current.duration);
+        }
+        lastChartUpdate = time;
+      }
+    }
     animationFrameId = requestAnimationFrame(updateMetrics);
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [telemetry, syncOffset, isScrubbing]);
+  };
+
+  animationFrameId = requestAnimationFrame(updateMetrics);
+  return () => cancelAnimationFrame(animationFrameId);
+}, [telemetry, syncOffset, isScrubbing, duration]); // Added duration to deps
 
   const isScrubbingRef = useRef(false);
 
-  const handleScrubChange = (val: number[]) => {
-    let newTime = val?.[0];
-    if (newTime === undefined || !isFinite(newTime) || isNaN(newTime)) {
-      newTime = 0;
-    }
+  const handleScrubChange = (val: number | number[]) => {
+  const newTime = Array.isArray(val) ? val[0] : val;
+  if (newTime === undefined || !isFinite(newTime) || isNaN(newTime)) {
+    return;
+  }
 
-    if (!isScrubbingRef.current) {
-      isScrubbingRef.current = true;
-      setIsScrubbing(true);
-      if (videoRef.current && !videoRef.current.paused) {
-        wasPlayingRef.current = true;
-        videoRef.current.pause();
-        setIsPlaying(false);
-      } else {
-        wasPlayingRef.current = false;
-      }
+  if (!isScrubbingRef.current) {
+    isScrubbingRef.current = true;
+    setIsScrubbing(true);
+    if (videoRef.current && !videoRef.current.paused) {
+      wasPlayingRef.current = true;
+      videoRef.current.pause();
+      setIsPlaying(false);
+    } else {
+      wasPlayingRef.current = false;
     }
+  }
 
-    setVideoTime(newTime);
-    setChartTime(newTime);
+  setVideoTime(newTime);
+  setChartTime(newTime);
+  if (videoRef.current) {
+    videoRef.current.currentTime = newTime;
+  }
+};
+
+const handleScrubCommit = (val: number | number[]) => {
+  const newTime = Array.isArray(val) ? val[0] : val;
+  isScrubbingRef.current = false;
+  setIsScrubbing(false);
+  
+  if (newTime !== undefined && isFinite(newTime) && !isNaN(newTime)) {
     if (videoRef.current) {
       videoRef.current.currentTime = newTime;
     }
-  };
-
-  const handleScrubCommit = (val: number[]) => {
-    isScrubbingRef.current = false;
-    setIsScrubbing(false);
-    let newTime = val?.[0];
-    if (newTime !== undefined && isFinite(newTime) && !isNaN(newTime)) {
-      if (videoRef.current) {
-        videoRef.current.currentTime = newTime;
-      }
-    }
-    if (videoRef.current && wasPlayingRef.current) {
-      videoRef.current.play();
-      setIsPlaying(true);
-    }
-  };
+  }
+  if (videoRef.current && wasPlayingRef.current) {
+    videoRef.current.play();
+    setIsPlaying(true);
+  }
+};
 
   const togglePlay = () => {
     if (videoRef.current) {
