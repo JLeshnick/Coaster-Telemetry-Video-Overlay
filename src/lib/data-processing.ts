@@ -279,8 +279,8 @@ export function parseCSVData(
       // 5. Downsample for visualizations (Recharts and Plotly)
       // If we have more than 2000 points, take every Nth point for the chart
       const chartData = merged.length > 2000 
-          ? merged.filter((_, i) => i % Math.ceil(merged.length / 2000) === 0)
-          : merged;
+  ? [merged[0], ...merged.filter((_, i) => i > 0 && i % Math.ceil(merged.length / 2000) === 0)]
+  : merged;
 
       resolve({
          accel: accData,
