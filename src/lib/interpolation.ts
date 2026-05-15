@@ -99,7 +99,9 @@ export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
   }
 
   const maxDataTime = Math.max(...allTimes);
-  const duration = Math.min(videoDuration ?? maxDataTime, maxDataTime, MAX_DURATION_S);
+  // Use full telemetry duration (not video duration) — the sync offset handles alignment.
+  // Video may be shorter/longer than telemetry; truncating to video loses ride data.
+  const duration = Math.min(maxDataTime, MAX_DURATION_S);
   const step = 1 / TIMELINE_HZ;
   const count = Math.floor(duration / step) + 1;
 
