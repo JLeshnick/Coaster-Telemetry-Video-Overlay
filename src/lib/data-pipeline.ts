@@ -5,7 +5,7 @@ import {
   processGravity, processMicrophone, processMagnetometer,
 } from './metrics';
 import { buildTimeline } from './interpolation';
-import type { DetectedFile, ProcessedTelemetry, SensorType } from './types';
+import type { DetectedFile, ProcessedTelemetry, RawRow, SensorType } from './types';
 
 type ProgressCallback = (progress: number, message: string) => void;
 
@@ -26,6 +26,23 @@ async function parseIfPresent(
   }
 }
 
+/** Merge two sorted RawRow arrays by seconds_elapsed, dedup within toleranceMs. */
+function mergeAndDedup(a: RawRow[], b: RawRow[], toleranceS = 0.15): RawRow[] {
+  const merged = [...a, ...b].sort(
+    (x, y) => (x.seconds_elapsed as number) - (y.seconds_elapsed as number),
+  );
+  const out: RawRow[] = [];
+  let lastT = -Infinity;
+  for (const r of merged) {
+    const t = r.seconds_elapsed as number;
+    if (t - lastT >= toleranceS) {
+      out.push(r);
+      lastT = t;
+    }
+  }
+  return out;
+}
+
 export async function runPipeline(
   detectedFiles: DetectedFile[],
   videoDuration?: number,
@@ -36,7 +53,7 @@ export async function runPipeline(
   );
 
   const sensors: SensorType[] = [
-    'accelerometer', 'location', 'barometer', 'heartRate',
+    'accelerometer', 'location', 'locationPhone', 'barometer', 'heartRate',
     'gyroscope', 'orientation', 'gravity', 'microphone', 'magnetometer',
   ];
 
@@ -50,16 +67,44 @@ export async function runPipeline(
 
   onProgress?.(75, 'Processing sensor data...');
 
+  // --- Merge GPS sources ---
+  // WatchLocation (location) is primary; Location.csv (locationPhone) is secondary.
+  // Both are time-aligned using their epochSeconds (Unix time at t=0) before merging.
+  let locationRows: RawRow[] = parsed.location?.rows ?? [];
+
+  const phoneResult = parsed.locationPhone;
+  if (phoneResult && phoneResult.rows.length > 0) {
+    const watchEpoch = parsed.location?.epochSeconds ?? null;
+    const phoneEpoch = phoneResult.epochSeconds ?? null;
+
+    let phoneRows = phoneResult.rows;
+
+    if (watchEpoch !== null && phoneEpoch !== null) {
+      // Shift phone times so they share the same zero reference as Watch
+      const delta = phoneEpoch - watchEpoch;
+      phoneRows = phoneRows.map((r) => ({
+        ...r,
+        seconds_elapsed: (r.seconds_elapsed as number) + delta,
+      }));
+    }
+    // Only merge if we could align, or if Watch data is absent
+    if (watchEpoch !== null && phoneEpoch !== null) {
+      locationRows = mergeAndDedup(locationRows, phoneRows);
+    } else if (!locationRows.length) {
+      locationRows = phoneRows; // fallback: only phone GPS available
+    }
+  }
+
   // Process each sensor into typed metric arrays
-  const accel = parsed.accelerometer ? processAccelerometer(parsed.accelerometer.rows) : [];
-  const location = parsed.location ? processLocation(parsed.location.rows) : [];
-  const baro = parsed.barometer ? processBarometer(parsed.barometer.rows) : [];
-  const hr = parsed.heartRate ? processHeartRate(parsed.heartRate.rows) : [];
-  const gyro = parsed.gyroscope ? processGyroscope(parsed.gyroscope.rows) : [];
-  const orient = parsed.orientation ? processOrientation(parsed.orientation.rows) : [];
-  const gravity = parsed.gravity ? processGravity(parsed.gravity.rows) : [];
-  const mic = parsed.microphone ? processMicrophone(parsed.microphone.rows) : [];
-  const mag = parsed.magnetometer ? processMagnetometer(parsed.magnetometer.rows) : [];
+  const accel    = parsed.accelerometer ? processAccelerometer(parsed.accelerometer.rows) : [];
+  const location = processLocation(locationRows);
+  const baro     = parsed.barometer     ? processBarometer(parsed.barometer.rows)         : [];
+  const hr       = parsed.heartRate     ? processHeartRate(parsed.heartRate.rows)         : [];
+  const gyro     = parsed.gyroscope     ? processGyroscope(parsed.gyroscope.rows)         : [];
+  const orient   = parsed.orientation   ? processOrientation(parsed.orientation.rows)     : [];
+  const gravity  = parsed.gravity       ? processGravity(parsed.gravity.rows)             : [];
+  const mic      = parsed.microphone    ? processMicrophone(parsed.microphone.rows)       : [];
+  const mag      = parsed.magnetometer  ? processMagnetometer(parsed.magnetometer.rows)   : [];
 
   onProgress?.(85, 'Building unified timeline...');
 

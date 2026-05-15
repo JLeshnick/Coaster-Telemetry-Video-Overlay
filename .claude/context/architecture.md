@@ -82,21 +82,38 @@ src/
         └── ThemePicker.tsx        # Dropdown for selecting color theme
 ```
 
-## Screen Layout (play step)
+## Screen Layout (single-column, scrollable)
 
+All steps use a scrollable single-column layout (`overflow-y-auto`). No right sidebar.
+
+**Play step (max-w-5xl centered):**
 ```
-┌─────────────────────────────────────────────┬──────────────┐
-│  Video player (16:9, max-w-4xl)             │  HUD Config  │
-│  ┌── HUD overlay (gauges/readouts) ──────┐  │  ──────────  │
-│  └───────────────────────────────────────┘  │  Export      │
-│  [play controls / scrubber]                 │              │
-├─────────────────────────────────────────────┤              │
-│  Telemetry Timeline chart (S/M/L/XL)        │              │
-├─────────────────────────────────────────────┤              │
-│  ▼ 3D Track Map  [GPS pts]  [collapse btn]  │              │
-│  (Plotly scatter3d, 288px tall when open)   │              │
-└─────────────────────────────────────────────┴──────────────┘
+┌──────────────────────────────────────────────────┐
+│  Toolbar: [← Re-sync] [⚙ HUD Config▾] [↓ Export▾] [🗺 3D Track]  │
+├──────────────────────────────────────────────────┤
+│  HUD Config panel (collapsible, toggled by toolbar button)        │
+│  Export panel    (collapsible, toggled by toolbar button)         │
+├──────────────────────────────────────────────────┤
+│  Video player (inline-block, shrinks to video's natural size)     │
+│  ┌── HUD overlay (absolute inset-0 = exact video area) ────────┐ │
+│  └──────────────────────────────────────────────────────────────┘ │
+│  [playback controls / scrubber]                                   │
+├──────────────────────────────────────────────────┤
+│  Telemetry Timeline chart (S/M/L/XL height)                      │
+└──────────────────────────────────────────────────┘
 ```
+
+**Sync step (max-w-3xl centered):**
+```
+[← Back]  "Sync Telemetry to Video"  [Done →]
+Video player
+Playback controls
+──── Sync tools panel (full-width, SyncPanel component) ────
+```
+
+**3D Track:** Opens as a `fixed inset-0 z-50` full-screen overlay with a large Plotly scatter3d scene. Orbit drag + scroll zoom enabled.
+
+**VideoPlayer portrait fix:** Container is `inline-block` (shrinks to video content). Video uses `max-w-full` + `maxHeight: 62vh`. No black bars for any aspect ratio.
 
 ## State Flow
 

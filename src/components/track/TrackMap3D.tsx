@@ -8,39 +8,43 @@ const Plot = createPlotlyComponent(Plotly);
 
 interface Props {
   colorBy: 'speed' | 'gForce';
+  fullHeight?: boolean;
 }
 
-export const TrackMap3D = memo(function TrackMap3D({ colorBy }: Props) {
+export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight }: Props) {
   const { trackPoints } = useTelemetryStore();
   const divRef = useRef<HTMLDivElement | null>(null);
   const markerUpdateRef = useRef<number>(0);
+  const prevClosestRef = useRef(-1);
+  const plotHeight = fullHeight ? Math.max(400, window.innerHeight - 80) : 320;
 
-  // Animate the position marker without re-rendering the full Plotly trace
   useEffect(() => {
+    prevClosestRef.current = -1;
+
     const loop = () => {
-      if (!divRef.current || !trackPoints.length) {
-        markerUpdateRef.current = requestAnimationFrame(loop);
-        return;
-      }
-      const telemetryTime = usePlaybackStore.getState().getTelemetryTime();
+      if (divRef.current && trackPoints.length) {
+        const telemetryTime = usePlaybackStore.getState().getTelemetryTime();
 
-      let closest = 0;
-      let minDiff = Infinity;
-      for (let i = 0; i < trackPoints.length; i++) {
-        const diff = Math.abs(trackPoints[i].t - telemetryTime);
-        if (diff < minDiff) { minDiff = diff; closest = i; }
-      }
+        let closest = 0;
+        let minDiff = Infinity;
+        for (let i = 0; i < trackPoints.length; i++) {
+          const diff = Math.abs(trackPoints[i].t - telemetryTime);
+          if (diff < minDiff) { minDiff = diff; closest = i; }
+        }
 
-      const p = trackPoints[closest];
-      if (p) {
-        try {
-          Plotly.restyle(divRef.current, {
-            x: [[p.x]],
-            y: [[p.y]],
-            z: [[p.z]],
-          } as Partial<Plotly.Data>, [1]);
-        } catch {
-          // Chart may not be initialized yet — ignore
+        // Only restyle when the marker moves to a new point — avoids fighting user drags
+        if (closest !== prevClosestRef.current) {
+          prevClosestRef.current = closest;
+          const p = trackPoints[closest];
+          try {
+            Plotly.restyle(divRef.current, {
+              x: [[p.x]],
+              y: [[p.y]],
+              z: [[p.z]],
+            } as Partial<Plotly.Data>, [1]);
+          } catch {
+            // Chart not yet initialized
+          }
         }
       }
 
@@ -53,7 +57,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy }: Props) {
 
   if (!trackPoints.length) {
     return (
-      <div className="flex items-center justify-center h-48 text-white/30 text-sm">
+      <div className="flex items-center justify-center text-white/30 text-sm" style={{ height: plotHeight }}>
         No GPS track data — requires Location.csv or WatchLocation.csv
       </div>
     );
@@ -80,11 +84,11 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy }: Props) {
     type: 'scatter3d',
     mode: 'markers',
     x: [xs[0]], y: [ys[0]], z: [zs[0]],
-    marker: { size: 8, color: '#f87171' },
+    marker: { size: 10, color: '#f87171' },
   };
 
   return (
-    <div ref={divRef}>
+    <div style={{ width: '100%', height: plotHeight }}>
       <Plot
         onInitialized={(_, div) => { divRef.current = div as HTMLDivElement; }}
         data={[trackTrace, markerTrace]}
@@ -101,8 +105,8 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy }: Props) {
           margin: { l: 0, r: 0, t: 0, b: 0 },
           showlegend: false,
         }}
-        config={{ displayModeBar: false, responsive: true }}
-        style={{ width: '100%', height: '100%' }}
+        config={{ displayModeBar: false, responsive: true, scrollZoom: true }}
+        style={{ width: '100%', height: plotHeight }}
         useResizeHandler
       />
     </div>

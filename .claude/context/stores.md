@@ -71,6 +71,7 @@ State:
   playbackRate: number             // 0.25–2
   syncOffset: number               // seconds; telemetryTime = currentTime - syncOffset
   isScrubbing: boolean             // true during slider drag
+  videoAspectRatio: number | null  // videoWidth/videoHeight, set on loadedmetadata
 
 Derived (not stored):
   getTelemetryTime()               // max(0, currentTime - syncOffset)
@@ -83,10 +84,13 @@ Actions:
   setSyncOffset(offset)            // set absolute value
   adjustSyncOffset(delta)          // nudge by ±delta (used by keyboard shortcuts)
   setIsScrubbing(bool)
-  reset()
+  setVideoAspectRatio(ratio)       // called by VideoPlayer on loadedmetadata
+  reset()                          // also resets videoAspectRatio to null
 ```
 
 **Scrubber fix note**: `setCurrentTime` must be called in `PlaybackControls.onScrubChange` **in addition to** setting `video.currentTime`, because `timeupdate` fires asynchronously and the slider would visually snap back otherwise.
+
+**`videoAspectRatio`**: Used by the export pipeline to know the video's native dimensions. The `VideoPlayer` container does NOT use this for sizing — it uses `inline-block` shrink-wrapping instead (see `components.md` → VideoPlayer).
 
 ---
 

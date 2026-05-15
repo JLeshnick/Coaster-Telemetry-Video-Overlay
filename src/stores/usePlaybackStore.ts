@@ -7,6 +7,7 @@ interface PlaybackState {
   playbackRate: number;
   syncOffset: number;
   isScrubbing: boolean;
+  videoAspectRatio: number | null;
 
   // Derived: telemetry time = currentTime - syncOffset
   getTelemetryTime: () => number;
@@ -18,6 +19,7 @@ interface PlaybackState {
   setSyncOffset: (offset: number) => void;
   adjustSyncOffset: (delta: number) => void;
   setIsScrubbing: (s: boolean) => void;
+  setVideoAspectRatio: (ratio: number) => void;
   reset: () => void;
 }
 
@@ -28,6 +30,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
   playbackRate: 1,
   syncOffset: 0,
   isScrubbing: false,
+  videoAspectRatio: null,
 
   getTelemetryTime: () => {
     const { currentTime, syncOffset } = get();
@@ -45,7 +48,8 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     set((s) => ({ syncOffset: Math.round((s.syncOffset + delta) * 1000) / 1000 })),
 
   setIsScrubbing: (isScrubbing) => set({ isScrubbing }),
+  setVideoAspectRatio: (videoAspectRatio) => set({ videoAspectRatio }),
 
   reset: () =>
-    set({ currentTime: 0, duration: 0, isPlaying: false, syncOffset: 0, isScrubbing: false }),
+    set({ currentTime: 0, duration: 0, isPlaying: false, syncOffset: 0, isScrubbing: false, videoAspectRatio: null }),
 }));

@@ -9,7 +9,8 @@ interface Props {
 
 const SENSOR_LABELS: Record<SensorType, string> = {
   accelerometer: 'Accelerometer',
-  location: 'GPS / Location',
+  location: 'GPS (Watch / Primary)',
+  locationPhone: 'GPS (iPhone / Secondary)',
   barometer: 'Barometer',
   heartRate: 'Heart Rate',
   gyroscope: 'Gyroscope',

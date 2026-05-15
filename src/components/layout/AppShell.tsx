@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronRight, Settings, Download, Map, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronRight, Settings, Download, Map, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -26,6 +26,7 @@ export function AppShell() {
   const isReady = useTelemetryStore((s) => s.isReady);
   const trackPoints = useTelemetryStore((s) => s.trackPoints);
   const [trackOpen, setTrackOpen] = useState(false);
+  const [trackModalOpen, setTrackModalOpen] = useState(false);
 
   useKeyboardShortcuts({ videoRef, enabled: step === 'play' || step === 'sync' });
 
@@ -70,51 +71,63 @@ export function AppShell() {
                 </div>
               )}
 
-              {/* Center: Video + chart + track */}
-              <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-                {/* Video */}
-                <div className="flex-1 min-h-0 p-3 flex items-start justify-center overflow-hidden">
-                  <div className="w-full max-w-4xl">
-                    <VideoPlayer videoRef={videoRef} />
-                    <PlaybackControls videoRef={videoRef} />
+              {/* Center: scrollable column — video, chart, track */}
+              <div className="flex-1 overflow-y-auto min-w-0">
+                <div className="flex flex-col">
+                  {/* Video + controls */}
+                  <div className="p-3">
+                    <div className="max-w-4xl mx-auto">
+                      <VideoPlayer videoRef={videoRef} />
+                      <PlaybackControls videoRef={videoRef} />
+                    </div>
                   </div>
-                </div>
 
-                {/* Telemetry chart */}
-                {isReady && (
-                  <div
-                    className="shrink-0 border-t border-white/10 bg-black/30 px-3 py-2"
-                    style={{ height: CHART_HEIGHT_PX[chartHeight] + 36 }}
-                  >
-                    <TelemetryTimeline />
-                  </div>
-                )}
-
-                {/* 3D Track map — collapsible panel */}
-                {isReady && (
-                  <div className="shrink-0 border-t border-white/10">
-                    <button
-                      className="w-full flex items-center justify-between px-3 py-2 bg-black/20 hover:bg-black/30 transition-colors text-sm text-white/60 hover:text-white/90"
-                      onClick={() => setTrackOpen((o) => !o)}
+                  {/* Telemetry chart */}
+                  {isReady && (
+                    <div
+                      className="shrink-0 border-t border-white/10 bg-black/30 px-3 py-2"
+                      style={{ height: CHART_HEIGHT_PX[chartHeight] + 36 }}
                     >
-                      <div className="flex items-center gap-2">
-                        <Map className="w-3.5 h-3.5" style={{ color: 'var(--t-secondary)' }} />
-                        <span>3D Track Map</span>
-                        {trackPoints.length > 0 && (
-                          <span className="text-xs text-white/30">{trackPoints.length} GPS points</span>
-                        )}
-                      </div>
-                      {trackOpen
-                        ? <ChevronUp className="w-3.5 h-3.5" />
-                        : <ChevronDown className="w-3.5 h-3.5" />}
-                    </button>
-                    {trackOpen && (
-                      <div className="h-72 bg-black/40 px-2 pb-2">
-                        <TrackControls />
-                      </div>
-                    )}
-                  </div>
-                )}
+                      <TelemetryTimeline />
+                    </div>
+                  )}
+
+                  {/* 3D Track map — collapsible, opens modal for full view */}
+                  {isReady && (
+                    <div className="shrink-0 border-t border-white/10">
+                      <button
+                        className="w-full flex items-center justify-between px-3 py-2 bg-black/20 hover:bg-black/30 transition-colors text-sm text-white/60 hover:text-white/90"
+                        onClick={() => setTrackOpen((o) => !o)}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Map className="w-3.5 h-3.5" style={{ color: 'var(--t-secondary)' }} />
+                          <span>3D Track Map</span>
+                          {trackPoints.length > 0 && (
+                            <span className="text-xs text-white/30">{trackPoints.length} GPS pts</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {trackOpen && trackPoints.length > 0 && (
+                            <button
+                              className="text-xs text-white/40 hover:text-white/80 px-2 py-0.5 rounded border border-white/10 hover:border-white/30 transition-colors"
+                              onClick={(e) => { e.stopPropagation(); setTrackModalOpen(true); }}
+                            >
+                              Expand ↗
+                            </button>
+                          )}
+                          {trackOpen
+                            ? <ChevronUp className="w-3.5 h-3.5" />
+                            : <ChevronDown className="w-3.5 h-3.5" />}
+                        </div>
+                      </button>
+                      {trackOpen && (
+                        <div className="h-80 bg-black/40 px-2 pb-2">
+                          <TrackControls />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Right: Config panels (play step only) */}
@@ -164,6 +177,34 @@ export function AppShell() {
         </div>
 
         <StatusBar />
+
+        {/* === 3D Track full-screen modal === */}
+        {trackModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex flex-col"
+            style={{ background: 'var(--t-bg)' }}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+              <div className="flex items-center gap-2">
+                <Map className="w-4 h-4" style={{ color: 'var(--t-secondary)' }} />
+                <span className="font-semibold">3D Track Map</span>
+                {trackPoints.length > 0 && (
+                  <span className="text-xs text-white/30">{trackPoints.length} GPS points</span>
+                )}
+              </div>
+              <Button
+                variant="ghost" size="sm"
+                className="text-white/60 hover:text-white gap-1"
+                onClick={() => setTrackModalOpen(false)}
+              >
+                <X className="w-4 h-4" /> Close
+              </Button>
+            </div>
+            <div className="flex-1 min-h-0 p-2">
+              <TrackControls fullHeight />
+            </div>
+          </div>
+        )}
       </div>
     </TooltipProvider>
   );

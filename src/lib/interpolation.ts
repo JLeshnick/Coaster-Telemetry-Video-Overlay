@@ -31,6 +31,41 @@ function interp(
   return va + (vb - va) * frac;
 }
 
+/** Remove GPS track points where the implied ground speed to the next point exceeds maxMps. */
+function rejectGPSOutliers(points: TrackPoint[], maxMps = 100): TrackPoint[] {
+  if (points.length < 2) return points;
+  const result: TrackPoint[] = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const prev = result[result.length - 1];
+    const curr = points[i];
+    const dx = curr.x - prev.x;
+    const dy = curr.y - prev.y;
+    const dz = curr.z - prev.z;
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const dt = curr.t - prev.t;
+    if (dt > 0 && dist / dt < maxMps) {
+      result.push(curr);
+    }
+  }
+  return result;
+}
+
+/** Gaussian kernel smoothing over a 1-D array of numbers. */
+function gaussianSmooth(values: number[], sigma: number): number[] {
+  const r = Math.ceil(3 * sigma);
+  const kernel: number[] = [];
+  for (let i = -r; i <= r; i++) kernel.push(Math.exp(-(i * i) / (2 * sigma * sigma)));
+  const kSum = kernel.reduce((a, b) => a + b, 0);
+  return values.map((_, i) => {
+    let v = 0;
+    for (let j = 0; j < kernel.length; j++) {
+      const idx = Math.max(0, Math.min(values.length - 1, i + j - r));
+      v += values[idx] * (kernel[j] / kSum);
+    }
+    return v;
+  });
+}
+
 export interface MergeInputs {
   accel: AccelPoint[];
   location: LocationPoint[];
@@ -105,7 +140,7 @@ export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
   }
 
   // Build track points from location data (full resolution)
-  const trackPoints: TrackPoint[] = inputs.location.map((p, i) => {
+  const rawTrackPoints: TrackPoint[] = inputs.location.map((p) => {
     const t = p.t;
     const gForce = interp(inputs.accel, t, (a) => (a as AccelPoint).gForce);
     return {
@@ -114,6 +149,37 @@ export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
       t, speed: p.speed, gForce,
     };
   });
+
+  // 1. Reject outliers: drop points implying ground speed > 100 m/s (~224 mph)
+  const noOutliers = rejectGPSOutliers(rawTrackPoints);
+
+  // 2. Gaussian smooth X, Y, Z coordinates independently (sigma=2.5 pts ≈ 0.7s at 3-4 Hz)
+  //    This removes GPS noise while preserving the overall track shape.
+  //    Speed and gForce values are NOT smoothed (they feed the HUD gauges directly).
+  const sigma = 2.5;
+  const smoothX = gaussianSmooth(noOutliers.map((p) => p.x), sigma);
+  const smoothY = gaussianSmooth(noOutliers.map((p) => p.y), sigma);
+  const smoothZ = gaussianSmooth(noOutliers.map((p) => p.z), sigma);
+
+  const smoothed: TrackPoint[] = noOutliers.map((p, i) => ({
+    ...p,
+    x: smoothX[i],
+    y: smoothY[i],
+    z: smoothZ[i],
+  }));
+
+  // 3. Proximity dedup: skip consecutive points closer than 0.5 m in XY
+  const MIN_DIST_SQ = 0.25;
+  const trackPoints: TrackPoint[] = smoothed.length ? [smoothed[0]] : [];
+  for (let i = 1; i < smoothed.length; i++) {
+    const prev = trackPoints[trackPoints.length - 1];
+    const curr = smoothed[i];
+    const dx = curr.x - prev.x;
+    const dy = curr.y - prev.y;
+    if (dx * dx + dy * dy >= MIN_DIST_SQ) {
+      trackPoints.push(curr);
+    }
+  }
 
   return { timeline, chartData, trackPoints, duration };
 }

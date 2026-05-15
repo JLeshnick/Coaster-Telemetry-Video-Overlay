@@ -21,14 +21,17 @@ Before making changes, read the relevant context file:
 - **Dev server**: `npm run dev` → http://localhost:3000
 - **Type check**: `npm run lint` (runs `tsc --noEmit`)
 - **Path alias**: `@/` maps to `src/` (configured in `tsconfig.json` and `vite.config.ts`)
-- **Sensor data**: Coaster Logger iOS app exports ~20 CSV files; app uses 10 of them
-- **WatchLocation preferred**: `file-detection.ts` picks `WatchLocation.csv` over `Location.csv` — Apple Watch GPS runs at ~3 Hz vs iPhone ~1 Hz
-- **WatchLocation time bug**: Coaster Logger exports `seconds_elapsed` as nanosecond Unix timestamps in WatchLocation. `csv-parser.ts` detects values > 1e12 and converts them
+- **Sensor data**: Coaster Logger iOS app exports ~20 CSV files; app uses 11 of them (including both GPS files)
+- **Dual GPS merging**: `file-detection.ts` detects `WatchLocation.csv` as `location` (primary, ~3 Hz) AND `Location.csv` as `locationPhone` (secondary, ~1 Hz). `data-pipeline.ts` time-aligns both using `epochSeconds` from each `ParsedCSV`, then merges + deduplicates before calling `processLocation` once. This gives a denser, more accurate GPS track.
+- **WatchLocation mixed-format bug**: WatchLocation.csv has rows in two formats — Type A with nanosecond `seconds_elapsed` and Type B with pre-converted seconds. `csv-parser.ts` detects this **per-row** (not globally) so only Type A rows are divided by 1e9. The global-min approach caused all pre-converted rows to collapse to t≈0.
+- **GPS track smoothing**: `interpolation.ts` applies outlier rejection (>100 m/s implied speed), Gaussian smoothing (sigma=2.5 on X/Y/Z), and proximity dedup (>0.5m) to `trackPoints` before Plotly renders them. Speed/gForce values are not smoothed.
 - **Telemetry timeline**: All sensors are interpolated to a unified 10Hz array (`TelemetryFrame[]`)
 - **Sync offset**: `telemetryTime = videoCurrentTime - syncOffset` (stored in `usePlaybackStore`)
-- **Plotly polyfill**: `buffer` npm package + `resolve.alias` maps `buffer/` → the buffer package. `optimizeDeps.include: ['plotly.js']` forces esbuild pre-bundling which handles Plotly's CommonJS. `define: { global: 'globalThis' }` covers any remaining global refs. Always `import Plotly from 'plotly.js'` — never `window.Plotly`. Do NOT use `vite-plugin-node-polyfills` — it causes a blank-screen runtime error.
+- **Portrait video support**: `VideoPlayer` uses an `inline-block` container (no fixed aspect ratio) so the container shrinks to the video's natural rendered size. `HUDLayer absolute inset-0` then covers exactly the video — no black bars for any orientation.
+- **Plotly polyfill**: `buffer` npm package + `resolve.alias` maps `buffer/` → the buffer package. `optimizeDeps.include: ['plotly.js']` forces esbuild pre-bundling. `define: { global: 'globalThis' }` covers any remaining global refs. Always `import Plotly from 'plotly.js-dist-min'` — never `window.Plotly`. Do NOT use `vite-plugin-node-polyfills` — it causes a blank-screen runtime error.
+- **3D track rotation**: Do NOT add `dragmode` inside `scene{}` — it's a 2D layout property and causes glitches. Plotly 3D supports orbit drag natively. Only call `Plotly.restyle()` when the closest GPS index changes (not every RAF frame) to avoid fighting user drags.
 - **Themes**: 7 themes (Cyber, Neon, Racing, Ice, Void, Amber, Light) via CSS `--t-*` vars on `[data-theme]`; shadcn dark tokens activated by `class="dark"` added in `main.tsx`
-- **3D track**: Collapsible panel below the telemetry chart (click `▼ 3D Track Map` header)
+- **3D track**: Collapsible panel (h-80) below telemetry chart with "Expand ↗" button → opens `fixed inset-0 z-50` full-screen modal with `<TrackControls fullHeight />`
 
 ## Key Entry Points
 
@@ -51,5 +54,6 @@ The app has three linear workflow steps controlled by `useUIStore.step`:
 - Edit `src/components/HUDOverlay.tsx` — it was deleted and replaced by `src/components/overlay/`
 - Edit `src/lib/data-processing.ts` — deleted, replaced by modular `src/lib/` files
 - Use hardcoded colors like `text-cyan-400` for themed UI — use CSS vars (`var(--t-primary)`, etc.)
-- Use `window.Plotly` — it doesn't exist; import `Plotly from 'plotly.js'` directly
+- Use `window.Plotly` — it doesn't exist; import `Plotly from 'plotly.js-dist-min'` directly
+- Set `dragmode` inside a Plotly `scene{}` object — it's a 2D-only property; use scene defaults for 3D rotation
 - Remove `vite-plugin-node-polyfills` from vite.config.ts — Plotly requires it for `buffer`/`process`

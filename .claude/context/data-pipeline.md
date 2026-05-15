@@ -16,31 +16,28 @@ Called from: `src/components/upload/UploadPanel.tsx` in `handleProcess()`
 
 ### Stage 1: File Detection (`src/lib/file-detection.ts`)
 
-Matches `File` objects to sensor types using filename patterns. **WatchLocation is tried before Location** because the Apple Watch GPS gives ~3 Hz vs iPhone ~1 Hz, yielding more data and better speed capture.
+Matches `File` objects to sensor types using filename patterns. Both Watch and Phone GPS files are detected separately so the pipeline can merge them.
 
-Priority order for `location` sensor:
-1. `WatchLocation.csv` (preferred — 3 Hz, more rows)
-2. `Location.csv` (fallback — ~1 Hz)
+| File | Sensor type | Notes |
+|------|-------------|-------|
+| `WatchLocation.csv` | `location` (primary) | ~3 Hz, preferred |
+| `Location.csv` | `locationPhone` (secondary) | ~1 Hz, merged with Watch when both present |
+| `WatchBarometer.csv` | `barometer` | preferred |
+| `Barometer.csv` | `barometer` | fallback |
+| `Accelerometer.csv` | `accelerometer` | |
+| `HeartRate.csv` | `heartRate` | |
+| `Gyroscope.csv` | `gyroscope` | |
+| `Orientation.csv` | `orientation` | |
+| `Gravity.csv` | `gravity` | |
+| `Microphone.csv` | `microphone` | |
+| `Magnetometer.csv` | `magnetometer` | |
 
-For `barometer`:
-1. `WatchBarometer.csv` (preferred)
-2. `Barometer.csv` (fallback)
-
-Other patterns:
-```
-"Accelerometer.csv"   → 'accelerometer'
-"Barometer.csv"       → 'barometer'
-"HeartRate.csv"       → 'heartRate'
-"Gyroscope.csv"       → 'gyroscope'
-"Orientation.csv"     → 'orientation'
-"Gravity.csv"         → 'gravity'
-"Microphone.csv"      → 'microphone'
-"Magnetometer.csv"    → 'magnetometer'
-```
 Skips `AccelerometerUncalibrated`, `GyroscopeUncalibrated`, etc.
 
-**Required**: `accelerometer`, `location`
-**Optional**: all others
+**Duplicate file guard**: If `location` and `locationPhone` both resolve to the same file (WatchLocation absent), `locationPhone` is dropped before the pipeline runs.
+
+**Required**: `accelerometer`, `location`  
+**Optional**: `locationPhone`, `barometer`, `heartRate`, `gyroscope`, `orientation`, `gravity`, `microphone`, `magnetometer`
 
 ### Stage 2: CSV Parsing (`src/lib/csv-parser.ts`)
 
@@ -52,17 +49,34 @@ Uses PapaParse with `{ header: true, dynamicTyping: true, skipEmptyLines: true }
 - `course` → `bearing` (WatchLocation uses "course" for heading)
 - `latitude` → `latitude`, `speed` → `speed`, `bpm` → `bpm`, etc.
 
-**Time extraction — three cases handled**:
+**Time extraction — per-row nanosecond detection (WatchLocation mixed-format fix)**:
 
-1. **Normal case** (`seconds_elapsed` is a proper float like `12.34`): use directly.
+WatchLocation.csv exports rows in two formats mixed together:
+- **Type A**: `seconds_elapsed` is a nanosecond Unix timestamp (~1.78e18)
+- **Type B**: `seconds_elapsed` is already an elapsed-seconds float (e.g., 22.9, 40.5)
 
-2. **Non-zero start** (`seconds_elapsed` is e.g. `-1.5` at the first row): subtract first row value to normalize to 0.
+The parser does a **per-row** check: if `|seconds_elapsed| >= 1e12` → nanosecond, else already-converted. Only Type A rows are divided by 1e9 and anchored to the minimum nanosecond timestamp. Type B rows are left unchanged. This prevents the global-min trick from squishing all Type B rows to t≈0.
 
-3. **WatchLocation nanosecond case** (`seconds_elapsed` contains a Unix nanosecond timestamp like `1778509106443548000`): detected by `value > 1e12`. Fix: subtract the minimum value across all rows, divide by 1e9 to get elapsed seconds.
+For Location.csv (non-nanosecond `seconds_elapsed`): the first row's value is subtracted from all rows to normalize to 0.
 
-**Row deduplication**: WatchLocation exports duplicate rows with identical `seconds_elapsed`. Deduplication happens after time normalization using a `Set<number>`.
+**`epochSeconds`** (new): every `ParsedCSV` now returns `epochSeconds: number | null` — the Unix time (seconds) at which `t=0` occurs in this file. Used to time-align two GPS sources:
+- Nanosecond files: `epochSeconds = minNano / 1e9`
+- Pre-converted files with a `time` column: `epochSeconds = firstRow.time / 1e9`
+
+**Row deduplication**: After sorting by time, rows within 1ms of each other are collapsed (handles float imprecision from the two-format merge).
 
 **Output**: `RawRow[]` where every row has `seconds_elapsed: number` plus sensor-specific normalized fields.
+
+### Stage 2b: GPS Source Merging (`src/lib/data-pipeline.ts`)
+
+When both `location` (Watch) and `locationPhone` (Phone) are available:
+
+1. **Time-align**: compute `delta = phoneEpoch - watchEpoch` from each file's `epochSeconds`.  
+   Shift all phone rows: `seconds_elapsed += delta`. Without this, ~2s of misalignment causes 40m+ GPS errors that appear as zig-zags.
+2. **Merge + dedup**: concatenate, sort by time, drop duplicates within 150ms.
+3. **Single `processLocation` call**: pass the merged rows so all points share one coordinate origin.
+
+If epoch data is unavailable for one source, the secondary source is not merged (avoids incorrect offsets).
 
 ### Stage 3: Per-Sensor Processing (`src/lib/metrics.ts`)
 
@@ -86,8 +100,6 @@ gForce = max(0, smooth21(magnitude - baseline) / 9.81 + 1)
 ```
 
 **Speed conversion**: `m/s × 2.23694 = mph` (iOS CLLocation.speed is always m/s)
-
-**GPS speed accuracy note**: iPhone GPS tops out at ~37 mph; WatchLocation tops out at ~47 mph for fast roller coasters. True coaster speed (~67-73 mph) requires accelerometer-integrated velocity (not yet implemented). The gap exists because GPS Doppler speed averages over the sampling interval and can't capture instantaneous peaks on fast coasters.
 
 **Altitude conversion**: `meters × 3.28084 = feet`
 
@@ -115,19 +127,24 @@ interface TelemetryFrame {
 }
 ```
 
-Binary search + linear interpolation for each metric at each time step.
-Null when no sensor data covers that window.
+Binary search + linear interpolation for each metric at each time step.  
+Null when no sensor data covers that window.  
 Duration capped at `min(videoDuration, maxSensorTime, 7200s)`.
 
 ### Stage 5: Chart Downsampling
 
-Downsample to max 2500 points using nth-point stride for Recharts rendering.
+Downsample to max 2500 points using nth-point stride for Recharts rendering.  
 Stored as `chartData: ChartPoint[]` (subset of TelemetryFrame fields).
 
-### Stage 6: Track Points
+### Stage 6: Track Points (3D Map)
 
-GPS `LocationPoint[]` kept at native resolution.
-Each point gets G-force and altitude interpolated in for Plotly coloring.
+GPS `LocationPoint[]` kept at full resolution, then cleaned in three steps:
+
+1. **Outlier rejection** (`rejectGPSOutliers`): drops any point where the implied ground speed to the next point exceeds 100 m/s (~224 mph). Removes the worst zig-zags from bad GPS readings.
+2. **Gaussian smoothing** (`gaussianSmooth`, sigma=2.5 pts ≈ 0.7s at 3-4Hz): independently smooths X, Y, Z coordinates. Removes random GPS noise while preserving turns, climbs, and drops. Speed/gForce values are **not** smoothed.
+3. **Proximity dedup**: consecutive points < 0.5m apart in XY are collapsed to avoid degenerate Plotly line segments.
+
+Each track point also gets G-force and altitude interpolated in for Plotly coloring.  
 Stored as `trackPoints: TrackPoint[]`.
 
 ## Output
@@ -137,7 +154,7 @@ Stored as `trackPoints: TrackPoint[]`.
 {
   timeline: TelemetryFrame[];      // 10Hz — used by HUD
   chartData: ChartPoint[];         // downsampled — used by Recharts
-  trackPoints: TrackPoint[];       // GPS resolution — used by Plotly
+  trackPoints: TrackPoint[];       // cleaned GPS — used by Plotly
   duration: number;
   sensorCoverage: Record<SensorType, number>;
 }
