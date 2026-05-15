@@ -276,10 +276,18 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
   const { peakAlt, altAtTime } = computeEnergyCeiling(baroRows);
 
   // Energy ceiling: maximum speed from altitude drop since peak
-  // v_max = sqrt(v_launch² + 2*g*(peakAlt - currentAlt) * efficiency)
-  // Launch speed estimated from first GPS reading > 10 m/s
-  const launchSpeed = gpsFixes.find((f) => f.speed > 10)?.speed ?? 15;
-  const ENERGY_EFFICIENCY = 0.82;
+  // v_max = sqrt((v_launch² + 2*g*drop) * efficiency(t))
+  // Launch speed: use max GPS speed as lower bound (GPS underreports by ~50%)
+  const maxGPSSpeed = gpsFixes.reduce((max, f) => Math.max(max, f.speed), 0);
+  const launchSpeed = Math.max(maxGPSSpeed, gpsFixes.find((f) => f.speed > 8)?.speed ?? 12);
+  // Time of peak altitude (start of ride after lift)
+  const peakAltTime = sortedBaro.length > 0
+    ? sortedBaro.reduce((best, r) => {
+        const alt = (r.relative_altitude as number) ?? (r.relativeAltitude as number) ?? 0;
+        const bestAlt = (best.relative_altitude as number) ?? (best.relativeAltitude as number) ?? 0;
+        return alt > bestAlt ? r : best;
+      }).seconds_elapsed
+    : startT;
 
   // Step 4-7: 3D vector integration with LP filter and drift control
   const output: FusedPoint[] = [];
@@ -370,17 +378,36 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       vy *= decay;
     }
 
-    // Energy ceiling: speed cannot exceed what's physically possible from altitude drop
-    if (peakAlt > 0 && t > startT + 5) {
+    // Energy constraint: speed bounded by physics of altitude change
+    if (peakAlt > 0 && t > peakAltTime) {
       const currentAlt = altAtTime(t);
       const altDrop = peakAlt - currentAlt;
-      const maxVSq = (launchSpeed * launchSpeed + 2 * G * Math.max(0, altDrop)) * ENERGY_EFFICIENCY;
-      const maxSpeed = Math.sqrt(maxVSq);
-      const currentSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
-      if (currentSpeed > maxSpeed) {
-        const capScale = maxSpeed / currentSpeed;
-        vx *= capScale;
-        vy *= capScale;
+      if (altDrop > 1) {
+        // Time-dependent efficiency: starts high (minimal friction at first),
+        // decays as cumulative friction losses grow over the ride
+        const timeSincePeakAlt = t - peakAltTime;
+        const efficiency = 0.97 * Math.exp(-0.005 * timeSincePeakAlt);
+        const energySpeed = Math.sqrt(
+          (launchSpeed * launchSpeed + 2 * G * altDrop) * efficiency,
+        );
+
+        const currentSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+
+        // Ceiling: can't exceed energy-based maximum
+        if (currentSpeed > energySpeed) {
+          const capScale = energySpeed / currentSpeed;
+          vx *= capScale;
+          vy *= capScale;
+        }
+
+        // Floor: if altitude dropped significantly, speed MUST be at least
+        // 60% of energy-based speed (prevents GPS from over-suppressing)
+        const energyFloor = energySpeed * 0.6;
+        if (currentSpeed < energyFloor && altDrop > 5) {
+          const boostScale = energyFloor / Math.max(currentSpeed, 0.1);
+          vx *= boostScale;
+          vy *= boostScale;
+        }
       }
     }
 
@@ -436,7 +463,14 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
 
       const integratedSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
       const gpsSpeed = currentFix.speed;
-      const alpha = getAdaptiveAlpha(gpsSpeed, currentFix.accuracy);
+      let alpha = getAdaptiveAlpha(gpsSpeed, currentFix.accuracy);
+
+      // During rapid descent (altitude dropping fast), the coaster is accelerating.
+      // GPS can't keep up with rapid speed changes, so reduce its influence.
+      const currentVz = interpBaroVz(baroVz, t);
+      if (currentVz !== null && currentVz < -2) {
+        alpha *= 0.3; // descending rapidly — trust IMU more
+      }
 
       // Running bias update
       if (timeSinceCorrection > 0.5 && integratedSpeed > 0.1) {
