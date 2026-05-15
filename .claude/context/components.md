@@ -9,13 +9,16 @@ All components are in `src/components/`. shadcn/ui primitives live in `src/compo
 ### `AppShell.tsx`
 Root layout. Owns `videoRef` (`useRef<HTMLVideoElement>`), passed to VideoPlayer, PlaybackControls, SyncPanel, ExportPanel, and TrackMap3D.
 
-**Play step layout (left → right):**
-- **Center column** (flex-1): VideoPlayer → PlaybackControls → TelemetryTimeline → collapsible 3D Track Map
+**Root element**: `flex flex-col h-screen overflow-hidden`. Main content area is `flex-1 flex overflow-hidden`.
+
+**Play step layout:**
+- **Center column** (`flex-1 overflow-y-auto`): scrollable — VideoPlayer → PlaybackControls → TelemetryTimeline → collapsible 3D Track Map header
 - **Right sidebar** (w-72): Tabs — HUD Config, Export
+- Center column uses `overflow-y-auto` (not `overflow-hidden`) so chart + track map are reachable on small screens.
 
-**Track map visibility**: A clickable header row `▼ 3D Track Map` below the chart. `useState(trackOpen)` toggles the 288px Plotly panel. GPS point count shown in the header so the user knows data loaded.
+**3D Track panel**: Collapsible header row below the chart (h-80 = 320px when open). Header has an **"Expand ↗"** button that opens the full-screen modal (`trackModalOpen` state). The full-screen modal is a `fixed inset-0 z-50` overlay with `<TrackControls fullHeight />`.
 
-**Sync step**: Left sidebar (SyncPanel) + center column. Right sidebar not shown.
+**Sync step**: Left sidebar (w-80, SyncPanel) + center column. Right sidebar not shown.
 
 **Keyboard shortcuts** activated when `step === 'play' || step === 'sync'`.
 
@@ -38,14 +41,14 @@ Clicking **Load & Process**:
 3. On success: `setData()` on telemetry store, advances step to `'sync'`
 
 ### `FileDetector.tsx`
-Checklist showing `REQUIRED_SENSORS` (green=found, red=missing) then `OPTIONAL_SENSORS` (grayed when absent).
+Checklist showing `REQUIRED_SENSORS` (green=found, red=missing) then `OPTIONAL_SENSORS` (grayed when absent). Labels: `location` → "GPS (Watch / Primary)", `locationPhone` → "GPS (iPhone / Secondary)".
 
 ---
 
 ## sync/
 
 ### `SyncPanel.tsx`
-Tab container for 3 sync methods. Renders `AccelerationPreview` above the tabs.
+Tab container for 3 sync methods. Renders `AccelerationPreview` above the tabs. Works full-width (no sidebar dependency).
 
 ### `OffsetSlider.tsx`
 Reads `syncOffset` from `usePlaybackStore`. Range: -30 to +30 seconds. Fine/coarse toggle (0.01s vs 0.05s step). Nudge buttons. Reset to Zero.
@@ -75,6 +78,14 @@ SVG waveform of G-force. Playhead at `telemetryTime = currentTime - syncOffset`.
 ### `VideoPlayer.tsx`
 Wraps `<video>` element. Attaches `timeupdate`, `loadedmetadata`, `play`, `pause` listeners. Renders `<HUDLayer />` as absolute overlay.
 
+**Portrait video fix**: Container is `inline-block` (shrinks to the video's natural rendered size). Video uses `className="block max-w-full"` with `style={{ maxHeight: '62vh' }}`. This means:
+- Landscape videos fill available width; height is derived naturally (no black bars)
+- Portrait videos height-constrain at 62vh; width is derived naturally (no pillar bars)
+- `object-contain` is NOT used — container and video are always the same size
+- `HUDLayer` with `absolute inset-0` covers exactly the video content area
+
+On `loadedmetadata`, stores `videoWidth / videoHeight` in `usePlaybackStore.videoAspectRatio` for the export pipeline.
+
 ### `PlaybackControls.tsx`
 **Critical scrubber fix**: `onScrubChange` calls both `setCurrentTime(value)` AND `video.currentTime = value`. Without the `setCurrentTime` call, the slider snaps back because `timeupdate` fires asynchronously.
 
@@ -88,6 +99,8 @@ Includes: skip ±5s, play/pause, timecode, speed selector (0.25x–2x).
 30fps tick counter (`useState` incremented by RAF every ~33ms) triggers re-renders. Reads frame via `usePlaybackStore.getState().getTelemetryTime()` then `useTelemetryStore.getState().getFrame(t)`.
 
 Groups widgets by anchor → renders a `div` per anchor using `ANCHOR_POSITIONS` flex classes. Widget type dispatch: gauge → CircularGauge, readout → NumericReadout, sparkline → MiniSparkline, orientation → OrientationIndicator.
+
+`absolute inset-0` positions the overlay exactly over the video content (works correctly because VideoPlayer's `inline-block` container matches the video's rendered size).
 
 ### `CircularGauge.tsx`
 SVG 270° arc. `polarToXY()` for arc endpoints. Three sizes (sm/md/lg). Glass background, drop-shadow glow on fill.
@@ -124,12 +137,22 @@ Plotly `scatter3d`. Two traces:
 1. **Line trace**: GPS path colored by speed or G-force via colorscale
 2. **Marker trace**: Position dot (index 1)
 
-**Marker animation**: RAF loop calls `Plotly.restyle(div, { x, y, z }, [1])` — updates only the marker, not the full trace. Plotly is imported directly as `import Plotly from 'plotly.js'`. **Do NOT use `window.Plotly`** — it doesn't exist when Plotly loads as an ES module via Vite.
+**Props**: `colorBy: 'speed' | 'gForce'`, `fullHeight?: boolean`
 
-`onInitialized` callback stores the DOM div in `divRef` for the restyle calls.
+**Container sizing**: outer `<div style={{ height: plotHeight }}>` gives Plotly an explicit pixel height. `plotHeight = fullHeight ? max(400, window.innerHeight - 80) : 320`. **Do not** use `height: '100%'` on the Plot without an explicit pixel height on the parent — it won't work.
+
+**Marker animation**: RAF loop only calls `Plotly.restyle(div, { x, y, z }, [1])` **when the closest GPS index changes** (`prevClosestRef`). This avoids fighting user drag interactions — previously calling `restyle` every frame at 60fps prevented the user from rotating the view.
+
+**Rotation**: Plotly 3D scatter supports click-drag orbit natively. Do NOT set `dragmode: 'orbit'` inside the `scene` object — that's a 2D layout property and causes rendering issues. Just leave the scene defaults; rotation works out of the box.
+
+`onInitialized` callback stores the DOM div in `divRef` for the restyle calls. `scrollZoom: true` in config enables scroll-to-zoom.
+
+Plotly is imported as `import Plotly from 'plotly.js-dist-min'` (not `window.Plotly`).
 
 ### `TrackControls.tsx`
 Wrapper around TrackMap3D with Speed/G-Force color-by toggle.
+
+**Props**: `fullHeight?: boolean` — when true, uses flex column layout so the map fills the modal. Passes `fullHeight` through to `TrackMap3D`.
 
 ---
 
@@ -168,7 +191,8 @@ const frame = useTelemetryStore.getState().getFrame(telemetryTime);
 
 ### Plotly imports
 ```typescript
-import Plot from 'react-plotly.js';      // React wrapper
-import Plotly from 'plotly.js';           // For imperative calls (restyle, etc.)
+import Plot from 'react-plotly.js/factory';   // factory pattern (used with plotly.js-dist-min)
+import Plotly from 'plotly.js-dist-min';       // for imperative calls (restyle, etc.)
 // Never: window.Plotly — doesn't exist with ES module bundling
+// Never: dragmode inside scene{} — it's a 2D property and breaks 3D scenes
 ```

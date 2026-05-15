@@ -34,6 +34,8 @@ export interface ParsedCSV {
   rows: RawRow[];
   headers: string[];
   rowCount: number;
+  /** Unix time (seconds) at which t=0 occurs in this file. Used to align two GPS sources. */
+  epochSeconds: number | null;
 }
 
 export function parseCSV(file: File): Promise<ParsedCSV> {
@@ -44,7 +46,7 @@ export function parseCSV(file: File): Promise<ParsedCSV> {
       skipEmptyLines: true,
       complete: (results) => {
         if (!results.data.length) {
-          resolve({ rows: [], headers: [], rowCount: 0 });
+          resolve({ rows: [], headers: [], rowCount: 0, epochSeconds: null });
           return;
         }
 
@@ -77,34 +79,67 @@ export function parseCSV(file: File): Promise<ParsedCSV> {
         });
 
         if (!rows.length) {
-          resolve({ rows: [], headers: Object.values(headerMap), rowCount: 0 });
+          resolve({ rows: [], headers: Object.values(headerMap), rowCount: 0, epochSeconds: null });
           return;
         }
 
-        // WatchLocation (and some other Watch sensors) export seconds_elapsed as
-        // nanosecond Unix timestamps instead of actual elapsed seconds.
-        // Detect this and convert: subtract the minimum and divide by 1e9.
-        const firstElapsed = rows[0].seconds_elapsed;
-        if (Math.abs(firstElapsed) >= NANOSEC_THRESHOLD) {
-          const minT = Math.min(...rows.map((r) => r.seconds_elapsed as number));
-          for (const r of rows) {
-            r.seconds_elapsed = ((r.seconds_elapsed as number) - minT) / 1e9;
+        // WatchLocation exports seconds_elapsed in two formats mixed together:
+        //   Type A: nanosecond Unix timestamps (~1.78e18) — needs conversion
+        //   Type B: already-converted elapsed seconds (e.g. 22.9, 40.5) — keep as-is
+        // We detect per-row and only convert Type A rows, anchoring them to the
+        // earliest nanosecond timestamp as the zero reference.
+        let minNano = Infinity;
+        let hasNano = false;
+        for (const r of rows) {
+          const val = r.seconds_elapsed as number;
+          if (Math.abs(val) >= NANOSEC_THRESHOLD) {
+            hasNano = true;
+            if (val < minNano) minNano = val;
           }
-        } else if (firstElapsed !== 0 && Math.abs(firstElapsed) < 1e9) {
-          // Starts at non-zero (e.g. -1.5s before recording) — normalize to 0
-          for (const r of rows) r.seconds_elapsed = (r.seconds_elapsed as number) - firstElapsed;
         }
 
-        // Deduplicate rows with identical seconds_elapsed (WatchLocation has dupes)
-        const seen = new Set<number>();
-        const deduped = rows.filter((r) => {
-          const t = r.seconds_elapsed as number;
-          if (seen.has(t)) return false;
-          seen.add(t);
-          return true;
-        });
+        let epochSeconds: number | null = null;
 
-        resolve({ rows: deduped, headers: Object.values(headerMap), rowCount: deduped.length });
+        if (hasNano) {
+          epochSeconds = minNano / 1e9;
+          for (const r of rows) {
+            const val = r.seconds_elapsed as number;
+            if (Math.abs(val) >= NANOSEC_THRESHOLD) {
+              r.seconds_elapsed = (val - minNano) / 1e9;
+            }
+            // Type B rows with already-converted seconds stay unchanged
+          }
+        } else {
+          // All rows are pre-converted seconds; normalize to start at 0.
+          // Capture Unix epoch from the 'time' column of the first row if available.
+          if (hasTime) {
+            const firstTime = rows[0]['time'] as number;
+            if (Math.abs(firstTime) >= NANOSEC_THRESHOLD) {
+              epochSeconds = firstTime / 1e9;
+            }
+          }
+          const firstElapsed = rows[0].seconds_elapsed as number;
+          if (firstElapsed !== 0 && Math.abs(firstElapsed) < 1e9) {
+            for (const r of rows) r.seconds_elapsed = (r.seconds_elapsed as number) - firstElapsed;
+          }
+        }
+
+        // Sort by time so both formats interleave correctly before dedup
+        rows.sort((a, b) => (a.seconds_elapsed as number) - (b.seconds_elapsed as number));
+
+        // Deduplicate with 1ms tolerance — handles float imprecision from two-format merge
+        const DEDUP_TOLERANCE = 0.001;
+        const deduped: RawRow[] = [];
+        let lastT = -Infinity;
+        for (const r of rows) {
+          const t = r.seconds_elapsed as number;
+          if (t - lastT >= DEDUP_TOLERANCE) {
+            deduped.push(r);
+            lastT = t;
+          }
+        }
+
+        resolve({ rows: deduped, headers: Object.values(headerMap), rowCount: deduped.length, epochSeconds });
       },
       error: (err) => reject(new Error(err.message)),
     });

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { HUDLayer } from '@/components/overlay/HUDLayer';
@@ -9,14 +9,19 @@ interface Props {
 
 export function VideoPlayer({ videoRef }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
-  const { setCurrentTime, setDuration, setPlaying } = usePlaybackStore();
+  const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
     const onTime = () => setCurrentTime(video.currentTime);
-    const onMeta = () => setDuration(video.duration);
+    const onMeta = () => {
+      setDuration(video.duration);
+      if (video.videoWidth && video.videoHeight) {
+        setVideoAspectRatio(video.videoWidth / video.videoHeight);
+      }
+    };
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
 
@@ -31,18 +36,22 @@ export function VideoPlayer({ videoRef }: Props) {
       video.removeEventListener('play', onPlay);
       video.removeEventListener('pause', onPause);
     };
-  }, [videoRef, setCurrentTime, setDuration, setPlaying]);
+  }, [videoRef, setCurrentTime, setDuration, setPlaying, setVideoAspectRatio]);
 
   return (
-    <div className="relative w-full bg-black rounded-xl overflow-hidden" style={{ aspectRatio: '16/9' }}>
-      <video
-        ref={videoRef}
-        src={videoUrl}
-        className="w-full h-full object-contain"
-        preload="metadata"
-        playsInline
-      />
-      <HUDLayer />
+    <div className="flex justify-center">
+      {/* inline-block shrinks to exactly the video's rendered size — no black bars */}
+      <div className="relative inline-block bg-black rounded-xl overflow-hidden">
+        <video
+          ref={videoRef}
+          src={videoUrl}
+          className="block max-w-full"
+          style={{ maxHeight: '62vh' }}
+          preload="metadata"
+          playsInline
+        />
+        <HUDLayer />
+      </div>
     </div>
   );
 }

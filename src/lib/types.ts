@@ -1,6 +1,7 @@
 export type SensorType =
   | 'accelerometer'
   | 'location'
+  | 'locationPhone'
   | 'barometer'
   | 'heartRate'
   | 'gyroscope'
