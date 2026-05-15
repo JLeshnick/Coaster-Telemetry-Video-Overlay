@@ -95,6 +95,31 @@ function computeBaroVerticalVelocity(baroRows: RawRow[]): { t: number; vz: numbe
   return result;
 }
 
+function computeEnergyCeiling(baroRows: RawRow[]): { peakAlt: number; altAtTime: (t: number) => number } {
+  if (baroRows.length < 3) return { peakAlt: 0, altAtTime: () => 0 };
+  const sorted = [...baroRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
+  const altitudes = sorted.map(
+    (r) => (r.relative_altitude as number) ?? (r.relativeAltitude as number) ?? 0,
+  );
+  const times = sorted.map((r) => r.seconds_elapsed);
+  const peakAlt = Math.max(...altitudes);
+
+  return {
+    peakAlt,
+    altAtTime: (t: number): number => {
+      if (t <= times[0]) return altitudes[0];
+      if (t >= times[times.length - 1]) return altitudes[altitudes.length - 1];
+      let lo = 0, hi = times.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (times[mid] <= t) lo = mid; else hi = mid;
+      }
+      const frac = (t - times[lo]) / (times[hi] - times[lo]);
+      return altitudes[lo] + (altitudes[hi] - altitudes[lo]) * frac;
+    },
+  };
+}
+
 function interpBaroVz(baroVz: { t: number; vz: number }[], t: number): number | null {
   if (!baroVz.length) return null;
   if (t <= baroVz[0].t) return baroVz[0].vz;
@@ -207,18 +232,21 @@ function estimateBias(
 function getAdaptiveAlpha(gpsSpeed: number, accuracy: number): number {
   let alpha: number;
   if (gpsSpeed < 3) {
-    alpha = 0.9;
-  } else if (gpsSpeed < 8) {
-    alpha = 0.7;
-  } else if (gpsSpeed < 15) {
-    alpha = 0.4;
+    alpha = 0.85;
+  } else if (gpsSpeed < 5) {
+    alpha = 0.6;
+  } else if (gpsSpeed < 10) {
+    alpha = 0.25;
+  } else if (gpsSpeed < 20) {
+    alpha = 0.12;
   } else {
-    alpha = 0.15;
+    alpha = 0.08;
   }
-  // Adjust for GPS accuracy
+  // Degrade trust for poor GPS accuracy
   if (accuracy > 15) alpha *= 0.15;
   else if (accuracy > 10) alpha *= 0.4;
-  else if (accuracy < 5) alpha = Math.min(alpha * 1.3, 0.95);
+  // Good accuracy boost ONLY at very low speed (walking/stationary)
+  else if (accuracy < 5 && gpsSpeed < 3) alpha = Math.min(alpha * 1.2, 0.95);
   return alpha;
 }
 
@@ -242,6 +270,16 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
 
   // Step 2: Bias estimation
   const bias = estimateBias(sortedAccel, sortedOrient, gpsFixes, startT, endT);
+
+  // Precompute barometer altitude for physics sanity check and energy ceiling
+  const sortedBaro = [...baroRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
+  const { peakAlt, altAtTime } = computeEnergyCeiling(baroRows);
+
+  // Energy ceiling: maximum speed from altitude drop since peak
+  // v_max = sqrt(v_launch² + 2*g*(peakAlt - currentAlt) * efficiency)
+  // Launch speed estimated from first GPS reading > 10 m/s
+  const launchSpeed = gpsFixes.find((f) => f.speed > 10)?.speed ?? 15;
+  const ENERGY_EFFICIENCY = 0.82;
 
   // Step 4-7: 3D vector integration with LP filter and drift control
   const output: FusedPoint[] = [];
@@ -332,7 +370,21 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       vy *= decay;
     }
 
-    // Friction-decay speed cap
+    // Energy ceiling: speed cannot exceed what's physically possible from altitude drop
+    if (peakAlt > 0 && t > startT + 5) {
+      const currentAlt = altAtTime(t);
+      const altDrop = peakAlt - currentAlt;
+      const maxVSq = (launchSpeed * launchSpeed + 2 * G * Math.max(0, altDrop)) * ENERGY_EFFICIENCY;
+      const maxSpeed = Math.sqrt(maxVSq);
+      const currentSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (currentSpeed > maxSpeed) {
+        const capScale = maxSpeed / currentSpeed;
+        vx *= capScale;
+        vy *= capScale;
+      }
+    }
+
+    // Friction-decay speed cap during GPS gaps
     if (timeSinceGPS > 2 && peakCorrectedSpeed > 0) {
       const timeSincePeak = t - peakCorrectedTime;
       const frictionDecay = Math.exp(-0.028 * Math.max(0, timeSincePeak));
@@ -352,6 +404,34 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
     const currentFix = gpsFixes[gpsIdx];
     if (currentFix && Math.abs(currentFix.t - t) < 0.05 && currentFix.t > lastCorrectionT) {
       const timeSinceCorrection = currentFix.t - lastCorrectionT;
+
+      // Physics sanity check: if GPS speed dropped but barometer shows altitude
+      // is also dropping, the coaster is descending = gaining speed. GPS is lagging.
+      const prevFix = gpsIdx > 0 ? gpsFixes[gpsIdx - 1] : null;
+      const gpsSpeedDropped = prevFix && currentFix.speed < prevFix.speed * 0.8;
+      let altitudeDropping = false;
+      if (sortedBaro.length >= 2) {
+        // Check if altitude decreased over the last few seconds
+        const recentBaro = sortedBaro.filter(
+          (b) => b.seconds_elapsed > t - 3 && b.seconds_elapsed <= t,
+        );
+        if (recentBaro.length >= 2) {
+          const altStart = recentBaro[0].relative_altitude as number ??
+            recentBaro[0].relativeAltitude as number ?? 0;
+          const altEnd = recentBaro[recentBaro.length - 1].relative_altitude as number ??
+            recentBaro[recentBaro.length - 1].relativeAltitude as number ?? 0;
+          altitudeDropping = altEnd < altStart - 0.5;
+        }
+      }
+
+      // Skip correction if GPS is clearly lagging (speed dropped while descending)
+      if (gpsSpeedDropped && altitudeDropping && currentFix.speed > 3) {
+        lastCorrectionT = currentFix.t;
+        prevAWorld = aWorld;
+        prevT = t;
+        continue;
+      }
+
       lastCorrectionT = currentFix.t;
 
       const integratedSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
