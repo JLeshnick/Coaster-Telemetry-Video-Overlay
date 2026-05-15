@@ -57,9 +57,9 @@ WatchLocation.csv exports rows in two formats mixed together:
 
 The parser does a **per-row** check: if `|seconds_elapsed| >= 1e12` → nanosecond, else already-converted. Only Type A rows are divided by 1e9 and anchored to the minimum nanosecond timestamp. Type B rows are left unchanged. This prevents the global-min trick from squishing all Type B rows to t≈0.
 
-For Location.csv (non-nanosecond `seconds_elapsed`): the first row's value is subtracted from all rows to normalize to 0.
+**Cross-sensor timing preservation**: For non-nanosecond sensors (Accelerometer, Barometer, Gyroscope, Orientation, etc.), `seconds_elapsed` is relative to the Sensor Logger recording start button press and is preserved as-is. The parser does NOT independently zero each file — that would lose cross-sensor alignment (different sensors have slightly different first-sample times due to buffering). Negative `seconds_elapsed` values are valid (data buffered before the start tap).
 
-**`epochSeconds`** (new): every `ParsedCSV` now returns `epochSeconds: number | null` — the Unix time (seconds) at which `t=0` occurs in this file. Used to time-align two GPS sources:
+**`epochSeconds`**: every `ParsedCSV` returns `epochSeconds: number | null` — the Unix time (seconds) at which t=0 occurs in this file. Used to time-align two GPS sources:
 - Nanosecond files: `epochSeconds = minNano / 1e9`
 - Pre-converted files with a `time` column: `epochSeconds = firstRow.time / 1e9`
 
@@ -112,14 +112,17 @@ gForce = max(0, smooth21(magnitude - baseline) / 9.81 + 1)
 **Algorithm**:
 1. **Bias estimation**: averages world-frame acceleration during static periods (GPS speed < 0.5 m/s)
 2. **Body-to-world rotation**: uses iOS AHRS quaternions from `Orientation.csv` (qw, qx, qy, qz) to rotate calibrated accelerometer (gravity-subtracted) to earth frame via `quatConjugate(q)`
-3. **Low-pass filter**: 2Hz cutoff EMA removes phone vibration noise (10-50Hz) while preserving real coaster forces (<2Hz)
+3. **Low-pass filter**: 2Hz cutoff EMA (alpha=0.11) removes phone vibration noise (10-50Hz) while preserving real coaster forces (<2Hz)
 4. **3D velocity integration**: trapezoidal integration of filtered world-frame acceleration
 5. **Barometer vertical constraint**: replaces integrated vz with barometer-derived vertical velocity (central difference, 5-sample window)
-6. **Adaptive GPS correction**: at each GPS fix, blends speed toward GPS with speed/accuracy-dependent alpha (0.9 at low speed/good accuracy, 0.15 at high speed)
-7. **Running bias update**: estimates residual accelerometer bias from speed error at each GPS correction
-8. **Friction-decay speed cap**: during GPS gaps, caps speed at `peakCorrectedSpeed * exp(-0.028 * timeSincePeak)` to prevent drift runaway
-9. **Position integration**: integrates velocity for 3D track, with GPS position soft-corrections
-10. **Directional g-force**: decomposes world-frame acceleration into longitudinal (along travel), lateral (perpendicular), and vertical components
+6. **Adaptive GPS correction**: blends speed toward GPS with speed-dependent alpha: 0.85 at <3 m/s, 0.6 at 3-5, 0.25 at 5-10, 0.12 at 10-20, 0.08 at >20 m/s. Degraded for poor accuracy (>15m → ×0.15). Good-accuracy boost only at walking speed (<3 m/s). Alpha further reduced ×0.3 during rapid barometric descent (GPS lags during drops).
+7. **Physics sanity check**: skips GPS correction entirely if GPS speed dropped >20% from previous fix while barometer confirms altitude is also dropping (physically impossible without brakes)
+8. **Running bias update**: estimates residual accelerometer bias from speed error at each GPS correction
+9. **Energy ceiling**: speed capped at `sqrt((launchSpeed² + 2*g*altDrop) * efficiency)` where efficiency = 0.97 × exp(-0.005 × timeSincePeak). Prevents integration from exceeding physically possible speed.
+10. **Energy floor**: during active descents (baro vz < -1 m/s) AND when GPS doesn't confirm low speed, speed boosted to at least 60% of energy ceiling. Prevents GPS from over-suppressing speed during drops. Disabled during brake runs (flat/uphill altitude).
+11. **Friction-decay speed cap**: during GPS gaps, caps speed at `peakCorrectedSpeed * exp(-0.028 * timeSincePeak)` to prevent drift runaway
+12. **Position integration**: integrates velocity for 3D track, with GPS position soft-corrections
+13. **Directional g-force**: decomposes world-frame acceleration into longitudinal (along travel), lateral (perpendicular), and vertical components
 
 **Output**: `FusedPoint[]` at 100Hz containing speed (mph), groundSpeed, velocity components, position, and directional g-forces.
 
@@ -156,7 +159,7 @@ interface TelemetryFrame {
 
 Binary search + linear interpolation for each metric at each time step.  
 Null when no sensor data covers that window.  
-Duration capped at `min(videoDuration, maxSensorTime, 7200s)`.
+Duration spans the full telemetry data length (NOT capped at video duration). The sync offset handles video/telemetry alignment — truncating to video length would discard ride data when video is shorter. Capped only at 7200s (2 hours) as a safety limit.
 
 **Fused data priority**: When `fusedData` is present (sensor fusion succeeded):
 - `speed` → from fusedData (not GPS)
