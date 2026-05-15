@@ -1,5 +1,6 @@
 import { useEffect, useRef, memo } from 'react';
 import Plot from 'react-plotly.js';
+import Plotly from 'plotly.js';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 
@@ -9,31 +10,41 @@ interface Props {
 
 export const TrackMap3D = memo(function TrackMap3D({ colorBy }: Props) {
   const { trackPoints } = useTelemetryStore();
-  const divRef = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const plotRef = useRef<any>(null);
+  const divRef = useRef<HTMLDivElement | null>(null);
   const markerUpdateRef = useRef<number>(0);
 
+  // Animate the position marker without re-rendering the full Plotly trace
   useEffect(() => {
     const loop = () => {
-      if (!plotRef.current || !trackPoints.length) {
+      if (!divRef.current || !trackPoints.length) {
         markerUpdateRef.current = requestAnimationFrame(loop);
         return;
       }
       const telemetryTime = usePlaybackStore.getState().getTelemetryTime();
+
       let closest = 0;
       let minDiff = Infinity;
       for (let i = 0; i < trackPoints.length; i++) {
         const diff = Math.abs(trackPoints[i].t - telemetryTime);
         if (diff < minDiff) { minDiff = diff; closest = i; }
       }
+
       const p = trackPoints[closest];
       if (p) {
-        // @ts-ignore
-        window.Plotly?.restyle(plotRef.current, { 'x': [[p.x]], 'y': [[p.y]], 'z': [[p.z]] }, [1]);
+        try {
+          Plotly.restyle(divRef.current, {
+            x: [[p.x]],
+            y: [[p.y]],
+            z: [[p.z]],
+          } as Partial<Plotly.Data>, [1]);
+        } catch {
+          // Chart may not be initialized yet — ignore
+        }
       }
+
       markerUpdateRef.current = requestAnimationFrame(loop);
     };
+
     markerUpdateRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(markerUpdateRef.current);
   }, [trackPoints]);
@@ -41,7 +52,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy }: Props) {
   if (!trackPoints.length) {
     return (
       <div className="flex items-center justify-center h-48 text-white/30 text-sm">
-        No GPS track data
+        No GPS track data — requires Location.csv or WatchLocation.csv
       </div>
     );
   }
@@ -51,34 +62,35 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy }: Props) {
   const zs = trackPoints.map((p) => p.z);
   const colorValues = trackPoints.map((p) => (colorBy === 'speed' ? p.speed : p.gForce) ?? 0);
 
-  const colorscale = colorBy === 'speed'
-    ? [[0, '#1e3a5f'], [0.5, '#4ade80'], [1, '#f97316']] as [number, string][]
-    : [[0, '#1e3a5f'], [0.5, '#22d3ee'], [1, '#f87171']] as [number, string][];
+  const colorscale: [number, string][] =
+    colorBy === 'speed'
+      ? [[0, '#1e3a5f'], [0.5, '#4ade80'], [1, '#f97316']]
+      : [[0, '#1e3a5f'], [0.5, '#22d3ee'], [1, '#f87171']];
 
-  const trackTrace = {
-    type: 'scatter3d' as const,
-    mode: 'lines' as const,
+  const trackTrace: Plotly.Data = {
+    type: 'scatter3d',
+    mode: 'lines',
     x: xs, y: ys, z: zs,
-    line: { width: 4, color: colorValues, colorscale },
+    line: { width: 4, color: colorValues, colorscale } as unknown as Plotly.ScatterLine,
   };
 
-  const markerTrace = {
-    type: 'scatter3d' as const,
-    mode: 'markers' as const,
+  const markerTrace: Plotly.Data = {
+    type: 'scatter3d',
+    mode: 'markers',
     x: [xs[0]], y: [ys[0]], z: [zs[0]],
     marker: { size: 8, color: '#f87171' },
   };
 
   return (
-    <div ref={divRef} className="w-full">
+    <div ref={divRef}>
       <Plot
-        onInitialized={(_, div) => { plotRef.current = div; }}
-        data={[trackTrace as Plotly.Data, markerTrace as Plotly.Data]}
+        onInitialized={(_, div) => { divRef.current = div as HTMLDivElement; }}
+        data={[trackTrace, markerTrace]}
         layout={{
           paper_bgcolor: 'transparent',
           plot_bgcolor: 'transparent',
           scene: {
-            bgcolor: 'transparent',
+            bgcolor: 'rgba(0,0,0,0)',
             xaxis: { showgrid: false, zeroline: false, showticklabels: false },
             yaxis: { showgrid: false, zeroline: false, showticklabels: false },
             zaxis: { showgrid: false, zeroline: false, showticklabels: false },
@@ -88,7 +100,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy }: Props) {
           showlegend: false,
         }}
         config={{ displayModeBar: false, responsive: true }}
-        style={{ width: '100%', height: 280 }}
+        style={{ width: '100%', height: '100%' }}
         useResizeHandler
       />
     </div>

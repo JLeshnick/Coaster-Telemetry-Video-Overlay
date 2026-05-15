@@ -15,7 +15,10 @@
       "Bash(grep -v \"speed$\\\\|,-1$\" \"C:\\\\Users\\\\jleshnick\\\\Downloads\\\\2026-05-11_14-18-28_Lighting_Rod\\\\Location.csv\")",
       "Bash(PowerShell -Command \"Get-Content 'C:\\\\Users\\\\jleshnick\\\\Downloads\\\\2026-05-11_14-18-28_Lighting_Rod\\\\Location.csv' | Select-String -NotMatch ',-1$' | Select-Object -First 10\")",
       "Bash(PowerShell *)",
-      "PowerShell(Import-Csv *)"
+      "PowerShell(Import-Csv *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)"
     ]
   }
 }
