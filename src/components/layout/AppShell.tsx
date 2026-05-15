@@ -1,9 +1,9 @@
-import { useRef } from 'react';
-import { ChevronRight, Settings, BarChart2, Download, Route } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ChevronRight, Settings, Download, Map, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 import { Header } from './Header';
 import { StatusBar } from './StatusBar';
@@ -24,12 +24,17 @@ export function AppShell() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const { step, setStep, rightPanelTab, setRightPanelTab, chartHeight } = useUIStore();
   const isReady = useTelemetryStore((s) => s.isReady);
+  const trackPoints = useTelemetryStore((s) => s.trackPoints);
+  const [trackOpen, setTrackOpen] = useState(false);
 
   useKeyboardShortcuts({ videoRef, enabled: step === 'play' || step === 'sync' });
 
   return (
     <TooltipProvider>
-      <div className="flex flex-col h-screen bg-[#080810] text-white overflow-hidden">
+      <div
+        className="flex flex-col h-screen text-white overflow-hidden"
+        style={{ background: 'var(--t-bg)' }}
+      >
         <Header />
 
         <div className="flex-1 flex overflow-hidden">
@@ -43,7 +48,8 @@ export function AppShell() {
           {/* === SYNC + PLAY STEPS === */}
           {(step === 'sync' || step === 'play') && (
             <div className="flex-1 flex overflow-hidden">
-              {/* Left: Sync panel (only in sync step) */}
+
+              {/* Left: Sync panel */}
               {step === 'sync' && (
                 <div className="w-80 shrink-0 border-r border-white/10 flex flex-col">
                   <div className="flex items-center justify-between px-4 pt-4 pb-2">
@@ -52,7 +58,7 @@ export function AppShell() {
                       size="sm"
                       variant="ghost"
                       className="gap-1 text-xs hover:opacity-80"
-                    style={{ color: 'var(--t-primary)' }}
+                      style={{ color: 'var(--t-primary)' }}
                       onClick={() => setStep('play')}
                     >
                       Done <ChevronRight className="w-3 h-3" />
@@ -64,28 +70,57 @@ export function AppShell() {
                 </div>
               )}
 
-              {/* Center: Video + chart */}
-              <div className="flex-1 flex flex-col overflow-hidden">
-                {/* Video area */}
-                <div className="flex-1 p-4 flex items-start justify-center overflow-hidden">
+              {/* Center: Video + chart + track */}
+              <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+                {/* Video */}
+                <div className="flex-1 min-h-0 p-3 flex items-start justify-center overflow-hidden">
                   <div className="w-full max-w-4xl">
                     <VideoPlayer videoRef={videoRef} />
                     <PlaybackControls videoRef={videoRef} />
                   </div>
                 </div>
 
-                {/* Chart */}
+                {/* Telemetry chart */}
                 {isReady && (
-                  <div className="shrink-0 border-t border-white/10 bg-black/30 px-4 py-2" style={{ height: CHART_HEIGHT_PX[chartHeight] + 36 }}>
+                  <div
+                    className="shrink-0 border-t border-white/10 bg-black/30 px-3 py-2"
+                    style={{ height: CHART_HEIGHT_PX[chartHeight] + 36 }}
+                  >
                     <TelemetryTimeline />
+                  </div>
+                )}
+
+                {/* 3D Track map — collapsible panel */}
+                {isReady && (
+                  <div className="shrink-0 border-t border-white/10">
+                    <button
+                      className="w-full flex items-center justify-between px-3 py-2 bg-black/20 hover:bg-black/30 transition-colors text-sm text-white/60 hover:text-white/90"
+                      onClick={() => setTrackOpen((o) => !o)}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Map className="w-3.5 h-3.5" style={{ color: 'var(--t-secondary)' }} />
+                        <span>3D Track Map</span>
+                        {trackPoints.length > 0 && (
+                          <span className="text-xs text-white/30">{trackPoints.length} GPS points</span>
+                        )}
+                      </div>
+                      {trackOpen
+                        ? <ChevronUp className="w-3.5 h-3.5" />
+                        : <ChevronDown className="w-3.5 h-3.5" />}
+                    </button>
+                    {trackOpen && (
+                      <div className="h-72 bg-black/40 px-2 pb-2">
+                        <TrackControls />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
-              {/* Right: Config panels (only in play step) */}
+              {/* Right: Config panels (play step only) */}
               {step === 'play' && (
                 <div className="w-72 shrink-0 border-l border-white/10 flex flex-col">
-                  <div className="flex items-center justify-between px-3 pt-3 pb-1">
+                  <div className="flex items-center justify-between px-3 pt-2 pb-1">
                     <Button
                       size="sm"
                       variant="ghost"
@@ -95,6 +130,7 @@ export function AppShell() {
                       ← Re-sync
                     </Button>
                   </div>
+
                   <Tabs
                     value={rightPanelTab}
                     onValueChange={(v) => setRightPanelTab(v as typeof rightPanelTab)}
@@ -104,9 +140,6 @@ export function AppShell() {
                       <TabsTrigger value="hud" className="flex-1 text-xs gap-1">
                         <Settings className="w-3 h-3" /> HUD
                       </TabsTrigger>
-                      <TabsTrigger value="track" className="flex-1 text-xs gap-1">
-                        <Route className="w-3 h-3" /> Track
-                      </TabsTrigger>
                       <TabsTrigger value="export" className="flex-1 text-xs gap-1">
                         <Download className="w-3 h-3" /> Export
                       </TabsTrigger>
@@ -115,12 +148,6 @@ export function AppShell() {
                     <TabsContent value="hud" className="flex-1 overflow-hidden mt-0">
                       <ScrollArea className="h-full px-3 pb-4">
                         <HUDConfigPanel />
-                      </ScrollArea>
-                    </TabsContent>
-
-                    <TabsContent value="track" className="flex-1 overflow-hidden mt-0">
-                      <ScrollArea className="h-full px-3 pb-4">
-                        <TrackControls />
                       </ScrollArea>
                     </TabsContent>
 
