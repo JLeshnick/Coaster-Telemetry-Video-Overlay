@@ -7,176 +7,168 @@ All components are in `src/components/`. shadcn/ui primitives live in `src/compo
 ## layout/
 
 ### `AppShell.tsx`
-The root layout component. Owns the `videoRef` (`useRef<HTMLVideoElement>`) that is passed down to VideoPlayer, PlaybackControls, SyncPanel, and ExportPanel.
+Root layout. Owns `videoRef` (`useRef<HTMLVideoElement>`), passed to VideoPlayer, PlaybackControls, SyncPanel, ExportPanel, and TrackMap3D.
 
-**Renders based on `useUIStore.step`:**
-- `'upload'`: full-screen UploadPanel
-- `'sync'`: left sidebar (SyncPanel) + center (VideoPlayer + chart)
-- `'play'`: center (VideoPlayer + chart) + right sidebar (HUD/Track/Export tabs)
+**Play step layout (left → right):**
+- **Center column** (flex-1): VideoPlayer → PlaybackControls → TelemetryTimeline → collapsible 3D Track Map
+- **Right sidebar** (w-72): Tabs — HUD Config, Export
 
-**Also mounts**: `useKeyboardShortcuts` (enabled during sync + play steps).
+**Track map visibility**: A clickable header row `▼ 3D Track Map` below the chart. `useState(trackOpen)` toggles the 288px Plotly panel. GPS point count shown in the header so the user knows data loaded.
+
+**Sync step**: Left sidebar (SyncPanel) + center column. Right sidebar not shown.
+
+**Keyboard shortcuts** activated when `step === 'play' || step === 'sync'`.
 
 ### `Header.tsx`
-App title bar. Contains: app name + icon, `ThemePicker`, keyboard shortcuts button.
+App title bar: Activity icon (themed), app name, ThemePicker dropdown, keyboard shortcuts button.
 
 ### `StatusBar.tsx`
-Bottom strip showing: sensor count, telemetry duration, current sync offset. Only renders when `useTelemetryStore.isReady`.
+Bottom strip: sensor count, telemetry duration, current sync offset. Only renders when `useTelemetryStore.isReady`.
 
 ---
 
 ## upload/
 
 ### `UploadPanel.tsx`
-Two drag-and-drop zones (video + data folder). When the user drops a folder, it passes all files to `detectFiles()` and calls `setDetectedFiles()`.
+Two drag-and-drop zones (video + data folder). On folder drop, calls `detectFiles()` → `setDetectedFiles()`.
 
 Clicking **Load & Process**:
-1. Creates a temporary `<video>` element to read `videoDuration`
+1. Creates temp `<video>` to get `videoDuration`
 2. Calls `runPipeline(detectedFiles, videoDuration, onProgress)`
-3. On success: calls `setData()` on telemetry store, advances step to `'sync'`
+3. On success: `setData()` on telemetry store, advances step to `'sync'`
 
 ### `FileDetector.tsx`
-Visual checklist of detected/missing sensor files. Shows `REQUIRED_SENSORS` first (with error state if missing), then `OPTIONAL_SENSORS` (grayed out if not found).
+Checklist showing `REQUIRED_SENSORS` (green=found, red=missing) then `OPTIONAL_SENSORS` (grayed when absent).
 
 ---
 
 ## sync/
 
 ### `SyncPanel.tsx`
-Tab container for the three sync methods. Tabs controlled by `useUIStore.syncPanelTab`. Mounts `AccelerationPreview` above the tabs.
+Tab container for 3 sync methods. Renders `AccelerationPreview` above the tabs.
 
 ### `OffsetSlider.tsx`
-Reads `syncOffset` from `usePlaybackStore`. Slider range: `-30` to `+30` seconds. Step: 0.05s (coarse) or 0.01s (fine mode via Switch toggle). Also has ±step buttons and a "Reset to Zero" button.
+Reads `syncOffset` from `usePlaybackStore`. Range: -30 to +30 seconds. Fine/coarse toggle (0.01s vs 0.05s step). Nudge buttons. Reset to Zero.
 
 ### `PointSyncTool.tsx`
-Two-step workflow:
-1. User clicks "Capture current video time" → saves `videoAnchor = currentTime`, pauses video
-2. User clicks a point on an interactive Recharts chart → saves `clickedDataTime`
+**Does NOT use Recharts `onClick`** (unreliable without prior hover). Instead:
+- The chart container `div` has its own `onClick` handler
+- Click X position is converted to data time: `fraction = (clickX - LEFT_MARGIN) / usableWidth`, `dataTime = minT + fraction * (maxT - minT)`
+- A CSS hairline div overlays the clicked position as a visual indicator
+
+Workflow:
+1. User captures video time (button pauses video, saves `videoAnchor`)
+2. User clicks chart → `clickedDataTime` set
 3. Preview shows `offset = videoAnchor - clickedDataTime`
 4. "Apply Sync" calls `setSyncOffset(offset)`
 
-Chart is a small Recharts LineChart showing altitude/G-force/speed (user-selectable).
-
 ### `AutoSyncTool.tsx`
-Calls `detectAutoSyncPeaks(chartData)` from `src/lib/sync-helpers.ts` to find:
-- First G-spike ≥ 2.5G (launch moment)
-- Highest altitude point (lift hill top)
-- Highest speed point
-
-User pauses video at the matching moment, then clicks "Apply" on a suggestion. Offset = `currentTime - peak.time`.
+Calls `detectAutoSyncPeaks(chartData)` to find first G-spike ≥ 2.5G, altitude peak, speed peak. User pauses at matching video moment and clicks Apply.
 
 ### `AccelerationPreview.tsx`
-SVG waveform of G-force data over full telemetry duration. The playhead line shows `telemetryTime = currentTime - syncOffset`. As the user adjusts the offset slider, peaks shift relative to the playhead. Colors from `--t-primary` and `--t-playhead` CSS vars.
+SVG waveform of G-force. Playhead at `telemetryTime = currentTime - syncOffset`. Colors from `--t-primary` and `--t-playhead` CSS vars.
 
 ---
 
 ## player/
 
 ### `VideoPlayer.tsx`
-Wraps a `<video>` element. Attaches listeners:
-- `timeupdate` → `setCurrentTime`
-- `loadedmetadata` → `setDuration`
-- `play/pause` → `setPlaying`
-
-Renders `<HUDLayer />` as an absolute overlay inside the same container.
+Wraps `<video>` element. Attaches `timeupdate`, `loadedmetadata`, `play`, `pause` listeners. Renders `<HUDLayer />` as absolute overlay.
 
 ### `PlaybackControls.tsx`
-Below-video control bar:
-- **Scrubber** (shadcn Slider): `value={[currentTime]}`. `onScrubChange` calls both `setCurrentTime(v)` **and** `video.currentTime = v` to keep them in sync (timeupdate is async).
-- **Buttons**: skip ±5s, play/pause
-- **Timecode display**: `formatTime(currentTime) / formatTime(duration)`
-- **Speed selector**: shadcn Select, sets `video.playbackRate`
+**Critical scrubber fix**: `onScrubChange` calls both `setCurrentTime(value)` AND `video.currentTime = value`. Without the `setCurrentTime` call, the slider snaps back because `timeupdate` fires asynchronously.
+
+Includes: skip ±5s, play/pause, timecode, speed selector (0.25x–2x).
 
 ---
 
 ## overlay/
 
 ### `HUDLayer.tsx`
-Main overlay compositor. Uses a 30fps tick counter (`useState` incremented by RAF) to trigger re-renders. Reads frame at `usePlaybackStore.getState().getTelemetryTime()` on each render.
+30fps tick counter (`useState` incremented by RAF every ~33ms) triggers re-renders. Reads frame via `usePlaybackStore.getState().getTelemetryTime()` then `useTelemetryStore.getState().getFrame(t)`.
 
-Widgets are grouped by `anchor` using a `Map`. For each anchor, renders a flex container with absolute positioning using `ANCHOR_POSITIONS` from `constants.ts`.
-
-Widget type dispatch:
-- `'gauge'` → `<CircularGauge />`
-- `'readout'` → `<NumericReadout />`
-- `'sparkline'` → `<MiniSparkline data={getSparklineData(metric)} />`
-- `'orientation'` → `<OrientationIndicator roll={frame.roll} pitch={frame.pitch} />`
-
-`getSparklineData(metric)` slices the last 10 seconds from the timeline array.
+Groups widgets by anchor → renders a `div` per anchor using `ANCHOR_POSITIONS` flex classes. Widget type dispatch: gauge → CircularGauge, readout → NumericReadout, sparkline → MiniSparkline, orientation → OrientationIndicator.
 
 ### `CircularGauge.tsx`
-SVG-based gauge with a 270° arc track and fill. The fill arc is described using SVG path `A` commands with `polarToXY()`. Three sizes (`sm/md/lg`). Glass background, drop-shadow glow on the fill arc.
+SVG 270° arc. `polarToXY()` for arc endpoints. Three sizes (sm/md/lg). Glass background, drop-shadow glow on fill.
 
 ### `NumericReadout.tsx`
-Simple flex card with large value, unit, and label. Color from `w.color`.
+Large number + unit + label in a glass card. Color from `w.color`.
 
 ### `MiniSparkline.tsx`
-Canvas 2D element. Draws the data path using `beginPath/moveTo/lineTo/stroke`. No axis labels. Size: 96×32px, stretches to container width.
+Canvas 2D, 96×32px. `beginPath/moveTo/lineTo/stroke` for the trailing line. `getSparklineData(metric)` in HUDLayer slices the last 10s from the timeline array.
 
 ### `OrientationIndicator.tsx`
-SVG artificial horizon. The horizon line is rotated by `roll` degrees and offset vertically by `pitch`. Orange crosshair in center. Roll value text at bottom.
+SVG artificial horizon. Horizon line rotated by `roll` degrees, offset vertically by `pitch`. Orange crosshair in center.
 
 ---
 
 ## charts/
 
 ### `TelemetryTimeline.tsx`
-Recharts `ComposedChart` with `chartData` from telemetry store. Multiple `Line` components, one per visible metric. Click handler (`onClick`) is typed `any` due to Recharts v3 API change. Click calculates `videoTime = dataTime + syncOffset` and seeks the video.
-
-`ReferenceLine` at `telemetryTime` (playhead). Updates via subscription to `usePlaybackStore.currentTime`.
+Recharts `ComposedChart` with `chartData`. Features:
+- **Height**: S/M/L/XL buttons stored in `useUIStore.chartHeight`; container in AppShell uses `CHART_HEIGHT_PX[chartHeight] + 36` pixels
+- **Custom tooltip**: Flips to left side when `coordinate.x > viewBox.width * 0.65` to prevent off-screen clipping
+- **Click-to-seek**: `onClick` handler reads `activePayload[0].payload.t`, computes `videoTime = dataTime + syncOffset`, seeks video
+- `isAnimationActive={false}` on all Lines for performance
 
 ### `MetricSelector.tsx`
-Row of `Switch + Label` pairs for each of the 6 chart-visible metrics. Props: `visible: Set<MetricKey>` + `onChange` callback. Purely controlled.
+Row of `Switch + Label` pairs for 6 chart metrics. Purely controlled.
 
 ---
 
 ## track/
 
 ### `TrackMap3D.tsx`
-Plotly `scatter3d` trace. Line trace (GPS path colored by speed or G-force), marker trace (current position red dot). 
+Plotly `scatter3d`. Two traces:
+1. **Line trace**: GPS path colored by speed or G-force via colorscale
+2. **Marker trace**: Position dot (index 1)
 
-**Performance pattern**: The full trace is only built on data change. Position updates use `window.Plotly.restyle()` to update only the marker, not the entire plot. The `plotRef` holds the DOM div after `onInitialized` callback.
+**Marker animation**: RAF loop calls `Plotly.restyle(div, { x, y, z }, [1])` — updates only the marker, not the full trace. Plotly is imported directly as `import Plotly from 'plotly.js'`. **Do NOT use `window.Plotly`** — it doesn't exist when Plotly loads as an ES module via Vite.
 
-Colorscale: tuples of `[fraction, hexColor][]`.
+`onInitialized` callback stores the DOM div in `divRef` for the restyle calls.
 
 ### `TrackControls.tsx`
-Wrapper around `TrackMap3D` with a Speed / G-Force toggle.
+Wrapper around TrackMap3D with Speed/G-Force color-by toggle.
 
 ---
 
 ## config/
 
 ### `HUDConfigPanel.tsx`
-Lists all widgets from `useHUDStore`. Each widget row has: visibility toggle, remove button, type selector, anchor selector, max value input, size selector. "Add Widget" at bottom lets user pick metric from dropdown.
-
-Preset buttons call `setPreset('minimal' | 'full' | 'racing' | 'clear')`.
+Lists widgets from `useHUDStore`. Per-widget: visibility toggle, remove, type selector, anchor selector, max value, size. Preset buttons (`setPreset`). Add-widget picker.
 
 ### `ExportPanel.tsx`
-Uses `useVideoExport` hook. Shows fps selector, Start/Cancel/Download states based on `status`. Also shows OBS fallback tip.
+Uses `useVideoExport` hook. FPS selector (24/30/60). Start/Cancel/Download state machine. OBS fallback tip.
 
 ### `ThemePicker.tsx`
-shadcn `DropdownMenu` with list of all 6 themes. Each shows a color swatch, name, and description. Active theme gets a filled dot indicator. Calls `useThemeStore.setTheme()`.
+shadcn `DropdownMenu` listing 7 themes (Cyber, Neon, Racing, Ice, Void, Amber, Light). Each has a color swatch. Calls `useThemeStore.setTheme()`.
 
 ---
 
 ## Common Patterns
 
-### Reading theme CSS variables in components
+### Reading theme CSS variables
 ```tsx
-// In JSX (preferred):
 style={{ color: 'var(--t-primary)' }}
 style={{ background: 'var(--t-process-bar)' }}
-
-// In className (Tailwind can't interpolate CSS vars in JIT):
-// Use inline style instead of text-[var(--t-primary)]
+// For hover states, use inline style — Tailwind JIT can't interpolate CSS vars reliably
 ```
 
-### Accessing store state in RAF / outside React
+### Reading store state in RAF / outside React
 ```typescript
 const { currentTime, syncOffset } = usePlaybackStore.getState();
 const frame = useTelemetryStore.getState().getFrame(telemetryTime);
 ```
 
-### Adding a new sidebar panel tab
+### Adding a new right-panel tab
 1. Add value to `UIState.rightPanelTab` union in `useUIStore.ts`
 2. Add `TabsTrigger` and `TabsContent` in `AppShell.tsx`
-3. Create the panel component in `src/components/config/`
+3. Create panel component in `src/components/config/`
+
+### Plotly imports
+```typescript
+import Plot from 'react-plotly.js';      // React wrapper
+import Plotly from 'plotly.js';           // For imperative calls (restyle, etc.)
+// Never: window.Plotly — doesn't exist with ES module bundling
+```
