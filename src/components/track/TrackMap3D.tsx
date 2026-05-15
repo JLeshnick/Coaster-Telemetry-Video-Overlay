@@ -1,8 +1,10 @@
 import { useEffect, useRef, memo } from 'react';
-import Plot from 'react-plotly.js';
-import Plotly from 'plotly.js';
+import Plotly from 'plotly.js-dist-min';
+import createPlotlyComponent from 'react-plotly.js/factory';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+
+const Plot = createPlotlyComponent(Plotly);
 
 interface Props {
   colorBy: 'speed' | 'gForce';
