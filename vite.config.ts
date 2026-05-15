@@ -2,21 +2,36 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
-import { nodePolyfills } from 'vite-plugin-node-polyfills';
 
 export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-    // Plotly.js uses Node.js built-ins (buffer, process, etc.) that need
-    // to be polyfilled for browser environments via Vite.
-    nodePolyfills({ include: ['buffer', 'process'] }),
-  ],
+  plugins: [react(), tailwindcss()],
+
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // Plotly requires 'buffer/' (with trailing slash) which is a CommonJS
+      // Node.js built-in not available in browsers. Map it to the browser-compatible
+      // 'buffer' npm package.
+      'buffer/': path.resolve(__dirname, 'node_modules/buffer/'),
     },
   },
+
+  // Force Vite to pre-bundle Plotly with esbuild, which handles CommonJS
+  // require() calls (like require('buffer/').Buffer) better than Rollup.
+  optimizeDeps: {
+    include: ['plotly.js', 'buffer'],
+    esbuildOptions: {
+      define: {
+        global: 'globalThis',
+      },
+    },
+  },
+
+  define: {
+    // Ensure any remaining global.xxx references in Plotly work in the browser
+    'global': 'globalThis',
+  },
+
   server: {
     port: 3000,
     host: '0.0.0.0',

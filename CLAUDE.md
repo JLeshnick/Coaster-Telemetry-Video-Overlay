@@ -26,7 +26,7 @@ Before making changes, read the relevant context file:
 - **WatchLocation time bug**: Coaster Logger exports `seconds_elapsed` as nanosecond Unix timestamps in WatchLocation. `csv-parser.ts` detects values > 1e12 and converts them
 - **Telemetry timeline**: All sensors are interpolated to a unified 10Hz array (`TelemetryFrame[]`)
 - **Sync offset**: `telemetryTime = videoCurrentTime - syncOffset` (stored in `usePlaybackStore`)
-- **Plotly polyfill**: `vite-plugin-node-polyfills` in `vite.config.ts` provides `buffer`/`process` for Plotly. Always `import Plotly from 'plotly.js'` — never `window.Plotly`
+- **Plotly polyfill**: `buffer` npm package + `resolve.alias` maps `buffer/` → the buffer package. `optimizeDeps.include: ['plotly.js']` forces esbuild pre-bundling which handles Plotly's CommonJS. `define: { global: 'globalThis' }` covers any remaining global refs. Always `import Plotly from 'plotly.js'` — never `window.Plotly`. Do NOT use `vite-plugin-node-polyfills` — it causes a blank-screen runtime error.
 - **Themes**: 7 themes (Cyber, Neon, Racing, Ice, Void, Amber, Light) via CSS `--t-*` vars on `[data-theme]`; shadcn dark tokens activated by `class="dark"` added in `main.tsx`
 - **3D track**: Collapsible panel below the telemetry chart (click `▼ 3D Track Map` header)
 
