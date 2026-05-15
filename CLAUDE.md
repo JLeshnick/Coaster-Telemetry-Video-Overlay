@@ -22,8 +22,13 @@ Before making changes, read the relevant context file:
 - **Type check**: `npm run lint` (runs `tsc --noEmit`)
 - **Path alias**: `@/` maps to `src/` (configured in `tsconfig.json` and `vite.config.ts`)
 - **Sensor data**: Coaster Logger iOS app exports ~20 CSV files; app uses 10 of them
+- **WatchLocation preferred**: `file-detection.ts` picks `WatchLocation.csv` over `Location.csv` — Apple Watch GPS runs at ~3 Hz vs iPhone ~1 Hz
+- **WatchLocation time bug**: Coaster Logger exports `seconds_elapsed` as nanosecond Unix timestamps in WatchLocation. `csv-parser.ts` detects values > 1e12 and converts them
 - **Telemetry timeline**: All sensors are interpolated to a unified 10Hz array (`TelemetryFrame[]`)
 - **Sync offset**: `telemetryTime = videoCurrentTime - syncOffset` (stored in `usePlaybackStore`)
+- **Plotly polyfill**: `vite-plugin-node-polyfills` in `vite.config.ts` provides `buffer`/`process` for Plotly. Always `import Plotly from 'plotly.js'` — never `window.Plotly`
+- **Themes**: 7 themes (Cyber, Neon, Racing, Ice, Void, Amber, Light) via CSS `--t-*` vars on `[data-theme]`; shadcn dark tokens activated by `class="dark"` added in `main.tsx`
+- **3D track**: Collapsible panel below the telemetry chart (click `▼ 3D Track Map` header)
 
 ## Key Entry Points
 
@@ -46,3 +51,5 @@ The app has three linear workflow steps controlled by `useUIStore.step`:
 - Edit `src/components/HUDOverlay.tsx` — it was deleted and replaced by `src/components/overlay/`
 - Edit `src/lib/data-processing.ts` — deleted, replaced by modular `src/lib/` files
 - Use hardcoded colors like `text-cyan-400` for themed UI — use CSS vars (`var(--t-primary)`, etc.)
+- Use `window.Plotly` — it doesn't exist; import `Plotly from 'plotly.js'` directly
+- Remove `vite-plugin-node-polyfills` from vite.config.ts — Plotly requires it for `buffer`/`process`
