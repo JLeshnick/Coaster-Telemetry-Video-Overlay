@@ -30,6 +30,9 @@ src/
 │   │                              #   over Location when both present
 │   ├── metrics.ts                 # Per-sensor math (G-force, lean angle, speed, etc.)
 │   │                              #   NOTE: filters speed < 0 (iOS -1 = invalid)
+│   ├── sensor-fusion.ts           # IMU sensor fusion: accel + orientation quaternions
+│   │                              #   + GPS correction → accurate speed, position, g-forces
+│   ├── quaternion.ts              # Quaternion math: rotateVec3, slerp, conjugate, normalize
 │   ├── interpolation.ts           # Merges all sources into 10Hz TelemetryFrame[]
 │   ├── data-pipeline.ts           # Orchestrates full pipeline; called by UploadPanel
 │   └── sync-helpers.ts            # Finds prominent peaks for auto-sync suggestions
@@ -124,7 +127,8 @@ User uploads files
 useProjectStore    ←── holds File refs, loading state
         │
         ▼
-data-pipeline.ts   ←── parses CSVs → processes metrics → builds timeline
+data-pipeline.ts   ←── parses CSVs → sensor fusion → processes metrics → builds timeline
+  (sensor-fusion.ts fuses accel+orientation+GPS for accurate speed)
   (prefers WatchLocation.csv over Location.csv when both present)
         │
         ▼
@@ -151,11 +155,15 @@ State is in Zustand stores, not Context:
 - The HUD/track RAF loops read state imperatively (`getState()`) without triggering re-renders
 - Components only re-render when their subscribed slice changes
 
+### Sensor Fusion (IMU + GPS)
+`sensor-fusion.ts` fuses 100Hz accelerometer data with iOS orientation quaternions to derive velocity by integration, corrected by 1Hz GPS. This produces accurate speed (GPS alone underreports by ~50% on fast coasters due to low sampling rate). Also outputs directional g-forces (lateral, longitudinal, vertical) and integrated position for a smoother 3D track. Falls back gracefully to GPS-only if orientation data is missing.
+
 ### 10Hz Interpolated Timeline
 All sensors merge into a single `TelemetryFrame[]` array at 10Hz:
 - Index: `i = Math.floor(seconds * 10)` — O(1) lookup per frame
 - Built once during processing, stored in `useTelemetryStore.timeline`
 - Chart display uses a downsampled subset (`chartData`, max 2500 points)
+- Speed, position, and directional g-forces come from sensor fusion when available
 
 ### WatchLocation preferred over Location
 `file-detection.ts` pattern-matches `WatchLocation.csv` before `Location.csv`. The Apple Watch GPS runs at ~3 Hz vs iPhone's ~1 Hz, giving 4× more GPS data points. WatchLocation's `seconds_elapsed` column exports nanosecond Unix timestamps (not actual elapsed seconds) — `csv-parser.ts` detects values > 1e12 and converts them.

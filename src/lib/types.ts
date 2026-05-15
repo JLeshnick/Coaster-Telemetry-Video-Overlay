@@ -22,7 +22,10 @@ export type MetricKey =
   | 'leanAngle'
   | 'dbfs'
   | 'angularVelocity'
-  | 'heading';
+  | 'heading'
+  | 'lateralG'
+  | 'longitudinalG'
+  | 'verticalG';
 
 export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation';
 
@@ -73,6 +76,9 @@ export interface TelemetryFrame {
   trackX: number | null;
   trackY: number | null;
   trackZ: number | null;
+  lateralG: number | null;
+  longitudinalG: number | null;
+  verticalG: number | null;
 }
 
 // Downsampled point for chart rendering
@@ -86,6 +92,9 @@ export interface ChartPoint {
   pitch: number | null;
   leanAngle: number | null;
   dbfs: number | null;
+  lateralG: number | null;
+  longitudinalG: number | null;
+  verticalG: number | null;
 }
 
 // 3D track point for the Plotly map
