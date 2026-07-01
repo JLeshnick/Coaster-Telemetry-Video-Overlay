@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
 
 interface Props {
   data: Array<number | null>;
@@ -28,9 +29,9 @@ export function MiniSparkline({ data, color, label, unit, currentValue }: Props)
     const range = max - min || 1;
 
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
     ctx.shadowColor = color;
-    ctx.shadowBlur = 4;
+    ctx.shadowBlur = 6;
     ctx.beginPath();
 
     data.forEach((v, i) => {
@@ -48,13 +49,26 @@ export function MiniSparkline({ data, color, label, unit, currentValue }: Props)
     : '--';
 
   return (
-    <div className="glass rounded-xl p-2 flex flex-col gap-1 min-w-24">
-      <div className="flex items-baseline gap-1">
-        <span className="text-base font-bold font-mono text-white">{displayVal}</span>
-        <span className="text-xs text-white/50">{unit}</span>
+    <motion.div 
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="glass rounded-xl p-3 flex flex-col gap-1.5 min-w-[7rem] shadow-lg border border-white/10"
+      style={{ boxShadow: `0 4px 16px ${color}20` }}
+    >
+      <div className="flex items-baseline gap-1.5">
+        <motion.span 
+          key={displayVal}
+          initial={{ opacity: 0.6, y: -2 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-xl font-bold font-mono text-white tracking-tight"
+          style={{ textShadow: `0 0 10px ${color}80` }}
+        >
+          {displayVal}
+        </motion.span>
+        <span className="text-xs text-white/80 font-semibold">{unit}</span>
       </div>
-      <canvas ref={canvasRef} width={96} height={32} style={{ width: '100%', height: 32 }} />
-      <span className="text-xs text-white/30 uppercase tracking-wider">{label}</span>
-    </div>
+      <canvas ref={canvasRef} width={100} height={36} style={{ width: '100%', height: 36, filter: `drop-shadow(0 2px 4px ${color}40)` }} />
+      <span className="text-[0.65rem] text-white/50 uppercase tracking-widest font-medium">{label}</span>
+    </motion.div>
   );
 }

@@ -263,21 +263,23 @@
   }
 
   .glass {
-    background: var(--t-panel);
-    backdrop-filter: blur(12px) saturate(1.4);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, var(--t-panel) 100%);
+    backdrop-filter: blur(16px) saturate(1.8);
+    -webkit-backdrop-filter: blur(16px) saturate(1.8);
     border: 1px solid var(--t-border);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
   }
 
   .glass-panel {
-    background: var(--t-panel);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, var(--t-panel) 100%);
+    backdrop-filter: blur(12px) saturate(1.5);
+    -webkit-backdrop-filter: blur(12px) saturate(1.5);
     border: 1px solid var(--t-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 16px 0 rgba(0, 0, 0, 0.2);
   }
 
   .accent-glow {
-    box-shadow: 0 0 20px var(--t-glow);
+    box-shadow: 0 0 24px var(--t-glow), inset 0 0 12px rgba(255,255,255,0.1);
   }
 
   /* Theme-aware text colors */

@@ -114,34 +114,32 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
       recorder.start();
 
-      // Seek to start and render frame by frame
+      // Seek to start
       video.pause();
       video.currentTime = 0;
+      await new Promise<void>((resolve) => {
+        video.onseeked = () => resolve();
+      });
 
-      for (let t = 0; t <= duration; t += frameInterval) {
-        if (abortRef.current) break;
+      video.play();
 
-        // Seek video to frame
-        await new Promise<void>((resolve) => {
-          video.onseeked = () => resolve();
-          video.currentTime = t;
-        });
+      const renderLoop = () => {
+        if (abortRef.current || video.ended) {
+          video.pause();
+          recorder.stop();
+          return;
+        }
 
-        // Draw video frame
         ctx.drawImage(video, 0, 0, width, height);
-
-        // Draw HUD
-        const telemetryTime = Math.max(0, t - syncOffset);
+        const telemetryTime = Math.max(0, video.currentTime - syncOffset);
         const frame = getFrame(telemetryTime);
         drawHUD(ctx, frame, widgets, width, height);
 
-        setProgress(Math.round((t / duration) * 100));
+        setProgress(Math.round((video.currentTime / duration) * 100));
+        requestAnimationFrame(renderLoop);
+      };
 
-        // Give the browser a moment between frames
-        await new Promise((r) => setTimeout(r, 0));
-      }
-
-      recorder.stop();
+      requestAnimationFrame(renderLoop);
 
       await new Promise<void>((resolve) => {
         recorder.onstop = () => resolve();

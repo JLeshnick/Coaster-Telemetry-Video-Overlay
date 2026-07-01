@@ -8,6 +8,8 @@ import { CircularGauge } from './CircularGauge';
 import { NumericReadout } from './NumericReadout';
 import { OrientationIndicator } from './OrientationIndicator';
 import { MiniSparkline } from './MiniSparkline';
+import { FrictionCircle } from './FrictionCircle';
+import { SpeedBar } from './SpeedBar';
 import { cn } from '@/lib/utils';
 
 function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number | null {
@@ -118,6 +120,31 @@ export function HUDLayer() {
                   roll={frame?.roll ?? null}
                   pitch={frame?.pitch ?? null}
                   size={w.size}
+                />
+              );
+            }
+
+            if (w.type === 'friction-circle') {
+              return (
+                <FrictionCircle
+                  key={w.id}
+                  latG={frame?.lateralG ?? null}
+                  lonG={frame?.longitudinalG ?? null}
+                  size={w.size}
+                  maxG={w.maxValue || 2.0}
+                />
+              );
+            }
+
+            if (w.type === 'speed-bar') {
+              return (
+                <SpeedBar
+                  key={w.id}
+                  value={value}
+                  max={w.maxValue}
+                  label={def.label}
+                  unit={def.unit}
+                  color={w.color}
                 />
               );
             }
