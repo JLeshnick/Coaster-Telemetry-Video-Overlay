@@ -1,3 +1,5 @@
+import { motion } from 'framer-motion';
+
 interface Props {
   value: number | null;
   label: string;
@@ -7,9 +9,9 @@ interface Props {
 }
 
 const SIZES = {
-  sm: { val: '1.1rem', label: '0.55rem' },
-  md: { val: '1.5rem', label: '0.65rem' },
-  lg: { val: '2rem', label: '0.75rem' },
+  sm: { val: '1.2rem', label: '0.6rem' },
+  md: { val: '1.6rem', label: '0.7rem' },
+  lg: { val: '2.2rem', label: '0.8rem' },
 };
 
 export function NumericReadout({ value, label, unit, color, size = 'md' }: Props) {
@@ -17,12 +19,24 @@ export function NumericReadout({ value, label, unit, color, size = 'md' }: Props
   const displayVal = value !== null ? (Math.abs(value) >= 10 ? Math.round(value) : value.toFixed(1)) : '--';
 
   return (
-    <div className="glass rounded-xl px-3 py-2 flex flex-col items-center gap-0.5 min-w-16">
-      <span className="font-bold font-mono text-white leading-none" style={{ fontSize: valSize, color }}>
+    <motion.div 
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="glass rounded-xl px-4 py-3 flex flex-col items-center gap-1 min-w-[5rem] shadow-lg border border-white/10"
+      style={{ boxShadow: `0 4px 16px ${color}20` }}
+    >
+      <motion.span 
+        key={displayVal}
+        initial={{ scale: 0.9, opacity: 0.7 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+        className="font-bold font-mono text-white leading-none tracking-tight" 
+        style={{ fontSize: valSize, color, textShadow: `0 0 8px ${color}80` }}
+      >
         {displayVal}
-      </span>
-      <span className="text-white/50 font-mono uppercase" style={{ fontSize: labelSize }}>{unit}</span>
-      <span className="text-white/30 uppercase tracking-wider" style={{ fontSize: labelSize }}>{label}</span>
-    </div>
+      </motion.span>
+      <span className="text-white/70 font-mono uppercase font-semibold" style={{ fontSize: labelSize }}>{unit}</span>
+      <span className="text-white/40 uppercase tracking-widest font-medium" style={{ fontSize: labelSize }}>{label}</span>
+    </motion.div>
   );
 }
