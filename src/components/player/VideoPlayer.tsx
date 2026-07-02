@@ -6,9 +6,10 @@ import { HUDLayer } from '@/components/overlay/HUDLayer';
 
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
+  showHUD?: boolean;
 }
 
-export function VideoPlayer({ videoRef }: Props) {
+export function VideoPlayer({ videoRef, showHUD = true }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
   const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
   const { layoutMode, canvasWidth, canvasHeight, canvasBgColor } = useHUDStore();
@@ -64,7 +65,7 @@ export function VideoPlayer({ videoRef }: Props) {
           preload="metadata"
           playsInline
         />
-        <HUDLayer />
+        {showHUD && <HUDLayer />}
       </div>
     </div>
   );
