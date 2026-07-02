@@ -41,7 +41,10 @@ export function HUDLayer() {
     return () => cancelAnimationFrame(rafRef.current);
   }, []);
 
-  const telemetryTime = usePlaybackStore.getState().getTelemetryTime();
+  const video = document.querySelector('video');
+  const activeTime = video ? video.currentTime : usePlaybackStore.getState().currentTime;
+  const syncOffset = usePlaybackStore((s) => s.syncOffset);
+  const telemetryTime = Math.max(0, activeTime - syncOffset);
   const frame = getInterpolatedFrame(telemetryTime);
 
   const byAnchor = useMemo(() => {
