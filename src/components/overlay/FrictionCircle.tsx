@@ -5,11 +5,12 @@ interface Props {
   lonG: number | null;
   size?: 'sm' | 'md' | 'lg';
   maxG?: number;
+  valueAnimation?: 'smooth' | 'bouncy';
 }
 
 const SIZES = { sm: 80, md: 120, lg: 160 };
 
-export function FrictionCircle({ latG, lonG, size = 'md', maxG = 2.0 }: Props) {
+export function FrictionCircle({ latG, lonG, size = 'md', maxG = 2.0, valueAnimation = 'smooth' }: Props) {
   const s = SIZES[size];
   const cx = s / 2;
   const cy = s / 2;
@@ -24,6 +25,7 @@ export function FrictionCircle({ latG, lonG, size = 'md', maxG = 2.0 }: Props) {
   // Positive lonG usually means accelerating (negative Y in SVG, so moving up)
   const dotX = cx + (clampedLat / maxG) * r;
   const dotY = cy - (clampedLon / maxG) * r;
+  const isBouncy = valueAnimation === 'bouncy';
 
   return (
     <motion.div
@@ -49,7 +51,7 @@ export function FrictionCircle({ latG, lonG, size = 'md', maxG = 2.0 }: Props) {
         {latG !== null && lonG !== null && (
           <motion.circle
             animate={{ cx: dotX, cy: dotY }}
-            transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+            transition={isBouncy ? { type: 'spring', stiffness: 300, damping: 20 } : { type: 'tween', duration: 0.1, ease: 'linear' }}
             r={5}
             fill="#f97316"
             style={{ filter: 'drop-shadow(0 0 6px #f97316)' }}

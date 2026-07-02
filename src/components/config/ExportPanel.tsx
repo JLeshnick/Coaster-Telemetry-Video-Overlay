@@ -14,6 +14,9 @@ interface Props {
 export function ExportPanel({ videoRef }: Props) {
   const syncOffset = usePlaybackStore((s) => s.syncOffset);
   const [fps, setFps] = useState('30');
+  const [includePlot, setIncludePlot] = useState(false);
+  const [includeTrackMap, setIncludeTrackMap] = useState(false);
+
   const { status, progress, downloadUrl, startExport, cancelExport } = useVideoExport({
     videoRef,
     syncOffset,
@@ -40,14 +43,44 @@ export function ExportPanel({ videoRef }: Props) {
         </Select>
       </div>
 
+      <div className="space-y-3 border-t border-white/10 pt-4">
+        <p className="text-xs text-white/40 uppercase tracking-wider">Burn-in Overlays</p>
+        
+        <div className="flex items-center justify-between">
+          <label htmlFor="includePlot" className="text-sm text-white cursor-pointer select-none">
+            Include Telemetry Plot View
+          </label>
+          <input
+            id="includePlot"
+            type="checkbox"
+            checked={includePlot}
+            onChange={(e) => setIncludePlot(e.target.checked)}
+            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0 cursor-pointer"
+          />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <label htmlFor="includeTrackMap" className="text-sm text-white cursor-pointer select-none">
+            Include Track Map Overlay
+          </label>
+          <input
+            id="includeTrackMap"
+            type="checkbox"
+            checked={includeTrackMap}
+            onChange={(e) => setIncludeTrackMap(e.target.checked)}
+            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0 cursor-pointer"
+          />
+        </div>
+      </div>
+
       {status === 'idle' || status === 'error' ? (
         <>
           {status === 'error' && (
             <p className="text-sm text-red-400 bg-red-400/10 rounded p-2">Export failed. Try again.</p>
           )}
           <Button
-            onClick={() => startExport(Number(fps))}
-            className="w-full text-black font-semibold gap-2"
+            onClick={() => startExport(Number(fps), { includePlot, includeTrackMap })}
+            className="w-full text-black font-semibold gap-2 mt-2"
             style={{ background: 'var(--t-secondary)' }}
           >
             <Video className="w-4 h-4" />
@@ -98,7 +131,7 @@ export function ExportPanel({ videoRef }: Props) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => startExport(Number(fps))}
+            onClick={() => startExport(Number(fps), { includePlot, includeTrackMap })}
             className="w-full border-white/20 text-white/60"
           >
             Export Again

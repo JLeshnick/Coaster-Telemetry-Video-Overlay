@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Plus, Trash2, Eye, EyeOff, ChevronDown } from 'lucide-react';
+import { Plus, Trash2, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { METRICS } from '@/lib/constants';
+import { getAutoMax } from '@/lib/utils';
 import type { MetricKey, WidgetAnchor, WidgetType } from '@/lib/types';
 
 const ANCHOR_LABELS: Record<WidgetAnchor, string> = {
@@ -18,10 +18,16 @@ const WIDGET_TYPE_LABELS: Record<WidgetType, string> = {
   readout: 'Numeric Readout',
   sparkline: 'Sparkline',
   orientation: 'Artificial Horizon',
+  'friction-circle': 'Friction Circle',
+  'speed-bar': 'Speed Bar',
 };
 
 export function HUDConfigPanel() {
-  const { widgets, addWidget, removeWidget, updateWidget, toggleWidget, setPreset } = useHUDStore();
+  const {
+    widgets, addWidget, removeWidget, updateWidget, toggleWidget, setPreset,
+    valueAnimation, setValueAnimation, showTrackOverlay, trackOverlayAnchor,
+    setTrackOverlay, setTrackOverlayAnchor
+  } = useHUDStore();
   const [addMetric, setAddMetric] = useState<MetricKey>('speed');
 
   return (
@@ -92,25 +98,40 @@ export function HUDConfigPanel() {
                   </Select>
                 </div>
 
-                <div className="flex gap-2 items-center">
-                  <span className="text-xs text-white/40">Max:</span>
-                  <input
-                    type="number"
-                    className="w-20 h-7 bg-white/5 border border-white/20 rounded px-2 text-xs text-white"
-                    value={w.maxValue}
-                    onChange={(e) => updateWidget(w.id, { maxValue: Number(e.target.value) })}
-                  />
-                  <span className="text-xs text-white/40">Size:</span>
-                  <Select value={w.size} onValueChange={(v) => updateWidget(w.id, { size: v as 'sm' | 'md' | 'lg' })}>
-                    <SelectTrigger className="w-16 h-7 text-xs border-white/20 bg-white/5 text-white">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sm">S</SelectItem>
-                      <SelectItem value="md">M</SelectItem>
-                      <SelectItem value="lg">L</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <div className="flex gap-2 items-center justify-between">
+                  <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                    <span className="text-xs text-white/40 shrink-0">Max:</span>
+                    <input
+                      type="number"
+                      className="w-14 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white disabled:opacity-50 min-w-0"
+                      value={w.autoMax ?? true ? getAutoMax(w.metric, def.defaultMax) : w.maxValue}
+                      disabled={w.autoMax ?? true}
+                      onChange={(e) => updateWidget(w.id, { maxValue: Number(e.target.value), autoMax: false })}
+                    />
+                    <label className="flex items-center gap-1 cursor-pointer select-none shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={w.autoMax ?? true}
+                        onChange={(e) => updateWidget(w.id, { autoMax: e.target.checked })}
+                        className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                      />
+                      <span className="text-[10px] text-white/50">Auto</span>
+                    </label>
+                  </div>
+                  
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-white/40">Size:</span>
+                    <Select value={w.size} onValueChange={(v) => updateWidget(w.id, { size: v as 'sm' | 'md' | 'lg' })}>
+                      <SelectTrigger className="w-14 h-7 text-xs border-white/20 bg-white/5 text-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="sm">S</SelectItem>
+                        <SelectItem value="md">M</SelectItem>
+                        <SelectItem value="lg">L</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
             );
@@ -140,6 +161,59 @@ export function HUDConfigPanel() {
             <Plus className="w-4 h-4" />
           </Button>
         </div>
+      </div>
+
+      {/* Animation Style */}
+      <div className="border-t border-white/10 pt-4">
+        <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Value Animation Style</p>
+        <div className="flex gap-2">
+          {(['smooth', 'bouncy'] as const).map((a) => (
+            <Button
+              key={a}
+              variant="outline"
+              size="sm"
+              className={`border-white/20 bg-white/5 text-white/70 hover:text-white capitalize text-xs flex-1 ${
+                valueAnimation === a ? 'border-purple-500 text-purple-400 font-semibold bg-purple-500/10' : ''
+              }`}
+              onClick={() => setValueAnimation(a)}
+            >
+              {a}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      {/* Track Overlay */}
+      <div className="border-t border-white/10 pt-4 space-y-3">
+        <p className="text-xs text-white/40 uppercase tracking-wider">2D Track Map Overlay</p>
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-white">Show 2D Track Map</span>
+          <input
+            type="checkbox"
+            checked={showTrackOverlay}
+            onChange={(e) => setTrackOverlay(e.target.checked)}
+            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0 cursor-pointer"
+          />
+        </div>
+        
+        {showTrackOverlay && (
+          <div className="flex items-center gap-3 justify-between">
+            <span className="text-xs text-white/50">Position:</span>
+            <Select
+              value={trackOverlayAnchor}
+              onValueChange={(v) => setTrackOverlayAnchor(v as WidgetAnchor)}
+            >
+              <SelectTrigger className="w-36 h-8 text-xs border-white/20 bg-white/5 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(ANCHOR_LABELS).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>{v}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
     </div>
   );

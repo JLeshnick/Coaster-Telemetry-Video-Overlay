@@ -1,5 +1,7 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { useTelemetryStore } from '@/stores/useTelemetryStore';
+import type { MetricKey } from './types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -27,4 +29,25 @@ export function lerp(a: number, b: number, t: number): number {
 
 export function generateId(): string {
   return Math.random().toString(36).slice(2, 9);
+}
+
+export function getAutoMax(metric: MetricKey, defaultMax: number): number {
+  const { timeline } = useTelemetryStore.getState();
+  if (!timeline || timeline.length === 0) return defaultMax;
+  
+  let maxVal = -Infinity;
+  for (let i = 0; i < timeline.length; i++) {
+    const v = timeline[i][metric as keyof typeof timeline[0]] as number | null;
+    if (v !== null && !isNaN(v) && v > maxVal) {
+      maxVal = v;
+    }
+  }
+  
+  if (maxVal === -Infinity) return defaultMax;
+  
+  // Nice rounding
+  if (metric === 'gForce' || metric === 'lateralG' || metric === 'longitudinalG' || metric === 'verticalG') {
+    return Math.max(1, Math.round(maxVal * 10) / 10);
+  }
+  return Math.max(10, Math.ceil(maxVal));
 }
