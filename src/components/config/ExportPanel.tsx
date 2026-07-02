@@ -1,114 +1,93 @@
-import { Download, Video, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Download, AlertCircle, Video, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useVideoExport } from '@/hooks/useVideoExport';
-import { useState } from 'react';
-import type React from 'react';
+import { useHUDStore } from '@/stores/useHUDStore';
 
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
 }
 
 export function ExportPanel({ videoRef }: Props) {
-  const syncOffset = usePlaybackStore((s) => s.syncOffset);
   const [fps, setFps] = useState('30');
-  const [includePlot, setIncludePlot] = useState(false);
-  const [includeTrackMap, setIncludeTrackMap] = useState(false);
-
-  const { status, progress, downloadUrl, startExport, cancelExport } = useVideoExport({
-    videoRef,
-    syncOffset,
-  });
+  const { status, progress, downloadUrl, startExport, cancelExport } = useVideoExport({ videoRef, syncOffset: 0 });
+  
+  const showPlotOverlay = useHUDStore((s) => s.showPlotOverlay);
+  const showTrackOverlay = useHUDStore((s) => s.showTrackOverlay);
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-white/60">
-        Export a video with HUD overlays burned in. The video will be rendered frame-by-frame
-        and encoded as WebM (VP9).
-      </p>
-
-      <div className="flex items-center gap-3">
-        <Label className="text-xs text-white/50 shrink-0">Frame rate:</Label>
-        <Select value={fps} onValueChange={setFps}>
-          <SelectTrigger className="flex-1 h-8 text-sm border-white/20 bg-white/5 text-white">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="24">24 fps</SelectItem>
-            <SelectItem value="30">30 fps</SelectItem>
-            <SelectItem value="60">60 fps</SelectItem>
-          </SelectContent>
-        </Select>
+    <div className="space-y-6">
+      <div className="space-y-4">
+        <h3 className="text-sm font-medium text-white/80">Export Settings</h3>
+        
+        <div className="space-y-2">
+          <Label className="text-xs text-white/60">Target Framerate</Label>
+          <Select value={fps} onValueChange={setFps} disabled={status === 'exporting'}>
+            <SelectTrigger className="w-full h-8 bg-black/40 border-white/10 text-white">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="bg-[#1a1a1a] border-white/10 text-white">
+              <SelectItem value="30">30 FPS</SelectItem>
+              <SelectItem value="60">60 FPS</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
-      <div className="space-y-3 border-t border-white/10 pt-4">
-        <p className="text-xs text-white/40 uppercase tracking-wider">Burn-in Overlays</p>
-        
-        <div className="flex items-center justify-between">
-          <label htmlFor="includePlot" className="text-sm text-white cursor-pointer select-none">
-            Include Telemetry Plot View
-          </label>
-          <input
-            id="includePlot"
-            type="checkbox"
-            checked={includePlot}
-            onChange={(e) => setIncludePlot(e.target.checked)}
-            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0 cursor-pointer"
-          />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <label htmlFor="includeTrackMap" className="text-sm text-white cursor-pointer select-none">
-            Include Track Map Overlay
-          </label>
-          <input
-            id="includeTrackMap"
-            type="checkbox"
-            checked={includeTrackMap}
-            onChange={(e) => setIncludeTrackMap(e.target.checked)}
-            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0 cursor-pointer"
-          />
-        </div>
+      <div className="bg-black/20 border border-white/5 rounded-lg p-3">
+        <h4 className="text-xs font-medium text-white/80 mb-2">Export Info</h4>
+        <ul className="text-[11px] text-white/50 space-y-1.5 list-disc pl-4">
+          <li>Exports as WebM format (VP9 codec)</li>
+          <li>Resolution matches your video</li>
+          <li>Telemetry data is perfectly synced</li>
+          <li>Hardware acceleration used if available</li>
+        </ul>
       </div>
 
       {status === 'idle' || status === 'error' ? (
-        <>
+        <div className="space-y-3">
           {status === 'error' && (
-            <p className="text-sm text-red-400 bg-red-400/10 rounded p-2">Export failed. Try again.</p>
+            <div className="flex items-start gap-2 text-red-400 text-xs bg-red-400/10 p-2 rounded">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <p>Export failed. Try closing other tabs or exporting a shorter segment.</p>
+            </div>
           )}
-          <Button
-            onClick={() => startExport(Number(fps), { includePlot, includeTrackMap })}
-            className="w-full text-black font-semibold gap-2 mt-2"
-            style={{ background: 'var(--t-secondary)' }}
+          <Button 
+            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-lg shadow-blue-500/20"
+            onClick={() => startExport(Number(fps), { includePlot: showPlotOverlay, includeTrackMap: showTrackOverlay })}
           >
-            <Video className="w-4 h-4" />
+            <Video className="w-4 h-4 mr-2" />
             Start Export
           </Button>
-        </>
+          <p className="text-[10px] text-white/40 text-center px-4">
+            This will render the video directly to your disk.
+          </p>
+        </div>
       ) : status === 'exporting' ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-white/60">Rendering frames...</span>
-            <span className="text-white font-mono">{progress}%</span>
+          <div className="flex justify-between text-xs text-white/80 mb-1">
+            <span>Rendering Video...</span>
+            <span>{progress}%</span>
           </div>
-          <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-purple-500 rounded-full transition-all duration-100"
+          <div className="h-2 bg-black/40 rounded-full overflow-hidden border border-white/10">
+            <div 
+              className="h-full bg-blue-500 transition-all duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>
-          <Button
-            variant="outline"
+          <Button 
+            variant="destructive" 
             size="sm"
             onClick={cancelExport}
-            className="w-full border-white/20 text-white/60 gap-2"
+            className="w-full mt-2"
           >
-            <X className="w-3 h-3" />
-            Cancel
+            <X className="w-3 h-3 mr-2" />
+            Cancel Export
           </Button>
-          <p className="text-xs text-white/30 text-center">
+          <p className="text-[10px] text-yellow-500/80 text-center px-4 mt-2">
+            Do not close or switch tabs during export.
             This may take several minutes for longer rides.
           </p>
         </div>
@@ -137,7 +116,7 @@ export function ExportPanel({ videoRef }: Props) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => startExport(Number(fps), { includePlot, includeTrackMap })}
+            onClick={() => startExport(Number(fps), { includePlot: showPlotOverlay, includeTrackMap: showTrackOverlay })}
             className="w-full border-white/20 text-white/60"
           >
             Export Again

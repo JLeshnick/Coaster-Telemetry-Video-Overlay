@@ -68,6 +68,23 @@ export function HUDLayer() {
       .map((f) => (f[metric as keyof TelemetryFrame] as number | null) ?? null);
   };
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [dragTarget, setDragTarget] = useState<string | null>(null);
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (dragTarget && layoutMode === 'freeform' && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const xPct = (e.clientX - rect.left) / rect.width;
+      const yPct = (e.clientY - rect.top) / rect.height;
+      useHUDStore.getState().updateWidget(dragTarget, {
+        x: Math.round(xPct * canvasWidth),
+        y: Math.round(yPct * canvasHeight),
+      });
+    }
+  };
+
+  const handlePointerUp = () => setDragTarget(null);
+
   const renderWidget = (w: typeof widgets[0]) => {
     const def = METRICS[w.metric];
     const value = getMetricValue(frame, w.metric);
@@ -97,7 +114,15 @@ export function HUDLayer() {
       const leftPct = ((w.x ?? 0) / canvasWidth) * 100;
       const topPct = ((w.y ?? 0) / canvasHeight) * 100;
       return (
-        <div key={w.id} className="absolute" style={{ left: `${leftPct}%`, top: `${topPct}%`, transform: 'translate(-50%, -50%)', pointerEvents: 'auto' }}>
+        <div 
+          key={w.id} 
+          className="absolute cursor-move" 
+          style={{ left: `${leftPct}%`, top: `${topPct}%`, transform: 'translate(-50%, -50%)', pointerEvents: 'auto' }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            setDragTarget(w.id);
+          }}
+        >
           {child}
         </div>
       );
@@ -106,7 +131,13 @@ export function HUDLayer() {
   };
 
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
+    <div 
+      ref={containerRef}
+      className="absolute inset-0 pointer-events-none overflow-hidden"
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerLeave={handlePointerUp}
+    >
       {layoutMode === 'docked' ? (
         ANCHOR_KEYS.map((anchor) => {
           const anchorWidgets = byAnchor.get(anchor) || [];
