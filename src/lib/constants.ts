@@ -113,13 +113,21 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     defaultColor: '#c084fc',
     defaultWidgetType: 'gauge',
   },
-  none: {
-    key: 'none',
-    label: 'Overlay',
+  plot: {
+    key: 'plot',
+    label: 'Telemetry Plot',
     unit: '',
     defaultMax: 1,
     defaultColor: '#ffffff',
     defaultWidgetType: 'plot',
+  },
+  trackMap: {
+    key: 'trackMap',
+    label: '2D Track Map',
+    unit: '',
+    defaultMax: 1,
+    defaultColor: '#ffffff',
+    defaultWidgetType: 'track-map',
   }
 };
 

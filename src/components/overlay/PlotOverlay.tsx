@@ -7,9 +7,10 @@ import type { MetricKey, ChartPoint } from '@/lib/types';
 interface Props {
   canvasW: number;
   canvasH: number;
+  metricsToDraw?: MetricKey[];
 }
 
-export function PlotOverlay({ canvasW, canvasH }: Props) {
+export function PlotOverlay({ canvasW, canvasH, metricsToDraw = ['speed', 'gForce', 'altitude'] }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number>(0);
 
@@ -20,9 +21,11 @@ export function PlotOverlay({ canvasW, canvasH }: Props) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Set internal resolution
-    canvas.width = canvasW;
-    canvas.height = canvasH;
+    const dpr = window.devicePixelRatio || 1;
+    // Set internal resolution for high DPI
+    canvas.width = canvasW * dpr;
+    canvas.height = canvasH * dpr;
+    ctx.scale(dpr, dpr);
 
     const loop = () => {
       const { chartData, duration, getInterpolatedFrame } = useTelemetryStore.getState();
@@ -36,14 +39,14 @@ export function PlotOverlay({ canvasW, canvasH }: Props) {
       const tEnd = Math.min(duration, videoDuration - syncOffset);
       const tRange = Math.max(0.1, tEnd - tStart);
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, canvasW, canvasH);
 
       if (chartData.length > 0) {
         const PADDING = 16;
-        const PLOT_W = canvas.width - PADDING * 2;
+        const PLOT_W = canvasW - PADDING * 2;
         const PLOT_X = PADDING;
         const PLOT_Y = 0;
-        const PLOT_H = canvas.height;
+        const PLOT_H = canvasH;
 
         ctx.save();
         // Translucent background
@@ -66,13 +69,12 @@ export function PlotOverlay({ canvasW, canvasH }: Props) {
           ctx.lineTo(PLOT_X + PLOT_W, gy);
           ctx.stroke();
         }
-
-        const metricsToDraw: MetricKey[] = ['speed', 'gForce', 'altitude'];
         
         // Draw Legend
         let legendX = PLOT_X + 10;
         metricsToDraw.forEach(metric => {
           const mDef = METRICS[metric];
+          if (!mDef) return;
           ctx.fillStyle = mDef.defaultColor;
           ctx.font = '10px sans-serif';
           ctx.textAlign = 'left';
@@ -88,6 +90,8 @@ export function PlotOverlay({ canvasW, canvasH }: Props) {
         const frame = getInterpolatedFrame(telemetryTime);
 
         metricsToDraw.forEach((metric) => {
+          const mDef = METRICS[metric];
+          if (!mDef) return;
           let minVal = Infinity;
           let maxVal = -Infinity;
           
@@ -110,7 +114,7 @@ export function PlotOverlay({ canvasW, canvasH }: Props) {
           const scaleMax = maxVal + padding;
           const scaleRange = scaleMax - scaleMin;
 
-          ctx.strokeStyle = METRICS[metric].defaultColor;
+          ctx.strokeStyle = mDef.defaultColor;
           ctx.lineWidth = 2;
           ctx.beginPath();
           
@@ -142,7 +146,7 @@ export function PlotOverlay({ canvasW, canvasH }: Props) {
                 const headY = PLOT_Y + PLOT_H - ((currentVal - scaleMin) / (scaleRange || 1)) * PLOT_H;
                 
                 // Glow
-                ctx.shadowColor = METRICS[metric].defaultColor;
+                ctx.shadowColor = mDef.defaultColor;
                 ctx.shadowBlur = 8;
                 
                 ctx.fillStyle = '#ffffff';
@@ -171,13 +175,13 @@ export function PlotOverlay({ canvasW, canvasH }: Props) {
 
     rafRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [canvasW, canvasH]);
+  }, [canvasW, canvasH, JSON.stringify(metricsToDraw)]);
 
   return (
     <canvas 
       ref={canvasRef} 
       className="w-full h-full"
-      style={{ display: 'block' }}
+      style={{ display: 'block', width: canvasW, height: canvasH }}
     />
   );
 }
