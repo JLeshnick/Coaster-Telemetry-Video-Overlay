@@ -7,6 +7,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 
 import { Header } from './Header';
 import { StatusBar } from './StatusBar';
+import { StartScreen } from '@/components/upload/StartScreen';
 import { UploadPanel } from '@/components/upload/UploadPanel';
 import { VideoPlayer } from '@/components/player/VideoPlayer';
 import { PlaybackControls } from '@/components/player/PlaybackControls';
@@ -36,9 +37,14 @@ export function AppShell() {
         className="flex flex-col h-screen text-white overflow-hidden"
         style={{ background: 'var(--t-bg)' }}
       >
-        <Header />
+        {step !== 'start' && <Header />}
 
         <div className="flex-1 flex overflow-hidden">
+          {/* === START STEP === */}
+          {step === 'start' && (
+            <StartScreen />
+          )}
+
           {/* === UPLOAD STEP === */}
           {step === 'upload' && (
             <div className="flex-1 overflow-y-auto">
@@ -176,7 +182,7 @@ export function AppShell() {
           )}
         </div>
 
-        <StatusBar />
+        {step !== 'start' && <StatusBar />}
 
         {/* === 3D Track full-screen modal === */}
         {trackModalOpen && (

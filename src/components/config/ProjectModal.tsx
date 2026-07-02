@@ -7,6 +7,7 @@ import { generateId } from '@/lib/utils';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { detectFiles } from '@/lib/file-detection';
 
 interface Props {
@@ -81,6 +82,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       useHUDStore.persist.rehydrate();
       usePlaybackStore.persist.rehydrate();
       
+      useUIStore.getState().setStep('sync');
       onClose();
     } catch (e) {
       console.error(e);
@@ -91,6 +93,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       localStorage.setItem('playback-storage', p.playbackState);
       useHUDStore.persist.rehydrate();
       usePlaybackStore.persist.rehydrate();
+      useUIStore.getState().setStep('upload');
       onClose();
     }
   };
