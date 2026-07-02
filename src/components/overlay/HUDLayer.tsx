@@ -19,7 +19,6 @@ function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number
   return (frame[metric as keyof TelemetryFrame] as number | null) ?? null;
 }
 
-// Throttled HUD — re-renders at ~60fps using a tick counter
 const HUD_FPS = 60;
 const ANCHOR_KEYS = Object.keys(ANCHOR_POSITIONS) as WidgetAnchor[];
 
@@ -70,70 +69,134 @@ export function HUDLayer() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [dragTarget, setDragTarget] = useState<string | null>(null);
+  const [resizeTarget, setResizeTarget] = useState<string | null>(null);
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (dragTarget && layoutMode === 'freeform' && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const xPct = (e.clientX - rect.left) / rect.width;
-      const yPct = (e.clientY - rect.top) / rect.height;
+    if (layoutMode === 'docked' || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const xPct = (e.clientX - rect.left) / rect.width;
+    const yPct = (e.clientY - rect.top) / rect.height;
+    
+    if (dragTarget) {
+      let x = xPct * canvasWidth;
+      let y = yPct * canvasHeight;
+      if (layoutMode === 'grid') {
+        x = Math.round(x / 40) * 40;
+        y = Math.round(y / 40) * 40;
+      }
       useHUDStore.getState().updateWidget(dragTarget, {
-        x: Math.round(xPct * canvasWidth),
-        y: Math.round(yPct * canvasHeight),
+        x: Math.round(x),
+        y: Math.round(y),
       });
+    } else if (resizeTarget) {
+      const wStore = useHUDStore.getState();
+      const targetW = wStore.widgets.find(w => w.id === resizeTarget);
+      if (targetW) {
+         const mouseX = xPct * canvasWidth;
+         const mouseY = yPct * canvasHeight;
+         const widgetX = targetW.x ?? 0;
+         const widgetY = targetW.y ?? 0;
+         
+         let newW = (mouseX - widgetX) * 2;
+         let newH = (mouseY - widgetY) * 2;
+         
+         if (targetW.lockAspectRatio) {
+            const aspect = (targetW.height ?? 100) / (targetW.width ?? 100);
+            newH = newW * aspect;
+         }
+         
+         newW = Math.max(50, newW);
+         newH = Math.max(50, newH);
+         
+         wStore.updateWidget(resizeTarget, {
+            width: Math.round(newW),
+            height: Math.round(newH)
+         });
+      }
     }
   };
 
-  const handlePointerUp = () => setDragTarget(null);
+  const handlePointerUp = () => {
+    setDragTarget(null);
+    setResizeTarget(null);
+  };
 
   const renderWidget = (w: typeof widgets[0]) => {
     const def = METRICS[w.metric];
+    if (!def) return null;
     const value = getMetricValue(frame, w.metric);
     const autoMax = w.autoMax ?? true;
-    const resolvedMax = autoMax ? getAutoMax(w.metric, def.defaultMax) : w.maxValue;
+    const resolvedMax = autoMax ? getAutoMax(w.metric, def?.defaultMax || 1) : w.maxValue;
     const precision = w.precision ?? 1;
 
     let child = null;
+    let customScale = 1;
 
-    if (w.type === 'gauge') {
-      child = <CircularGauge value={value} label={def.label} unit={def.unit} max={resolvedMax} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
-    } else if (w.type === 'readout') {
-      child = <NumericReadout value={value} label={def.label} unit={def.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
-    } else if (w.type === 'sparkline') {
-      child = <MiniSparkline data={getSparklineData(w.metric)} color={w.color} label={def.label} unit={def.unit} currentValue={value} precision={precision} />;
-    } else if (w.type === 'orientation') {
-      child = <OrientationIndicator roll={frame?.roll ?? null} pitch={frame?.pitch ?? null} size={w.size} />;
-    } else if (w.type === 'friction-circle') {
-      child = <FrictionCircle latG={frame?.lateralG ?? null} lonG={frame?.longitudinalG ?? null} size={w.size} maxG={resolvedMax || 2.0} valueAnimation={valueAnimation} />;
-    } else if (w.type === 'speed-bar') {
-      child = <SpeedBar value={value} max={resolvedMax} label={def.label} unit={def.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
-    } else if (w.type === 'track-map') {
-      child = <div style={{ transform: w.size === 'sm' ? 'scale(0.7)' : w.size === 'lg' ? 'scale(1.5)' : 'scale(1)', transformOrigin: 'center' }}><TrackOverlay /></div>;
+    if (w.type === 'track-map') {
+      const mapW = w.width ?? (w.size === 'sm' ? 112 : w.size === 'lg' ? 240 : 160);
+      const mapH = w.height ?? (w.size === 'sm' ? 112 : w.size === 'lg' ? 240 : 160);
+      child = <TrackOverlay width={mapW} height={mapH} />;
     } else if (w.type === 'plot') {
-      const plotW = w.size === 'sm' ? 600 : w.size === 'lg' ? 1400 : 900;
-      const plotH = w.size === 'sm' ? 100 : w.size === 'lg' ? 200 : 140;
+      const plotW = w.width ?? (w.size === 'sm' ? 600 : w.size === 'lg' ? 1400 : 900);
+      const plotH = w.height ?? (w.size === 'sm' ? 100 : w.size === 'lg' ? 200 : 140);
       child = (
         <div style={{ width: plotW, height: plotH }}>
-          <PlotOverlay canvasW={plotW} canvasH={plotH} />
+          <PlotOverlay canvasW={plotW} canvasH={plotH} metricsToDraw={w.plotMetrics} />
         </div>
       );
+    } else {
+      if (w.type === 'gauge') {
+        child = <CircularGauge value={value} label={def?.label} unit={def?.unit} max={resolvedMax} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
+      } else if (w.type === 'readout') {
+        child = <NumericReadout value={value} label={def?.label} unit={def?.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
+      } else if (w.type === 'sparkline') {
+        child = <MiniSparkline data={getSparklineData(w.metric)} color={w.color} label={def?.label} unit={def?.unit} currentValue={value} precision={precision} />;
+      } else if (w.type === 'orientation') {
+        child = <OrientationIndicator roll={frame?.roll ?? null} pitch={frame?.pitch ?? null} size={w.size} />;
+      } else if (w.type === 'friction-circle') {
+        child = <FrictionCircle latG={frame?.lateralG ?? null} lonG={frame?.longitudinalG ?? null} size={w.size} maxG={resolvedMax || 2.0} valueAnimation={valueAnimation} />;
+      } else if (w.type === 'speed-bar') {
+        child = <SpeedBar value={value} max={resolvedMax} label={def?.label} unit={def?.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
+      }
+      
+      if (w.width) {
+        const baseW = w.size === 'lg' ? 120 : w.size === 'sm' ? 80 : 100;
+        customScale = w.width / baseW;
+      }
     }
 
     if (!child) return null;
 
-    if (layoutMode === 'freeform') {
+    if (layoutMode === 'freeform' || layoutMode === 'grid') {
       const leftPct = ((w.x ?? 0) / canvasWidth) * 100;
       const topPct = ((w.y ?? 0) / canvasHeight) * 100;
       return (
         <div 
           key={w.id} 
-          className="absolute cursor-move" 
+          className="absolute group" 
           style={{ left: `${leftPct}%`, top: `${topPct}%`, transform: 'translate(-50%, -50%)', pointerEvents: 'auto' }}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            setDragTarget(w.id);
-          }}
         >
-          {child}
+          <div 
+            className="cursor-move" 
+            style={{ transform: `scale(${customScale})`, transformOrigin: 'center' }}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              setDragTarget(w.id);
+            }}
+          >
+            {child}
+          </div>
+          {/* Resize handle */}
+          <div 
+            className="absolute -bottom-3 -right-3 w-5 h-5 bg-purple-500/80 border border-white rounded-full cursor-nwse-resize opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-50"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setResizeTarget(w.id);
+            }}
+          >
+            <div className="w-1.5 h-1.5 bg-white rounded-full pointer-events-none" />
+          </div>
         </div>
       );
     }
@@ -148,6 +211,12 @@ export function HUDLayer() {
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
     >
+      {layoutMode === 'grid' && (
+        <div className="absolute inset-0 pointer-events-none" style={{
+          backgroundImage: 'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)',
+          backgroundSize: '40px 40px'
+        }} />
+      )}
       {layoutMode === 'docked' ? (
         ANCHOR_KEYS.map((anchor) => {
           const anchorWidgets = byAnchor.get(anchor) || [];

@@ -26,7 +26,8 @@ export type MetricKey =
   | 'lateralG'
   | 'longitudinalG'
   | 'verticalG'
-  | 'none';
+  | 'plot'
+  | 'trackMap';
 
 export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar' | 'plot' | 'track-map';
 
@@ -56,6 +57,10 @@ export interface HUDWidget {
   precision?: number;
   x?: number;
   y?: number;
+  width?: number;
+  height?: number;
+  lockAspectRatio?: boolean;
+  plotMetrics?: MetricKey[];
 }
 
 // Raw parsed row from a CSV file (before processing)

@@ -39,7 +39,7 @@ export function HUDConfigPanel() {
       <div className="space-y-3">
         <p className="text-xs text-white/40 uppercase tracking-wider">Layout Mode</p>
         <div className="flex gap-2">
-          {(['docked', 'freeform'] as const).map((m) => (
+          {(['docked', 'freeform', 'grid'] as const).map((m) => (
             <Button
               key={m}
               variant="outline"
@@ -53,7 +53,7 @@ export function HUDConfigPanel() {
             </Button>
           ))}
         </div>
-        {layoutMode === 'freeform' && (
+        {(layoutMode === 'freeform' || layoutMode === 'grid') && (
           <div className="grid grid-cols-2 gap-2 mt-2">
             <div>
               <Label className="text-[10px] text-white/50">Canvas Width</Label>
@@ -119,6 +119,7 @@ export function HUDConfigPanel() {
           )}
           {widgets.map((w) => {
             const def = METRICS[w.metric];
+            if (!def) return null; // Skip rendering old invalid metrics
             return (
               <div key={w.id} className="glass-panel rounded-lg p-2 space-y-2">
                 <div className="flex items-center gap-2">
@@ -162,21 +163,43 @@ export function HUDConfigPanel() {
                       </SelectContent>
                     </Select>
                   ) : (
-                    <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-white/50">X:</span>
-                      <input
-                        type="number"
-                        className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
-                        value={Math.round(w.x ?? 0)}
-                        onChange={(e) => updateWidget(w.id, { x: Number(e.target.value) })}
-                      />
-                      <span className="text-[10px] text-white/50">Y:</span>
-                      <input
-                        type="number"
-                        className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
-                        value={Math.round(w.y ?? 0)}
-                        onChange={(e) => updateWidget(w.id, { y: Number(e.target.value) })}
-                      />
+                    <div className="flex flex-col gap-1 w-full">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-white/50">X:</span>
+                        <input
+                          type="number"
+                          className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                          value={Math.round(w.x ?? 0)}
+                          onChange={(e) => updateWidget(w.id, { x: Number(e.target.value) })}
+                        />
+                        <span className="text-[10px] text-white/50">Y:</span>
+                        <input
+                          type="number"
+                          className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                          value={Math.round(w.y ?? 0)}
+                          onChange={(e) => updateWidget(w.id, { y: Number(e.target.value) })}
+                        />
+                      </div>
+                      <div className="flex items-center gap-1 mt-1">
+                        <span className="text-[10px] text-white/50">W:</span>
+                        <input
+                          type="number"
+                          className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                          value={w.width ?? (w.size === 'sm' ? 80 : w.size === 'lg' ? 140 : 100)}
+                          onChange={(e) => updateWidget(w.id, { width: Number(e.target.value) })}
+                        />
+                        <span className="text-[10px] text-white/50">H:</span>
+                        <input
+                          type="number"
+                          className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                          value={w.height ?? (w.size === 'sm' ? 80 : w.size === 'lg' ? 140 : 100)}
+                          onChange={(e) => updateWidget(w.id, { height: Number(e.target.value) })}
+                        />
+                        <label className="flex items-center gap-1 ml-2 cursor-pointer">
+                          <input type="checkbox" checked={w.lockAspectRatio ?? false} onChange={(e) => updateWidget(w.id, { lockAspectRatio: e.target.checked })} className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0" />
+                          <span className="text-[10px] text-white/50">Lock Ratio</span>
+                        </label>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -231,6 +254,32 @@ export function HUDConfigPanel() {
                     />
                   </div>
                 </div>
+
+                {w.type === 'plot' && (
+                  <div className="flex flex-col gap-1 pt-2 border-t border-white/5">
+                    <span className="text-[10px] text-white/50 uppercase">Plot Traces</span>
+                    <div className="flex flex-wrap gap-2">
+                      {['speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'lateralG'].map(metric => (
+                         <label key={metric} className="flex items-center gap-1 cursor-pointer">
+                            <input
+                               type="checkbox"
+                               checked={(w.plotMetrics ?? ['speed', 'gForce', 'altitude']).includes(metric as MetricKey)}
+                               onChange={(e) => {
+                                  const current = w.plotMetrics ?? ['speed', 'gForce', 'altitude'];
+                                  if (e.target.checked) {
+                                     updateWidget(w.id, { plotMetrics: [...current, metric as MetricKey] });
+                                  } else {
+                                     updateWidget(w.id, { plotMetrics: current.filter(m => m !== metric) });
+                                  }
+                               }}
+                               className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                            />
+                            <span className="text-[10px] text-white/70">{METRICS[metric as MetricKey].label}</span>
+                         </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}

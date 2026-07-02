@@ -8,7 +8,7 @@ interface HUDState {
   widgets: HUDWidget[];
   watermarkText: string;
   valueAnimation: 'smooth' | 'bouncy';
-  layoutMode: 'docked' | 'freeform';
+  layoutMode: 'docked' | 'freeform' | 'grid';
   canvasWidth: number;
   canvasHeight: number;
   canvasBgColor: string;
@@ -20,7 +20,7 @@ interface HUDState {
   setPreset: (preset: 'minimal' | 'full' | 'racing' | 'clear') => void;
   setWatermark: (text: string) => void;
   setValueAnimation: (animation: 'smooth' | 'bouncy') => void;
-  setLayoutMode: (mode: 'docked' | 'freeform') => void;
+  setLayoutMode: (mode: 'docked' | 'freeform' | 'grid') => void;
   setCanvasConfig: (config: { width?: number; height?: number; bgColor?: string }) => void;
 }
 
@@ -31,7 +31,7 @@ function makeWidget(
   canvasW = 1920,
   canvasH = 1080
 ): HUDWidget {
-  const def = METRICS[metric] || METRICS['none'];
+  const def = METRICS[metric] || METRICS['plot'];
   const resolvedAnchor = anchor ?? 'top-left';
   const [vPos, hPos] = resolvedAnchor.split('-');
   

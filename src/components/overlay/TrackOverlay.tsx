@@ -3,10 +3,11 @@ import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 
 interface Props {
-  size?: number;
+  width?: number;
+  height?: number;
 }
 
-export function TrackOverlay({ size = 140 }: Props) {
+export function TrackOverlay({ width = 140, height = 140 }: Props) {
   const { trackPoints } = useTelemetryStore();
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const syncOffset = usePlaybackStore((s) => s.syncOffset);
@@ -78,9 +79,9 @@ export function TrackOverlay({ size = 140 }: Props) {
   return (
     <div 
       className="glass rounded-2xl p-2 flex flex-col items-center justify-center select-none border border-white/10 shadow-lg relative"
-      style={{ width: size, height: size }}
+      style={{ width, height }}
     >
-      <svg viewBox="0 0 100 100" className="w-full h-full">
+      <svg viewBox="0 0 100 100" className="w-full h-full" preserveAspectRatio="xMidYMid meet">
         {/* Track path */}
         <path
           d={memoizedTrack.pathData}

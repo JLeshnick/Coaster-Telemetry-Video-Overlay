@@ -18,7 +18,7 @@ function drawHUD(
   widgets: ReturnType<typeof useHUDStore.getState>['widgets'],
   canvasW: number,
   canvasH: number,
-  layoutMode: 'docked' | 'freeform' = 'docked',
+  layoutMode: 'docked' | 'freeform' | 'grid' = 'docked',
   chartData: ChartPoint[],
   trackPoints: TrackPoint[],
   telemetryTime: number,
@@ -39,6 +39,7 @@ function drawHUD(
   for (const w of widgets) {
     if (!w.visible) continue;
     const def = METRICS[w.metric];
+    if (!def) continue;
     
     if (w.type === 'plot') {
       const plotW = w.size === 'sm' ? 600 : w.size === 'lg' ? 1400 : 900;
@@ -419,8 +420,8 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const canvasHeight = useHUDStore.getState().canvasHeight;
       const canvasBgColor = useHUDStore.getState().canvasBgColor;
 
-      const width = layoutMode === 'freeform' ? canvasWidth : (video.videoWidth || 1920);
-      const height = layoutMode === 'freeform' ? canvasHeight : (video.videoHeight || 1080);
+      const width = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasWidth : (video.videoWidth || 1920);
+      const height = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasHeight : (video.videoHeight || 1080);
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
@@ -465,7 +466,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           return;
         }
 
-        if (layoutMode === 'freeform' && canvasBgColor) {
+        if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor) {
           ctx.fillStyle = canvasBgColor;
           ctx.fillRect(0, 0, width, height);
         } else {
@@ -473,7 +474,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         }
 
         // Calculate center for docked mode scaling
-        if (layoutMode === 'freeform') {
+        if (layoutMode === 'freeform' || layoutMode === 'grid') {
            // Draw video centered in canvas
            const vW = video.videoWidth;
            const vH = video.videoHeight;
