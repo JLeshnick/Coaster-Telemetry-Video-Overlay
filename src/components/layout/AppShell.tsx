@@ -77,9 +77,9 @@ export function AppShell() {
                             Next <ChevronRight className="w-3 h-3" />
                           </Button>
                         </div>
-                        <ScrollArea className="flex-1 px-4 py-4">
+                        <div className="flex-1 overflow-y-auto px-4 py-4">
                           <SyncPanel videoRef={videoRef} />
-                        </ScrollArea>
+                        </div>
                       </div>
                     )}
 
@@ -159,9 +159,9 @@ export function AppShell() {
                                 Export <ChevronRight className="w-3 h-3" />
                               </Button>
                             </div>
-                            <ScrollArea className="flex-1 px-4 py-4">
+                            <div className="flex-1 overflow-y-auto px-4 py-4">
                               <HUDConfigPanel />
-                            </ScrollArea>
+                            </div>
                           </div>
                         )}
                         
@@ -170,9 +170,9 @@ export function AppShell() {
                             <div className="px-4 py-3 border-b border-white/5">
                               <h2 className="text-sm font-semibold text-white/80">Export Video</h2>
                             </div>
-                            <ScrollArea className="flex-1 px-4 py-4">
+                            <div className="flex-1 overflow-y-auto px-4 py-4">
                               <ExportPanel videoRef={videoRef} />
-                            </ScrollArea>
+                            </div>
                           </div>
                         )}
                       </div>
