@@ -20,13 +20,17 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
 
     const onTime = () => {
       const currentTrimEnd = trimEnd || video.duration;
-      if (video.currentTime >= currentTrimEnd && !video.paused) {
+      if (video.currentTime >= currentTrimEnd) {
         video.pause();
-        video.currentTime = currentTrimEnd;
-      } else if (video.currentTime < trimStart && !video.paused) {
         video.currentTime = trimStart;
+        setPlaying(false);
+        setCurrentTime(trimStart);
+      } else if (video.currentTime < trimStart) {
+        video.currentTime = trimStart;
+        setCurrentTime(trimStart);
+      } else {
+        setCurrentTime(video.currentTime);
       }
-      setCurrentTime(video.currentTime);
     };
     const onMeta = () => {
       setDuration(video.duration);
