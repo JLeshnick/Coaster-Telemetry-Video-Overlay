@@ -8,7 +8,9 @@ import { useProjectStore } from '@/stores/useProjectStore';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useUIStore } from '@/stores/useUIStore';
+import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { detectFiles } from '@/lib/file-detection';
+import { runPipeline } from '@/lib/data-pipeline';
 
 interface Props {
   isOpen: boolean;
@@ -51,6 +53,8 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
   const handleLoad = async (p: ProjectData) => {
     const pStore = useProjectStore.getState();
     try {
+      let videoDuration = 300;
+
       if (p.videoHandle) {
         if ((await p.videoHandle.queryPermission({ mode: 'read' })) !== 'granted') {
            await p.videoHandle.requestPermission({ mode: 'read' });
@@ -58,6 +62,15 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
         const file = await p.videoHandle.getFile();
         pStore.setVideoFile(file);
         pStore.setVideoHandle(p.videoHandle);
+
+        const videoUrl = URL.createObjectURL(file);
+        videoDuration = await new Promise<number>((resolve) => {
+          const v = document.createElement('video');
+          v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
+          v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
+          v.src = videoUrl;
+        });
+        usePlaybackStore.getState().setDuration(videoDuration);
       }
       
       if (p.dataDirHandle) {
@@ -73,6 +86,11 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
         const detected = detectFiles(files);
         pStore.setDetectedFiles(detected);
         pStore.setDataDirHandle(p.dataDirHandle);
+
+        if (detected.length > 0) {
+          const data = await runPipeline(detected, videoDuration, () => {});
+          useTelemetryStore.getState().setData(data);
+        }
       }
 
       pStore.setProjectName(p.name);
