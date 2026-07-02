@@ -13,7 +13,7 @@ export function PlaybackControls({ videoRef }: Props) {
   const { 
     currentTime, duration, isPlaying, playbackRate,
     trimStart, trimEnd, isTrimming,
-    setCurrentTime, setPlaying, setPlaybackRate, setIsScrubbing, setTrim, setIsTrimming
+    setCurrentTime, setPlaying, setPlaybackRate, setIsScrubbing, setTrim, toggleTrimMode
   } = usePlaybackStore();
 
   const toggle = () => {
@@ -90,21 +90,6 @@ export function PlaybackControls({ videoRef }: Props) {
     const [newStart, newEnd] = values;
     setTrim(newStart, newEnd);
     setIsScrubbing(false);
-  };
-
-  const toggleTrimMode = () => {
-    const nextVal = !isTrimming;
-    setIsTrimming(nextVal);
-    if (!nextVal) {
-      const v = videoRef.current;
-      if (v) {
-        const limitEnd = trimEnd || duration;
-        if (v.currentTime < trimStart || v.currentTime > limitEnd) {
-          v.currentTime = trimStart;
-          setCurrentTime(trimStart);
-        }
-      }
-    }
   };
 
   const changeRate = (val: string) => {
@@ -190,7 +175,7 @@ export function PlaybackControls({ videoRef }: Props) {
                 ? "bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 hover:text-amber-300 font-semibold border border-amber-500/30" 
                 : "text-white/70 hover:text-white hover:bg-white/5"
             )}
-            onClick={toggleTrimMode}
+            onClick={() => toggleTrimMode(videoRef.current)}
             aria-label="Toggle trim mode"
             title="Toggle Trim Mode"
           >

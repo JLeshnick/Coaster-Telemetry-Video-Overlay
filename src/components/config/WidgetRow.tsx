@@ -1,0 +1,201 @@
+import { Trash2, Eye, EyeOff } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useHUDStore } from '@/stores/useHUDStore';
+import { METRICS } from '@/lib/constants';
+import { getAutoMax } from '@/lib/utils';
+import type { MetricKey, WidgetAnchor, WidgetType, HUDWidget } from '@/lib/types';
+
+interface WidgetRowProps {
+  widget: HUDWidget;
+  layoutMode: 'docked' | 'freeform' | 'grid';
+}
+
+const ANCHOR_LABELS: Record<WidgetAnchor, string> = {
+  'top-left': 'Top Left', 'top-center': 'Top Center', 'top-right': 'Top Right',
+  'mid-left': 'Mid Left', 'mid-center': 'Mid Center', 'mid-right': 'Mid Right',
+  'bottom-left': 'Bot Left', 'bottom-center': 'Bot Center', 'bottom-right': 'Bot Right',
+};
+
+const WIDGET_TYPE_LABELS: Record<WidgetType, string> = {
+  gauge: 'Circular Gauge',
+  readout: 'Numeric Readout',
+  sparkline: 'Sparkline',
+  orientation: 'Artificial Horizon',
+  'friction-circle': 'Friction Circle',
+  'speed-bar': 'Speed Bar',
+  plot: 'Telemetry Plot',
+  'track-map': '2D Track Map',
+};
+
+export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
+  const { removeWidget, updateWidget, toggleWidget } = useHUDStore();
+  const def = METRICS[w.metric];
+  if (!def) return null;
+
+  return (
+    <div className="glass-panel rounded-lg p-2 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: w.color }} />
+          <span className="text-sm text-white font-medium truncate">{def.label}</span>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button onClick={() => toggleWidget(w.id)} className="text-white/40 hover:text-white transition-colors" title="Toggle visibility">
+            {w.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+          </button>
+          <button onClick={() => removeWidget(w.id)} className="text-white/40 hover:text-red-400 transition-colors" title="Remove widget">
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex gap-2">
+        <Select
+          value={w.type}
+          onValueChange={(v) => updateWidget(w.id, { type: v as WidgetType })}
+        >
+          <SelectTrigger className="flex-1 h-7 text-xs border-white/20 bg-white/5 text-white">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(WIDGET_TYPE_LABELS).map(([k, v]) => (
+              <SelectItem key={k} value={k}>{v}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {layoutMode === 'docked' ? (
+          <Select
+            value={w.anchor}
+            onValueChange={(v) => updateWidget(w.id, { anchor: v as WidgetAnchor })}
+          >
+            <SelectTrigger className="flex-1 h-7 text-xs border-white/20 bg-white/5 text-white">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(ANCHOR_LABELS).map(([k, v]) => (
+                <SelectItem key={k} value={k}>{v}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <div className="flex flex-col gap-1 w-full">
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] text-white/50">X:</span>
+              <input
+                type="number"
+                className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                value={Math.round(w.x ?? 0)}
+                onChange={(e) => updateWidget(w.id, { x: Number(e.target.value) })}
+              />
+              <span className="text-[10px] text-white/50">Y:</span>
+              <input
+                type="number"
+                className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                value={Math.round(w.y ?? 0)}
+                onChange={(e) => updateWidget(w.id, { y: Number(e.target.value) })}
+              />
+            </div>
+            <div className="flex items-center gap-1 mt-1">
+              <span className="text-[10px] text-white/50">W:</span>
+              <input
+                type="number"
+                className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                value={w.width ?? (w.size === 'sm' ? 80 : w.size === 'lg' ? 140 : 100)}
+                onChange={(e) => updateWidget(w.id, { width: Number(e.target.value) })}
+              />
+              <span className="text-[10px] text-white/50">H:</span>
+              <input
+                type="number"
+                className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                value={w.height ?? (w.size === 'sm' ? 80 : w.size === 'lg' ? 140 : 100)}
+                onChange={(e) => updateWidget(w.id, { height: Number(e.target.value) })}
+              />
+              <label className="flex items-center gap-1 ml-2 cursor-pointer select-none">
+                <input type="checkbox" checked={w.lockAspectRatio ?? true} onChange={(e) => updateWidget(w.id, { lockAspectRatio: e.target.checked })} className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0" />
+                <span className="text-[10px] text-white/50">Lock Ratio</span>
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex gap-2 items-center justify-between">
+        {w.type !== 'plot' && w.type !== 'track-map' ? (
+          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+            <span className="text-xs text-white/40 shrink-0">Max:</span>
+            <input
+              type="number"
+              className="w-14 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white disabled:opacity-50 min-w-0"
+              value={w.autoMax ?? true ? getAutoMax(w.metric, def.defaultMax) : w.maxValue}
+              disabled={w.autoMax ?? true}
+              onChange={(e) => updateWidget(w.id, { maxValue: Number(e.target.value), autoMax: false })}
+            />
+            <label className="flex items-center gap-1 cursor-pointer select-none shrink-0">
+              <input
+                type="checkbox"
+                checked={w.autoMax ?? true}
+                onChange={(e) => updateWidget(w.id, { autoMax: e.target.checked })}
+                className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+              />
+              <span className="text-[10px] text-white/50">Auto</span>
+            </label>
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
+        
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-white/40">Size:</span>
+          <Select value={w.size} onValueChange={(v) => updateWidget(w.id, { size: v as 'sm' | 'md' | 'lg' })}>
+            <SelectTrigger className="w-12 h-7 text-xs border-white/20 bg-white/5 text-white">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="sm">S</SelectItem>
+              <SelectItem value="md">M</SelectItem>
+              <SelectItem value="lg">L</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-white/40" title="Decimal Places">Dec:</span>
+          <input
+            type="number"
+            min="0"
+            max="3"
+            className="w-10 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+            value={w.precision ?? 1}
+            onChange={(e) => updateWidget(w.id, { precision: Number(e.target.value) })}
+          />
+        </div>
+      </div>
+
+      {w.type === 'plot' && (
+        <div className="flex flex-col gap-1 pt-2 border-t border-white/5">
+          <span className="text-[10px] text-white/50 uppercase">Plot Traces</span>
+          <div className="flex flex-wrap gap-2">
+            {(['speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'lateralG'] as MetricKey[]).map(metric => (
+               <label key={metric} className="flex items-center gap-1 cursor-pointer select-none">
+                  <input
+                     type="checkbox"
+                     checked={(w.plotMetrics ?? ['speed', 'gForce', 'altitude']).includes(metric)}
+                     onChange={(e) => {
+                        const current = w.plotMetrics ?? ['speed', 'gForce', 'altitude'];
+                        if (e.target.checked) {
+                           updateWidget(w.id, { plotMetrics: [...current, metric] });
+                        } else {
+                           updateWidget(w.id, { plotMetrics: current.filter(m => m !== metric) });
+                        }
+                     }}
+                     className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                  />
+                  <span className="text-[10px] text-white/70">{METRICS[metric].label}</span>
+               </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
