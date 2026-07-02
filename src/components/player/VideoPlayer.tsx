@@ -77,7 +77,7 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
           preload="metadata"
           playsInline
         />
-        {showHUD && <HUDLayer />}
+        {showHUD && <HUDLayer videoRef={videoRef} />}
       </div>
     </div>
   );

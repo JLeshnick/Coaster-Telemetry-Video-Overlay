@@ -88,17 +88,30 @@ export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
 } {
   const { fusedData } = inputs;
 
-  const allTimes = [
-    ...inputs.accel, ...inputs.location, ...inputs.baro, ...inputs.hr,
-    ...inputs.gyro, ...inputs.orient, ...inputs.gravity, ...inputs.mic, ...inputs.mag,
-    ...(fusedData ?? []),
-  ].map((p) => p.t);
+  let maxDataTime = 0;
+  let pointCount = 0;
+  
+  const updateMax = (arr: {t: number}[]) => {
+    if (!arr.length) return;
+    pointCount += arr.length;
+    const lastT = arr[arr.length - 1].t;
+    if (lastT > maxDataTime) maxDataTime = lastT;
+  };
 
-  if (!allTimes.length) {
+  updateMax(inputs.accel);
+  updateMax(inputs.location);
+  updateMax(inputs.baro);
+  updateMax(inputs.hr);
+  updateMax(inputs.gyro);
+  updateMax(inputs.orient);
+  updateMax(inputs.gravity);
+  updateMax(inputs.mic);
+  updateMax(inputs.mag);
+  if (fusedData) updateMax(fusedData);
+
+  if (pointCount === 0) {
     return { timeline: [], chartData: [], trackPoints: [], duration: 0 };
   }
-
-  const maxDataTime = Math.max(...allTimes);
   // Use full telemetry duration (not video duration) — the sync offset handles alignment.
   // Video may be shorter/longer than telemetry; truncating to video loses ride data.
   const duration = Math.min(maxDataTime, MAX_DURATION_S);

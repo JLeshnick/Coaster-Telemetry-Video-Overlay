@@ -22,14 +22,24 @@ function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number
 const HUD_FPS = 60;
 const ANCHOR_KEYS = Object.keys(ANCHOR_POSITIONS) as WidgetAnchor[];
 
-export function HUDLayer() {
+interface Props {
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+}
+
+export function HUDLayer({ videoRef }: Props) {
   const { widgets, valueAnimation, layoutMode, canvasWidth, canvasHeight } = useHUDStore();
   const { getFrame, getInterpolatedFrame, timeline } = useTelemetryStore();
+  const isPlaying = usePlaybackStore((s) => s.isPlaying);
   const [tick, setTick] = useState(0);
   const rafRef = useRef<number>(0);
   const lastTickRef = useRef<number>(0);
 
   useEffect(() => {
+    if (!isPlaying) {
+       // Force one re-render when paused to catch seek events if necessary,
+       // or we can rely on something else. Actually seeking also updates currentTime in store.
+       return;
+    }
     const loop = (ts: number) => {
       if (ts - lastTickRef.current >= 1000 / HUD_FPS) {
         lastTickRef.current = ts;
@@ -39,10 +49,11 @@ export function HUDLayer() {
     };
     rafRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafRef.current);
-  }, []);
+  }, [isPlaying]);
 
-  const video = document.querySelector('video');
-  const activeTime = video ? video.currentTime : usePlaybackStore.getState().currentTime;
+  const storeCurrentTime = usePlaybackStore((s) => s.currentTime);
+  const video = videoRef.current;
+  const activeTime = isPlaying && video ? video.currentTime : storeCurrentTime;
   const syncOffset = usePlaybackStore((s) => s.syncOffset);
   const telemetryTime = Math.max(0, activeTime - syncOffset);
   const frame = getInterpolatedFrame(telemetryTime);

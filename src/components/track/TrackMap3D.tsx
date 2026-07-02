@@ -1,10 +1,7 @@
 import { useEffect, useRef, memo } from 'react';
 import Plotly from 'plotly.js-dist-min';
-import createPlotlyComponent from 'react-plotly.js/factory';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
-
-const Plot = createPlotlyComponent(Plotly);
 
 interface Props {
   colorBy: 'speed' | 'gForce';
@@ -90,27 +87,34 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight }: Prop
     marker: { size: 10, color: '#f87171' },
   };
 
+  useEffect(() => {
+    if (!divRef.current || !trackPoints.length) return;
+    
+    Plotly.react(
+      divRef.current,
+      [trackTrace, markerTrace],
+      {
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: 'transparent',
+        scene: {
+          bgcolor: 'rgba(0,0,0,0)',
+          xaxis: { showgrid: false, zeroline: false, showticklabels: false },
+          yaxis: { showgrid: false, zeroline: false, showticklabels: false },
+          zaxis: { showgrid: false, zeroline: false, showticklabels: false },
+          camera: { eye: { x: 1.5, y: 1.5, z: 1 } },
+        },
+        margin: { l: 0, r: 0, t: 0, b: 0 },
+        showlegend: false,
+      },
+      { displayModeBar: false, responsive: true, scrollZoom: true }
+    );
+  }, [trackTrace, markerTrace]);
+
   return (
     <div style={{ width: '100%', height: plotHeight }}>
-      <Plot
-        onInitialized={(_, div) => { divRef.current = div as HTMLDivElement; }}
-        data={[trackTrace, markerTrace]}
-        layout={{
-          paper_bgcolor: 'transparent',
-          plot_bgcolor: 'transparent',
-          scene: {
-            bgcolor: 'rgba(0,0,0,0)',
-            xaxis: { showgrid: false, zeroline: false, showticklabels: false },
-            yaxis: { showgrid: false, zeroline: false, showticklabels: false },
-            zaxis: { showgrid: false, zeroline: false, showticklabels: false },
-            camera: { eye: { x: 1.5, y: 1.5, z: 1 } },
-          },
-          margin: { l: 0, r: 0, t: 0, b: 0 },
-          showlegend: false,
-        }}
-        config={{ displayModeBar: false, responsive: true, scrollZoom: true }}
+      <div
+        ref={divRef}
         style={{ width: '100%', height: plotHeight }}
-        useResizeHandler
       />
     </div>
   );

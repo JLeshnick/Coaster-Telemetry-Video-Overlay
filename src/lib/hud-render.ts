@@ -408,7 +408,7 @@ function drawMiniSparkline(
   ctx.restore();
 }
 
-function drawHUD(
+export function drawHUD(
   ctx: CanvasRenderingContext2D,
   frame: TelemetryFrame | null,
   widgets: ReturnType<typeof useHUDStore.getState>['widgets'],
