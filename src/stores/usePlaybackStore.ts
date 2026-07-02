@@ -58,7 +58,7 @@ export const usePlaybackStore = create<PlaybackState>()(
           currentTime: 0, 
           duration: 0, 
           isPlaying: false, 
-          syncOffset: state.syncOffset, // preserve sync offset across resets if needed, or 0
+          syncOffset: 0,
           isScrubbing: false, 
           videoAspectRatio: null 
         })),

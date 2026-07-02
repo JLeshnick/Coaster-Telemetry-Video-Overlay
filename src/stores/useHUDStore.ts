@@ -22,6 +22,7 @@ interface HUDState {
   setValueAnimation: (animation: 'smooth' | 'bouncy') => void;
   setLayoutMode: (mode: 'docked' | 'freeform' | 'grid') => void;
   setCanvasConfig: (config: { width?: number; height?: number; bgColor?: string }) => void;
+  reset: () => void;
 }
 
 function makeWidget(
@@ -131,6 +132,15 @@ export const useHUDStore = create<HUDState>()(
           canvasHeight: config.height ?? s.canvasHeight,
           canvasBgColor: config.bgColor ?? s.canvasBgColor,
         })),
+      reset: () => set({
+        widgets: DEFAULT_HUD_WIDGETS.map((w) => makeWidget(w.metric, undefined, w.anchor)),
+        watermarkText: '',
+        valueAnimation: 'smooth',
+        layoutMode: 'docked',
+        canvasWidth: 1920,
+        canvasHeight: 1080,
+        canvasBgColor: 'transparent',
+      }),
     }),
     {
       name: 'hud-storage',

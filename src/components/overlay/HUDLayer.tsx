@@ -173,8 +173,15 @@ export function HUDLayer() {
       return (
         <div 
           key={w.id} 
-          className="absolute group" 
-          style={{ left: `${leftPct}%`, top: `${topPct}%`, transform: 'translate(-50%, -50%)', pointerEvents: 'auto' }}
+          className="absolute group flex items-center justify-center" 
+          style={{ 
+            left: `${leftPct}%`, 
+            top: `${topPct}%`, 
+            width: w.width ?? 100,
+            height: w.height ?? 100,
+            transform: 'translate(-50%, -50%)', 
+            pointerEvents: 'auto' 
+          }}
         >
           <div 
             className="cursor-move" 
