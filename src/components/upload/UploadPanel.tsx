@@ -101,6 +101,11 @@ export function UploadPanel() {
         v.src = videoUrl;
       });
 
+      // A freshly loaded video is unrelated to any prior project, so clear any
+      // stale alignment (sync offset / trim) inherited from the persisted slice.
+      const playback = usePlaybackStore.getState();
+      playback.setSyncOffset(0);
+      playback.setTrim(0, videoDuration);
       setPlaybackDuration(videoDuration);
 
       const data = await runPipeline(
@@ -186,7 +191,7 @@ export function UploadPanel() {
           type="file"
           accept=".csv"
           multiple
-          // @ts-ignore - webkitdirectory is non-standard
+          // @ts-expect-error - webkitdirectory is non-standard
           webkitdirectory=""
           className="hidden"
           onChange={(e) => handleFallbackDataChange(e.target.files)}

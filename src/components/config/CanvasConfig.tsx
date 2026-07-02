@@ -1,0 +1,86 @@
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { useHUDStore } from '@/stores/useHUDStore';
+
+export function CanvasConfig() {
+  const {
+    layoutMode, setLayoutMode,
+    canvasWidth, canvasHeight, canvasBgColor, setCanvasConfig, allowOutsideBounds
+  } = useHUDStore();
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-white/40 uppercase tracking-wider">Layout Mode</p>
+      <div className="flex gap-2">
+        {(['docked', 'freeform', 'grid'] as const).map((m) => (
+          <Button
+            key={m}
+            variant="outline"
+            size="sm"
+            className={`border-white/20 bg-white/5 text-white/70 hover:text-white capitalize text-xs flex-1 ${
+              layoutMode === m ? 'border-[var(--t-primary)] text-[var(--t-primary)] font-semibold bg-[var(--t-btn-bg)]' : ''
+            }`}
+            onClick={() => setLayoutMode(m)}
+          >
+            {m}
+          </Button>
+        ))}
+      </div>
+      <div className="flex items-center justify-between mt-4 mb-2">
+        <Label className="text-xs text-white/40 uppercase tracking-wider">Canvas Bounds</Label>
+        <label className="flex items-center gap-2 cursor-pointer select-none">
+          <span className="text-xs text-white/70">Allow Outside Video</span>
+          <input 
+            type="checkbox" 
+            checked={allowOutsideBounds} 
+            onChange={(e) => setCanvasConfig({ allowOutsideBounds: e.target.checked })} 
+            className="w-4 h-4 rounded border-white/20 bg-white/5 text-[var(--t-primary)] focus:ring-0" 
+          />
+        </label>
+      </div>
+
+      {allowOutsideBounds && (
+        <div className="grid grid-cols-2 gap-2 mt-2 p-3 bg-black/20 rounded-lg border border-white/5">
+          <div>
+            <Label className="text-[10px] text-white/50">Canvas Width</Label>
+            <input
+              type="number"
+              className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+              value={canvasWidth}
+              onChange={(e) => setCanvasConfig({ width: Number(e.target.value) })}
+            />
+          </div>
+          <div>
+            <Label className="text-[10px] text-white/50">Canvas Height</Label>
+            <input
+              type="number"
+              className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+              value={canvasHeight}
+              onChange={(e) => setCanvasConfig({ height: Number(e.target.value) })}
+            />
+          </div>
+          <div className="col-span-2 mt-1">
+            <Label className="text-[10px] text-white/50">Background Color</Label>
+            <Select
+              value={canvasBgColor}
+              onValueChange={(v) => setCanvasConfig({ bgColor: v })}
+            >
+              <SelectTrigger className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-[#1a1a1a] border-white/10 text-white">
+                <SelectItem value="transparent">Transparent</SelectItem>
+                <SelectItem value="#000000">Solid Black</SelectItem>
+                <SelectItem value="#ffffff">Solid White</SelectItem>
+                <SelectItem value="#1a1a1a">Dark Gray</SelectItem>
+                <SelectItem value="rgba(0,0,0,0.5)">Semi-Transparent Black</SelectItem>
+                <SelectItem value="rgba(255,255,255,0.5)">Semi-Transparent White</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

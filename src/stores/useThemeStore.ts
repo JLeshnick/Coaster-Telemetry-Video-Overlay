@@ -61,14 +61,14 @@ interface ThemeState {
 
 function applyTheme(id: ThemeId) {
   document.documentElement.setAttribute('data-theme', id);
-  try { localStorage.setItem('coaster-theme', id); } catch {}
+  try { localStorage.setItem('coaster-theme', id); } catch { /* ignore */ }
 }
 
 function loadSavedTheme(): ThemeId {
   try {
     const saved = localStorage.getItem('coaster-theme') as ThemeId | null;
     if (saved && THEMES.find((t) => t.id === saved)) return saved;
-  } catch {}
+  } catch { /* ignore */ }
   return 'cyber';
 }
 

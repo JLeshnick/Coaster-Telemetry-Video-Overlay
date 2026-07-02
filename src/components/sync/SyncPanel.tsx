@@ -16,7 +16,7 @@ interface Props {
 
 export function SyncPanel({ videoRef }: Props) {
   const { syncPanelTab, setSyncPanelTab } = useUIStore();
-  const { duration, trimStart, trimEnd, isTrimming, setTrim, setIsTrimming } = usePlaybackStore();
+  const { duration, trimStart, trimEnd, isTrimming, toggleTrimMode } = usePlaybackStore();
 
   return (
     <div className="space-y-6">
@@ -60,7 +60,7 @@ export function SyncPanel({ videoRef }: Props) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setIsTrimming(!isTrimming)}
+            onClick={() => toggleTrimMode(videoRef.current)}
             className={cn(
               "text-xs gap-1.5 border-white/15",
               isTrimming ? "bg-amber-500/20 text-amber-400 border-amber-500/30 font-medium" : "bg-white/5 text-white/70 hover:text-white"

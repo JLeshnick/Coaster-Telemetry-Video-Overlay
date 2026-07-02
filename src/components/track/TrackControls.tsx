@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { TrackMap3D } from './TrackMap3D';
+import { useState, lazy, Suspense } from 'react';
+
+const TrackMap3D = lazy(() => import('./TrackMap3D').then(m => ({ default: m.TrackMap3D })));
 
 interface Props {
   fullHeight?: boolean;
@@ -28,7 +29,9 @@ export function TrackControls({ fullHeight }: Props) {
       </div>
 
       <div className={fullHeight ? 'flex-1 min-h-0' : ''}>
-        <TrackMap3D colorBy={colorBy} fullHeight={fullHeight} />
+        <Suspense fallback={<div className="flex items-center justify-center text-white/30 text-sm h-40">Loading 3D Map...</div>}>
+          <TrackMap3D colorBy={colorBy} fullHeight={fullHeight} />
+        </Suspense>
       </div>
     </div>
   );
