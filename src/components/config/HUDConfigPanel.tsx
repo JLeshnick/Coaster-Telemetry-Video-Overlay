@@ -21,15 +21,15 @@ const WIDGET_TYPE_LABELS: Record<WidgetType, string> = {
   orientation: 'Artificial Horizon',
   'friction-circle': 'Friction Circle',
   'speed-bar': 'Speed Bar',
+  plot: 'Telemetry Plot',
+  'track-map': '2D Track Map',
 };
 
 export function HUDConfigPanel() {
   const {
     widgets, addWidget, removeWidget, updateWidget, toggleWidget, setPreset,
-    valueAnimation, setValueAnimation, showTrackOverlay, trackOverlayAnchor,
-    setTrackOverlay, setTrackOverlayAnchor, layoutMode, setLayoutMode,
-    canvasWidth, canvasHeight, canvasBgColor, setCanvasConfig,
-    showPlotOverlay, setPlotOverlay
+    valueAnimation, setValueAnimation, layoutMode, setLayoutMode,
+    canvasWidth, canvasHeight, canvasBgColor, setCanvasConfig
   } = useHUDStore();
   const [addMetric, setAddMetric] = useState<MetricKey>('speed');
 
@@ -75,13 +75,22 @@ export function HUDConfigPanel() {
             </div>
             <div className="col-span-2">
               <Label className="text-[10px] text-white/50">Background Color</Label>
-              <input
-                type="text"
-                className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+              <Select
                 value={canvasBgColor}
-                onChange={(e) => setCanvasConfig({ bgColor: e.target.value })}
-                placeholder="transparent, #000000, etc."
-              />
+                onValueChange={(v) => setCanvasConfig({ bgColor: v })}
+              >
+                <SelectTrigger className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-[#1a1a1a] border-white/10 text-white">
+                  <SelectItem value="transparent">Transparent</SelectItem>
+                  <SelectItem value="#000000">Solid Black</SelectItem>
+                  <SelectItem value="#ffffff">Solid White</SelectItem>
+                  <SelectItem value="#1a1a1a">Dark Gray</SelectItem>
+                  <SelectItem value="rgba(0,0,0,0.5)">Semi-Transparent Black</SelectItem>
+                  <SelectItem value="rgba(255,255,255,0.5)">Semi-Transparent White</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
         )}
@@ -173,25 +182,29 @@ export function HUDConfigPanel() {
                 </div>
 
                 <div className="flex gap-2 items-center justify-between">
-                  <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                    <span className="text-xs text-white/40 shrink-0">Max:</span>
-                    <input
-                      type="number"
-                      className="w-14 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white disabled:opacity-50 min-w-0"
-                      value={w.autoMax ?? true ? getAutoMax(w.metric, def.defaultMax) : w.maxValue}
-                      disabled={w.autoMax ?? true}
-                      onChange={(e) => updateWidget(w.id, { maxValue: Number(e.target.value), autoMax: false })}
-                    />
-                    <label className="flex items-center gap-1 cursor-pointer select-none shrink-0">
+                  {w.type !== 'plot' && w.type !== 'track-map' ? (
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                      <span className="text-xs text-white/40 shrink-0">Max:</span>
                       <input
-                        type="checkbox"
-                        checked={w.autoMax ?? true}
-                        onChange={(e) => updateWidget(w.id, { autoMax: e.target.checked })}
-                        className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                        type="number"
+                        className="w-14 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white disabled:opacity-50 min-w-0"
+                        value={w.autoMax ?? true ? getAutoMax(w.metric, def.defaultMax) : w.maxValue}
+                        disabled={w.autoMax ?? true}
+                        onChange={(e) => updateWidget(w.id, { maxValue: Number(e.target.value), autoMax: false })}
                       />
-                      <span className="text-[10px] text-white/50">Auto</span>
-                    </label>
-                  </div>
+                      <label className="flex items-center gap-1 cursor-pointer select-none shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={w.autoMax ?? true}
+                          onChange={(e) => updateWidget(w.id, { autoMax: e.target.checked })}
+                          className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                        />
+                        <span className="text-[10px] text-white/50">Auto</span>
+                      </label>
+                    </div>
+                  ) : (
+                    <div className="flex-1" />
+                  )}
                   
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-white/40">Size:</span>
@@ -268,49 +281,7 @@ export function HUDConfigPanel() {
         </div>
       </div>
 
-      {/* Preview Overlays */}
-      <div className="border-t border-white/10 pt-4 space-y-3">
-        <p className="text-xs text-white/40 uppercase tracking-wider">Editor Overlays</p>
-        
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-white">Preview 2D Track Map</span>
-          <input
-            type="checkbox"
-            checked={showTrackOverlay}
-            onChange={(e) => setTrackOverlay(e.target.checked)}
-            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0 cursor-pointer"
-          />
-        </div>
-        
-        {showTrackOverlay && layoutMode === 'docked' && (
-          <div className="flex items-center gap-3 justify-between">
-            <span className="text-xs text-white/50">Position:</span>
-            <Select
-              value={trackOverlayAnchor}
-              onValueChange={(v) => setTrackOverlayAnchor(v as WidgetAnchor)}
-            >
-              <SelectTrigger className="w-36 h-8 text-xs border-white/20 bg-white/5 text-white">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(ANCHOR_LABELS).map(([k, v]) => (
-                  <SelectItem key={k} value={k}>{v}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
 
-        <div className="flex items-center justify-between mt-2">
-          <span className="text-sm text-white">Preview Telemetry Plot View</span>
-          <input
-            type="checkbox"
-            checked={showPlotOverlay}
-            onChange={(e) => setPlotOverlay(e.target.checked)}
-            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0 cursor-pointer"
-          />
-        </div>
-      </div>
     </div>
   );
 }

@@ -24,7 +24,7 @@ const HUD_FPS = 60;
 const ANCHOR_KEYS = Object.keys(ANCHOR_POSITIONS) as WidgetAnchor[];
 
 export function HUDLayer() {
-  const { widgets, valueAnimation, showTrackOverlay, trackOverlayAnchor, layoutMode, canvasWidth, canvasHeight, showPlotOverlay } = useHUDStore();
+  const { widgets, valueAnimation, layoutMode, canvasWidth, canvasHeight } = useHUDStore();
   const { getFrame, getInterpolatedFrame, timeline } = useTelemetryStore();
   const [tick, setTick] = useState(0);
   const rafRef = useRef<number>(0);
@@ -106,6 +106,16 @@ export function HUDLayer() {
       child = <FrictionCircle latG={frame?.lateralG ?? null} lonG={frame?.longitudinalG ?? null} size={w.size} maxG={resolvedMax || 2.0} valueAnimation={valueAnimation} />;
     } else if (w.type === 'speed-bar') {
       child = <SpeedBar value={value} max={resolvedMax} label={def.label} unit={def.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
+    } else if (w.type === 'track-map') {
+      child = <div style={{ transform: w.size === 'sm' ? 'scale(0.7)' : w.size === 'lg' ? 'scale(1.5)' : 'scale(1)', transformOrigin: 'center' }}><TrackOverlay /></div>;
+    } else if (w.type === 'plot') {
+      const plotW = w.size === 'sm' ? 600 : w.size === 'lg' ? 1400 : 900;
+      const plotH = w.size === 'sm' ? 100 : w.size === 'lg' ? 200 : 140;
+      child = (
+        <div style={{ width: plotW, height: plotH }}>
+          <PlotOverlay canvasW={plotW} canvasH={plotH} />
+        </div>
+      );
     }
 
     if (!child) return null;
@@ -141,9 +151,8 @@ export function HUDLayer() {
       {layoutMode === 'docked' ? (
         ANCHOR_KEYS.map((anchor) => {
           const anchorWidgets = byAnchor.get(anchor) || [];
-          const hasTrackOverlay = showTrackOverlay && trackOverlayAnchor === anchor;
 
-          if (anchorWidgets.length === 0 && !hasTrackOverlay) return null;
+          if (anchorWidgets.length === 0) return null;
 
           return (
             <div
@@ -151,29 +160,12 @@ export function HUDLayer() {
               className={cn('absolute inset-0 flex p-3 gap-2 pointer-events-none', ANCHOR_POSITIONS[anchor])}
             >
               {anchorWidgets.map(renderWidget)}
-              {hasTrackOverlay && (
-                <div className="pointer-events-auto">
-                  <TrackOverlay />
-                </div>
-              )}
             </div>
           );
         })
       ) : (
         <div className="absolute inset-0">
           {widgets.filter(w => w.visible).map(renderWidget)}
-          {showTrackOverlay && (
-            <div className="absolute right-4 bottom-4 pointer-events-auto">
-              <TrackOverlay />
-            </div>
-          )}
-        </div>
-      )}
-      
-      {showPlotOverlay && (
-        <div className="absolute bottom-4 left-4 right-4 h-[140px] pointer-events-none">
-           {/* We will render the Plot Overlay Here */}
-           <PlotOverlay canvasW={layoutMode === 'freeform' ? canvasWidth : 1920} />
         </div>
       )}
     </div>

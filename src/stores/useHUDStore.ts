@@ -7,9 +7,6 @@ import { generateId } from '@/lib/utils';
 interface HUDState {
   widgets: HUDWidget[];
   watermarkText: string;
-  showTrackOverlay: boolean;
-  trackOverlayAnchor: WidgetAnchor;
-  showPlotOverlay: boolean;
   valueAnimation: 'smooth' | 'bouncy';
   layoutMode: 'docked' | 'freeform';
   canvasWidth: number;
@@ -22,9 +19,6 @@ interface HUDState {
   toggleWidget: (id: string) => void;
   setPreset: (preset: 'minimal' | 'full' | 'racing' | 'clear') => void;
   setWatermark: (text: string) => void;
-  setTrackOverlay: (show: boolean) => void;
-  setTrackOverlayAnchor: (anchor: WidgetAnchor) => void;
-  setPlotOverlay: (show: boolean) => void;
   setValueAnimation: (animation: 'smooth' | 'bouncy') => void;
   setLayoutMode: (mode: 'docked' | 'freeform') => void;
   setCanvasConfig: (config: { width?: number; height?: number; bgColor?: string }) => void;
@@ -34,21 +28,38 @@ function makeWidget(
   metric: MetricKey,
   type?: WidgetType,
   anchor?: WidgetAnchor,
+  canvasW = 1920,
+  canvasH = 1080
 ): HUDWidget {
-  const def = METRICS[metric];
+  const def = METRICS[metric] || METRICS['none'];
+  const resolvedAnchor = anchor ?? 'top-left';
+  const [vPos, hPos] = resolvedAnchor.split('-');
+  
+  const PADDING = 120;
+  
+  let x = 0;
+  if (hPos === 'left') x = PADDING;
+  else if (hPos === 'center') x = canvasW / 2;
+  else if (hPos === 'right') x = canvasW - PADDING;
+  
+  let y = 0;
+  if (vPos === 'top') y = PADDING;
+  else if (vPos === 'mid') y = canvasH / 2;
+  else if (vPos === 'bottom') y = canvasH - PADDING;
+
   return {
     id: generateId(),
     metric,
     type: type ?? def.defaultWidgetType,
-    anchor: anchor ?? 'top-left',
+    anchor: resolvedAnchor,
     visible: true,
     color: def.defaultColor,
     maxValue: def.defaultMax,
     autoMax: true,
     size: 'md',
     precision: 1, // Default precision
-    x: 0,
-    y: 0,
+    x,
+    y,
   };
 }
 
@@ -79,9 +90,6 @@ export const useHUDStore = create<HUDState>()(
     (set) => ({
       widgets: DEFAULT_HUD_WIDGETS.map((w) => makeWidget(w.metric, undefined, w.anchor)),
       watermarkText: '',
-      showTrackOverlay: false,
-      trackOverlayAnchor: 'bottom-right',
-      showPlotOverlay: false,
       valueAnimation: 'smooth',
       layoutMode: 'docked',
       canvasWidth: 1920,
@@ -90,7 +98,7 @@ export const useHUDStore = create<HUDState>()(
 
       addWidget: (metric, type, anchor) =>
         set((s) => ({
-          widgets: [...s.widgets, makeWidget(metric, type, anchor ?? 'top-left')],
+          widgets: [...s.widgets, makeWidget(metric, type, anchor ?? 'top-left', s.canvasWidth, s.canvasHeight)],
         })),
 
       removeWidget: (id) =>
@@ -110,13 +118,10 @@ export const useHUDStore = create<HUDState>()(
 
       setPreset: (preset) => {
         const defs = PRESETS[preset] ?? [];
-        set({ widgets: defs.map((d) => makeWidget(d.metric, undefined, d.anchor)) });
+        set((s) => ({ widgets: defs.map((d) => makeWidget(d.metric, undefined, d.anchor, s.canvasWidth, s.canvasHeight)) }));
       },
 
       setWatermark: (watermarkText) => set({ watermarkText }),
-      setTrackOverlay: (showTrackOverlay) => set({ showTrackOverlay }),
-      setTrackOverlayAnchor: (trackOverlayAnchor) => set({ trackOverlayAnchor }),
-      setPlotOverlay: (showPlotOverlay) => set({ showPlotOverlay }),
       setValueAnimation: (valueAnimation) => set({ valueAnimation }),
       setLayoutMode: (layoutMode) => set({ layoutMode }),
       setCanvasConfig: (config) =>

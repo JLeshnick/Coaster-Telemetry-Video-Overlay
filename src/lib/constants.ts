@@ -113,6 +113,14 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     defaultColor: '#c084fc',
     defaultWidgetType: 'gauge',
   },
+  none: {
+    key: 'none',
+    label: 'Overlay',
+    unit: '',
+    defaultMax: 1,
+    defaultColor: '#ffffff',
+    defaultWidgetType: 'plot',
+  }
 };
 
 export const ANCHOR_POSITIONS: Record<WidgetAnchor, string> = {
