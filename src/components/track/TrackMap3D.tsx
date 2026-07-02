@@ -23,7 +23,10 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight }: Prop
 
     const loop = () => {
       if (divRef.current && trackPoints.length) {
-        const telemetryTime = usePlaybackStore.getState().getTelemetryTime();
+        const video = document.querySelector('video');
+        const activeTime = video ? video.currentTime : usePlaybackStore.getState().currentTime;
+        const syncOffset = usePlaybackStore.getState().syncOffset;
+        const telemetryTime = Math.max(0, activeTime - syncOffset);
 
         let closest = 0;
         let minDiff = Infinity;

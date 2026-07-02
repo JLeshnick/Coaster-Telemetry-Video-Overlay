@@ -2,14 +2,20 @@ import { create } from 'zustand';
 import type { DetectedFile, SensorType } from '@/lib/types';
 
 interface ProjectState {
+  projectName: string | null;
   videoFile: File | null;
   videoUrl: string;
+  videoHandle?: any;
+  dataDirHandle?: any;
   detectedFiles: DetectedFile[];
   isProcessing: boolean;
   processingProgress: number;
   error: string | null;
 
+  setProjectName: (name: string | null) => void;
   setVideoFile: (file: File) => void;
+  setVideoHandle: (handle: any) => void;
+  setDataDirHandle: (handle: any) => void;
   setDetectedFiles: (files: DetectedFile[]) => void;
   setProcessing: (processing: boolean, progress?: number) => void;
   setError: (error: string | null) => void;
@@ -18,13 +24,17 @@ interface ProjectState {
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
+  projectName: null,
   videoFile: null,
   videoUrl: '',
+  videoHandle: null,
+  dataDirHandle: null,
   detectedFiles: [],
   isProcessing: false,
   processingProgress: 0,
   error: null,
 
+  setProjectName: (name) => set({ projectName: name }),
   setVideoFile: (file) => {
     const prev = get().videoUrl;
     if (prev) URL.revokeObjectURL(prev);
@@ -32,6 +42,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({ videoFile: file, videoUrl: url, error: null });
   },
 
+  setVideoHandle: (handle) => set({ videoHandle: handle }),
+  setDataDirHandle: (handle) => set({ dataDirHandle: handle }),
   setDetectedFiles: (files) => set({ detectedFiles: files }),
 
   setProcessing: (isProcessing, processingProgress = 0) =>
@@ -45,6 +57,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({
       videoFile: null,
       videoUrl: '',
+      videoHandle: null,
+      dataDirHandle: null,
       detectedFiles: [],
       isProcessing: false,
       processingProgress: 0,

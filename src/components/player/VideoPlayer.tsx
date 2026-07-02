@@ -1,21 +1,38 @@
 import { useEffect } from 'react';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useHUDStore } from '@/stores/useHUDStore';
 import { HUDLayer } from '@/components/overlay/HUDLayer';
 
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
+  showHUD?: boolean;
 }
 
-export function VideoPlayer({ videoRef }: Props) {
+export function VideoPlayer({ videoRef, showHUD = true }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
-  const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
+  const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio, trimStart, trimEnd } = usePlaybackStore();
+  const { layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds } = useHUDStore();
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
-    const onTime = () => setCurrentTime(video.currentTime);
+    const onTime = () => {
+      const { trimStart, trimEnd } = usePlaybackStore.getState();
+      const currentTrimEnd = trimEnd || video.duration;
+      if (video.currentTime >= currentTrimEnd) {
+        video.pause();
+        video.currentTime = trimStart;
+        setPlaying(false);
+        setCurrentTime(trimStart);
+      } else if (video.currentTime < trimStart) {
+        video.currentTime = trimStart;
+        setCurrentTime(trimStart);
+      } else {
+        setCurrentTime(video.currentTime);
+      }
+    };
     const onMeta = () => {
       setDuration(video.duration);
       if (video.videoWidth && video.videoHeight) {
@@ -39,18 +56,28 @@ export function VideoPlayer({ videoRef }: Props) {
   }, [videoRef, setCurrentTime, setDuration, setPlaying, setVideoAspectRatio]);
 
   return (
-    <div className="flex justify-center">
-      {/* inline-block shrinks to exactly the video's rendered size — no black bars */}
-      <div className="relative inline-block bg-black rounded-xl overflow-hidden">
+    <div className="flex justify-center w-full">
+      <div 
+        className="relative bg-black rounded-xl overflow-hidden shadow-2xl transition-all duration-300"
+        style={allowOutsideBounds ? {
+          aspectRatio: `${canvasWidth} / ${canvasHeight}`,
+          maxHeight: '62vh',
+          height: '62vh',
+          backgroundColor: canvasBgColor || 'transparent',
+          width: 'auto'
+        } : {
+          display: 'inline-block'
+        }}
+      >
         <video
           ref={videoRef}
           src={videoUrl}
-          className="block max-w-full"
-          style={{ maxHeight: '62vh' }}
+          className={allowOutsideBounds ? "block w-full h-full object-contain" : "block max-w-full"}
+          style={!allowOutsideBounds ? { maxHeight: '62vh' } : {}}
           preload="metadata"
           playsInline
         />
-        <HUDLayer />
+        {showHUD && <HUDLayer />}
       </div>
     </div>
   );

@@ -14,17 +14,26 @@ function findFirstPeak(
   minValue: number,
 ): { t: number; value: number } | null {
   const inWindow = data.filter((p) => p.t <= windowS && p.val !== null);
-  if (!inWindow.length) return null;
+  if (inWindow.length < 5) return null;
 
-  let best: { t: number; value: number } | null = null;
-  for (const p of inWindow) {
-    if ((p.val ?? 0) >= minValue) {
-      if (!best || (p.val ?? 0) > best.value) {
-        best = { t: p.t, value: p.val as number };
+  for (let i = 2; i < inWindow.length - 2; i++) {
+    const p = inWindow[i];
+    const val = p.val ?? 0;
+    
+    if (val >= minValue) {
+      // Check if it's a prominent local maximum in a 5-point window
+      const isPeak =
+        val > (inWindow[i - 1].val ?? 0) &&
+        val > (inWindow[i - 2].val ?? 0) &&
+        val > (inWindow[i + 1].val ?? 0) &&
+        val > (inWindow[i + 2].val ?? 0);
+      
+      if (isPeak) {
+        return { t: p.t, value: val };
       }
     }
   }
-  return best;
+  return null;
 }
 
 export function detectAutoSyncPeaks(chartData: ChartPoint[]): DetectedPeak[] {

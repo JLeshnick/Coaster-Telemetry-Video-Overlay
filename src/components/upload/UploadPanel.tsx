@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Upload, Film, FolderOpen, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FileDetector } from './FileDetector';
@@ -8,6 +8,8 @@ import { useUIStore } from '@/stores/useUIStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { detectFiles, getMissingRequired } from '@/lib/file-detection';
 import { runPipeline } from '@/lib/data-pipeline';
+import { saveProject } from '@/lib/db';
+import { generateId } from '@/lib/utils';
 
 export function UploadPanel() {
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -19,7 +21,47 @@ export function UploadPanel() {
   const setStep = useUIStore((s) => s.setStep);
   const setPlaybackDuration = usePlaybackStore((s) => s.setDuration);
 
-  const handleVideoChange = useCallback((files: FileList | null) => {
+  const handleVideoChange = useCallback(async () => {
+    try {
+      if ('showOpenFilePicker' in window) {
+        const [handle] = await (window as any).showOpenFilePicker({
+          types: [{ description: 'Video Files', accept: { 'video/*': ['.mp4', '.mov', '.webm'] } }],
+          multiple: false
+        });
+        const file = await handle.getFile();
+        setVideoFile(file);
+        useProjectStore.getState().setVideoHandle(handle);
+        setError(null);
+      } else {
+        videoInputRef.current?.click();
+      }
+    } catch (e) {
+      // User cancelled
+    }
+  }, [setVideoFile, setError]);
+
+  const handleDataChange = useCallback(async () => {
+    try {
+      if ('showDirectoryPicker' in window) {
+        const handle = await (window as any).showDirectoryPicker();
+        const files = [];
+        for await (const entry of handle.values()) {
+          if (entry.kind === 'file' && entry.name.endsWith('.csv')) {
+            files.push(await entry.getFile());
+          }
+        }
+        const detected = detectFiles(files);
+        setDetectedFiles(detected);
+        useProjectStore.getState().setDataDirHandle(handle);
+      } else {
+        dataInputRef.current?.click();
+      }
+    } catch (e) {
+      // User cancelled
+    }
+  }, [setDetectedFiles]);
+
+  const handleFallbackVideoChange = useCallback((files: FileList | null) => {
     if (!files?.length) return;
     const f = files[0];
     if (f.type.startsWith('video/') || f.name.match(/\.(mov|mp4|webm)$/i)) {
@@ -30,14 +72,16 @@ export function UploadPanel() {
     }
   }, [setVideoFile, setError]);
 
-  const handleDataChange = useCallback((files: FileList | null) => {
+  const handleFallbackDataChange = useCallback((files: FileList | null) => {
     if (!files?.length) return;
     const detected = detectFiles(Array.from(files));
     setDetectedFiles(detected);
   }, [setDetectedFiles]);
 
+  const [projectName, setProjectName] = useState(() => useProjectStore.getState().projectName || '');
+
   const handleProcess = useCallback(async () => {
-    if (!videoFile || !detectedFiles.length) return;
+    if (!videoFile || !detectedFiles.length || !projectName.trim()) return;
     const missing = getMissingRequired(detectedFiles);
     if (missing.length) {
       setError(`Missing required files: ${missing.join(', ')}`);
@@ -66,15 +110,32 @@ export function UploadPanel() {
       );
 
       setTelemetryData(data);
+      
+      const pStore = useProjectStore.getState();
+      pStore.setProjectName(projectName.trim());
+      
+      // Auto-save initial project
+      const hudState = localStorage.getItem('hud-storage') || '{}';
+      const playbackState = localStorage.getItem('playback-storage') || '{}';
+      await saveProject({
+        id: generateId(),
+        name: projectName.trim(),
+        updatedAt: Date.now(),
+        hudState,
+        playbackState,
+        videoHandle: pStore.videoHandle,
+        dataDirHandle: pStore.dataDirHandle
+      });
+
       setProcessing(false, 100);
       setStep('sync');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Processing failed');
       setProcessing(false, 0);
     }
-  }, [videoFile, detectedFiles, setProcessing, setError, setTelemetryData, setStep, setPlaybackDuration]);
+  }, [videoFile, detectedFiles, projectName, setProcessing, setError, setTelemetryData, setStep, setPlaybackDuration]);
 
-  const canProcess = videoFile && detectedFiles.length > 0 && !isProcessing;
+  const canProcess = videoFile && detectedFiles.length > 0 && !isProcessing && projectName.trim().length > 0;
 
   return (
     <div className="flex flex-col gap-6 p-6 max-w-xl mx-auto">
@@ -86,16 +147,16 @@ export function UploadPanel() {
       {/* Video upload */}
       <div
         className="glass-panel rounded-xl p-6 border-2 border-dashed border-white/20 hover:border-[var(--t-primary)]/50 transition-colors cursor-pointer"
-        onClick={() => videoInputRef.current?.click()}
+        onClick={handleVideoChange}
         onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); handleVideoChange(e.dataTransfer.files); }}
+        onDrop={(e) => { e.preventDefault(); handleFallbackVideoChange(e.dataTransfer.files); }}
       >
         <input
           ref={videoInputRef}
           type="file"
           accept="video/mp4,video/quicktime,video/webm,.mov,.mp4,.webm"
           className="hidden"
-          onChange={(e) => handleVideoChange(e.target.files)}
+          onChange={(e) => handleFallbackVideoChange(e.target.files)}
         />
         <div className="flex flex-col items-center gap-3 text-center">
           <Film className="w-10 h-10" style={{ color: videoFile ? 'var(--t-primary)' : 'rgba(255,255,255,0.3)' }} />
@@ -106,7 +167,7 @@ export function UploadPanel() {
             </>
           ) : (
             <>
-              <p className="text-white/70">Drop video file here</p>
+              <p className="text-white/70">Drop video file here or click to browse</p>
               <p className="text-white/40 text-sm">MP4, MOV, WebM</p>
             </>
           )}
@@ -116,9 +177,9 @@ export function UploadPanel() {
       {/* Data folder upload */}
       <div
         className="glass-panel rounded-xl p-6 border-2 border-dashed border-white/20 hover:border-[var(--t-secondary)]/50 transition-colors cursor-pointer"
-        onClick={() => dataInputRef.current?.click()}
+        onClick={handleDataChange}
         onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); handleDataChange(e.dataTransfer.files); }}
+        onDrop={(e) => { e.preventDefault(); handleFallbackDataChange(e.dataTransfer.files); }}
       >
         <input
           ref={dataInputRef}
@@ -128,7 +189,7 @@ export function UploadPanel() {
           // @ts-ignore - webkitdirectory is non-standard
           webkitdirectory=""
           className="hidden"
-          onChange={(e) => handleDataChange(e.target.files)}
+          onChange={(e) => handleFallbackDataChange(e.target.files)}
         />
         <div className="flex flex-col items-center gap-3 text-center">
           <FolderOpen className="w-10 h-10" style={{ color: detectedFiles.length ? 'var(--t-secondary)' : 'rgba(255,255,255,0.3)' }} />
@@ -148,6 +209,17 @@ export function UploadPanel() {
 
       {/* File detection status */}
       {detectedFiles.length > 0 && <FileDetector detectedFiles={detectedFiles} />}
+
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium text-white/70 ml-1">Project Name <span className="text-red-400">*</span></label>
+        <input 
+          type="text" 
+          placeholder="e.g. Maverick POV" 
+          className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[var(--t-primary)] transition-colors"
+          value={projectName}
+          onChange={(e) => setProjectName(e.target.value)}
+        />
+      </div>
 
       {/* Error */}
       {error && (

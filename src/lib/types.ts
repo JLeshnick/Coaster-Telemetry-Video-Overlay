@@ -25,9 +25,11 @@ export type MetricKey =
   | 'heading'
   | 'lateralG'
   | 'longitudinalG'
-  | 'verticalG';
+  | 'verticalG'
+  | 'plot'
+  | 'trackMap';
 
-export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation';
+export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar' | 'plot' | 'track-map';
 
 export type WidgetAnchor =
   | 'top-left'
@@ -40,7 +42,7 @@ export type WidgetAnchor =
   | 'bottom-center'
   | 'bottom-right';
 
-export type WorkflowStep = 'upload' | 'sync' | 'play';
+export type WorkflowStep = 'start' | 'upload' | 'sync' | 'design' | 'export';
 
 export interface HUDWidget {
   id: string;
@@ -50,7 +52,15 @@ export interface HUDWidget {
   visible: boolean;
   color: string;
   maxValue: number;
+  autoMax?: boolean;
   size: 'sm' | 'md' | 'lg';
+  precision?: number;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  lockAspectRatio?: boolean;
+  plotMetrics?: MetricKey[];
 }
 
 // Raw parsed row from a CSV file (before processing)
