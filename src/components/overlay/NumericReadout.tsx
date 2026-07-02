@@ -7,6 +7,7 @@ interface Props {
   color: string;
   size?: 'sm' | 'md' | 'lg';
   valueAnimation?: 'smooth' | 'bouncy';
+  precision?: number;
 }
 
 const SIZES = {
@@ -15,9 +16,9 @@ const SIZES = {
   lg: { val: '2.2rem', label: '0.8rem' },
 };
 
-export function NumericReadout({ value, label, unit, color, size = 'md', valueAnimation = 'smooth' }: Props) {
+export function NumericReadout({ value, label, unit, color, size = 'md', valueAnimation = 'smooth', precision = 1 }: Props) {
   const { val: valSize, label: labelSize } = SIZES[size];
-  const displayVal = value !== null ? (Math.abs(value) >= 10 ? Math.round(value) : value.toFixed(1)) : '--';
+  const displayVal = value !== null ? value.toFixed(precision) : '--';
   const isBouncy = valueAnimation === 'bouncy';
 
   return (

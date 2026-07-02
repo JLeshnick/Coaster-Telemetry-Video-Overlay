@@ -19,6 +19,7 @@ function drawHUD(
   canvasW: number,
   canvasH: number,
   includePlot: boolean,
+  layoutMode: 'docked' | 'freeform' = 'docked'
 ) {
   if (!frame) return;
 
@@ -38,26 +39,38 @@ function drawHUD(
 
     const autoMax = w.autoMax ?? true;
     const resolvedMax = autoMax ? getAutoMax(w.metric, def.defaultMax) : w.maxValue;
+    const precision = w.precision ?? 1;
 
-    const [vPos, hPos] = w.anchor.split('-');
-    const baseX = ANCHOR_X[hPos];
-    let baseY = ANCHOR_Y[vPos];
+    let bx = 0;
+    let by = 0;
+    const SIZE = w.size === 'lg' ? 80 : w.size === 'sm' ? 52 : 64;
 
-    // Shift bottom widgets up if plot view is shown at the bottom
-    if (vPos === 'bottom' && includePlot) {
-      baseY -= 156;
+    if (layoutMode === 'docked') {
+      const [vPos, hPos] = w.anchor.split('-');
+      const baseX = ANCHOR_X[hPos];
+      let baseY = ANCHOR_Y[vPos];
+
+      // Shift bottom widgets up if plot view is shown at the bottom
+      if (vPos === 'bottom' && includePlot) {
+        baseY -= 156;
+      }
+      
+      bx = hPos === 'right' ? baseX - SIZE : hPos === 'center' ? baseX - SIZE / 2 : baseX;
+      by = vPos === 'bottom' ? baseY - SIZE : vPos === 'mid' ? baseY - SIZE / 2 : baseY;
+    } else {
+      // Freeform mode is centered on x,y
+      bx = (w.x ?? 0) - SIZE / 2;
+      by = (w.y ?? 0) - SIZE / 2;
     }
 
-    const displayVal = Math.abs(value) >= 10 ? Math.round(value) : value.toFixed(1);
-    const SIZE = w.size === 'lg' ? 80 : w.size === 'sm' ? 52 : 64;
+    const displayVal = value !== null ? value.toFixed(precision) : '--';
 
     ctx.save();
     // Glass background
     ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.lineWidth = 1;
-    const bx = hPos === 'right' ? baseX - SIZE : hPos === 'center' ? baseX - SIZE / 2 : baseX;
-    const by = vPos === 'bottom' ? baseY - SIZE : vPos === 'mid' ? baseY - SIZE / 2 : baseY;
+    
     ctx.beginPath();
     ctx.roundRect(bx, by, SIZE, SIZE, 10);
     ctx.fill();
@@ -316,16 +329,42 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     const video = videoRef.current;
     if (!video) return;
 
+    // Check for File System Access API support
+    let fileHandle: any = null;
+    let writableStream: any = null;
+    
+    if ('showSaveFilePicker' in window) {
+      try {
+        fileHandle = await (window as any).showSaveFilePicker({
+          suggestedName: 'coaster-overlay.webm',
+          types: [{
+            description: 'WebM Video',
+            accept: { 'video/webm': ['.webm'] },
+          }],
+        });
+        writableStream = await fileHandle.createWritable();
+      } catch (err) {
+        // User likely cancelled the save dialog
+        console.warn('Save file picker cancelled or failed', err);
+        return;
+      }
+    }
+
     setStatus('exporting');
     setProgress(0);
+    setDownloadUrl(null);
     abortRef.current = false;
 
     try {
       const { getFrame, chartData, trackPoints, duration } = useTelemetryStore.getState();
       const widgets = useHUDStore.getState().widgets;
+      const layoutMode = useHUDStore.getState().layoutMode;
+      const canvasWidth = useHUDStore.getState().canvasWidth;
+      const canvasHeight = useHUDStore.getState().canvasHeight;
+      const canvasBgColor = useHUDStore.getState().canvasBgColor;
 
-      const width = video.videoWidth || 1920;
-      const height = video.videoHeight || 1080;
+      const width = layoutMode === 'freeform' ? canvasWidth : (video.videoWidth || 1920);
+      const height = layoutMode === 'freeform' ? canvasHeight : (video.videoHeight || 1080);
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
@@ -338,11 +377,20 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         ? 'video/webm;codecs=vp9'
         : 'video/webm';
       const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
+      
       const chunks: BlobPart[] = [];
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      
+      recorder.ondataavailable = async (e) => { 
+        if (e.data.size > 0) {
+          if (writableStream) {
+            await writableStream.write(e.data);
+          } else {
+            chunks.push(e.data);
+          }
+        } 
+      };
 
       const videoDuration = video.duration;
-
       recorder.start();
 
       // Seek to start
@@ -361,11 +409,32 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           return;
         }
 
-        ctx.drawImage(video, 0, 0, width, height);
+        if (layoutMode === 'freeform' && canvasBgColor) {
+          ctx.fillStyle = canvasBgColor;
+          ctx.fillRect(0, 0, width, height);
+        } else {
+          ctx.clearRect(0, 0, width, height);
+        }
+
+        // Calculate center for docked mode scaling
+        if (layoutMode === 'freeform') {
+           // Draw video centered in canvas
+           const vW = video.videoWidth;
+           const vH = video.videoHeight;
+           const scale = Math.min(width / vW, height / vH);
+           const sW = vW * scale;
+           const sH = vH * scale;
+           const x = (width - sW) / 2;
+           const y = (height - sH) / 2;
+           ctx.drawImage(video, x, y, sW, sH);
+        } else {
+           ctx.drawImage(video, 0, 0, width, height);
+        }
+        
         const telemetryTime = Math.max(0, video.currentTime - syncOffset);
         const frame = getFrame(telemetryTime);
         
-        drawHUD(ctx, frame, widgets, width, height, options.includePlot);
+        drawHUD(ctx, frame, widgets, width, height, options.includePlot, layoutMode);
 
         if (options.includePlot) {
           drawPlotOverlay(ctx, chartData, telemetryTime, duration, width, height);
@@ -384,13 +453,22 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         recorder.onstop = () => resolve();
       });
 
-      const blob = new Blob(chunks, { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      setDownloadUrl(url);
-      setStatus('done');
-      setProgress(100);
+      if (writableStream) {
+        await writableStream.close();
+        setStatus('done');
+        setProgress(100);
+      } else {
+        const blob = new Blob(chunks, { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        setDownloadUrl(url);
+        setStatus('done');
+        setProgress(100);
+      }
     } catch (err) {
       console.error('Export failed', err);
+      if (writableStream) {
+         try { await writableStream.abort(); } catch(e) {}
+      }
       setStatus('error');
     }
   }, [videoRef, syncOffset]);

@@ -7,11 +7,12 @@ interface Props {
   unit: string;
   color: string;
   valueAnimation?: 'smooth' | 'bouncy';
+  precision?: number;
 }
 
-export function SpeedBar({ value, max, label, unit, color, valueAnimation = 'smooth' }: Props) {
+export function SpeedBar({ value, max, label, unit, color, valueAnimation = 'smooth', precision = 1 }: Props) {
   const fraction = value !== null ? Math.min(1, Math.max(0, value / max)) : 0;
-  const displayVal = value !== null ? Math.round(value) : '--';
+  const displayVal = value !== null ? value.toFixed(precision) : '--';
   const isBouncy = valueAnimation === 'bouncy';
 
   return (

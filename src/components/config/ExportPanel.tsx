@@ -112,22 +112,28 @@ export function ExportPanel({ videoRef }: Props) {
             This may take several minutes for longer rides.
           </p>
         </div>
-      ) : status === 'done' && downloadUrl ? (
+      ) : status === 'done' ? (
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-green-400 text-sm">
             <Download className="w-4 h-4" />
             Export complete!
           </div>
-          <a
-            href={downloadUrl}
-            download="coaster-overlay.webm"
-            className="block w-full"
-          >
-            <Button className="w-full bg-green-600 hover:bg-green-500 text-white font-semibold gap-2">
-              <Download className="w-4 h-4" />
-              Download Video
-            </Button>
-          </a>
+          {downloadUrl ? (
+            <a
+              href={downloadUrl}
+              download="coaster-overlay.webm"
+              className="block w-full"
+            >
+              <Button className="w-full bg-green-600 hover:bg-green-500 text-white font-semibold gap-2">
+                <Download className="w-4 h-4" />
+                Download Video
+              </Button>
+            </a>
+          ) : (
+            <p className="text-xs text-white/60 bg-green-400/10 p-2 rounded">
+              Video was successfully saved directly to your disk!
+            </p>
+          )}
           <Button
             variant="outline"
             size="sm"

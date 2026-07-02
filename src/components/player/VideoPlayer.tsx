@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useHUDStore } from '@/stores/useHUDStore';
 import { HUDLayer } from '@/components/overlay/HUDLayer';
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
 export function VideoPlayer({ videoRef }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
   const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
+  const { layoutMode, canvasWidth, canvasHeight, canvasBgColor } = useHUDStore();
 
   useEffect(() => {
     const video = videoRef.current;
@@ -38,15 +40,27 @@ export function VideoPlayer({ videoRef }: Props) {
     };
   }, [videoRef, setCurrentTime, setDuration, setPlaying, setVideoAspectRatio]);
 
+  const isFreeform = layoutMode === 'freeform';
+
   return (
-    <div className="flex justify-center">
-      {/* inline-block shrinks to exactly the video's rendered size — no black bars */}
-      <div className="relative inline-block bg-black rounded-xl overflow-hidden">
+    <div className="flex justify-center w-full">
+      <div 
+        className="relative bg-black rounded-xl overflow-hidden shadow-2xl transition-all duration-300"
+        style={isFreeform ? {
+          aspectRatio: `${canvasWidth} / ${canvasHeight}`,
+          maxHeight: '62vh',
+          height: '62vh',
+          backgroundColor: canvasBgColor || 'transparent',
+          width: 'auto'
+        } : {
+          display: 'inline-block'
+        }}
+      >
         <video
           ref={videoRef}
           src={videoUrl}
-          className="block max-w-full"
-          style={{ maxHeight: '62vh' }}
+          className={isFreeform ? "block w-full h-full object-contain" : "block max-w-full"}
+          style={!isFreeform ? { maxHeight: '62vh' } : {}}
           preload="metadata"
           playsInline
         />

@@ -7,9 +7,10 @@ interface Props {
   label: string;
   unit: string;
   currentValue: number | null;
+  precision?: number;
 }
 
-export function MiniSparkline({ data, color, label, unit, currentValue }: Props) {
+export function MiniSparkline({ data, color, label, unit, currentValue, precision = 1 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export function MiniSparkline({ data, color, label, unit, currentValue }: Props)
   }, [data, color]);
 
   const displayVal = currentValue !== null
-    ? (Math.abs(currentValue) >= 10 ? Math.round(currentValue) : currentValue.toFixed(1))
+    ? currentValue.toFixed(precision)
     : '--';
 
   return (

@@ -52,6 +52,9 @@ export interface HUDWidget {
   maxValue: number;
   autoMax?: boolean;
   size: 'sm' | 'md' | 'lg';
+  precision?: number;
+  x?: number;
+  y?: number;
 }
 
 // Raw parsed row from a CSV file (before processing)

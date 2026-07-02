@@ -11,6 +11,7 @@ import { MiniSparkline } from './MiniSparkline';
 import { FrictionCircle } from './FrictionCircle';
 import { SpeedBar } from './SpeedBar';
 import { TrackOverlay } from './TrackOverlay';
+import { PlotOverlay } from './PlotOverlay';
 import { cn, getAutoMax } from '@/lib/utils';
 
 function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number | null {
@@ -23,7 +24,7 @@ const HUD_FPS = 60;
 const ANCHOR_KEYS = Object.keys(ANCHOR_POSITIONS) as WidgetAnchor[];
 
 export function HUDLayer() {
-  const { widgets, valueAnimation, showTrackOverlay, trackOverlayAnchor } = useHUDStore();
+  const { widgets, valueAnimation, showTrackOverlay, trackOverlayAnchor, layoutMode, canvasWidth, canvasHeight, showPlotOverlay } = useHUDStore();
   const { getFrame, getInterpolatedFrame, timeline } = useTelemetryStore();
   const [tick, setTick] = useState(0);
   const rafRef = useRef<number>(0);
@@ -67,116 +68,83 @@ export function HUDLayer() {
       .map((f) => (f[metric as keyof TelemetryFrame] as number | null) ?? null);
   };
 
+  const renderWidget = (w: typeof widgets[0]) => {
+    const def = METRICS[w.metric];
+    const value = getMetricValue(frame, w.metric);
+    const autoMax = w.autoMax ?? true;
+    const resolvedMax = autoMax ? getAutoMax(w.metric, def.defaultMax) : w.maxValue;
+    const precision = w.precision ?? 1;
+
+    let child = null;
+
+    if (w.type === 'gauge') {
+      child = <CircularGauge value={value} label={def.label} unit={def.unit} max={resolvedMax} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
+    } else if (w.type === 'readout') {
+      child = <NumericReadout value={value} label={def.label} unit={def.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
+    } else if (w.type === 'sparkline') {
+      child = <MiniSparkline data={getSparklineData(w.metric)} color={w.color} label={def.label} unit={def.unit} currentValue={value} precision={precision} />;
+    } else if (w.type === 'orientation') {
+      child = <OrientationIndicator roll={frame?.roll ?? null} pitch={frame?.pitch ?? null} size={w.size} />;
+    } else if (w.type === 'friction-circle') {
+      child = <FrictionCircle latG={frame?.lateralG ?? null} lonG={frame?.longitudinalG ?? null} size={w.size} maxG={resolvedMax || 2.0} valueAnimation={valueAnimation} />;
+    } else if (w.type === 'speed-bar') {
+      child = <SpeedBar value={value} max={resolvedMax} label={def.label} unit={def.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
+    }
+
+    if (!child) return null;
+
+    if (layoutMode === 'freeform') {
+      const leftPct = ((w.x ?? 0) / canvasWidth) * 100;
+      const topPct = ((w.y ?? 0) / canvasHeight) * 100;
+      return (
+        <div key={w.id} className="absolute" style={{ left: `${leftPct}%`, top: `${topPct}%`, transform: 'translate(-50%, -50%)', pointerEvents: 'auto' }}>
+          {child}
+        </div>
+      );
+    }
+    return <div key={w.id} className="pointer-events-auto">{child}</div>;
+  };
+
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      {ANCHOR_KEYS.map((anchor) => {
-        const anchorWidgets = byAnchor.get(anchor) || [];
-        const hasTrackOverlay = showTrackOverlay && trackOverlayAnchor === anchor;
+      {layoutMode === 'docked' ? (
+        ANCHOR_KEYS.map((anchor) => {
+          const anchorWidgets = byAnchor.get(anchor) || [];
+          const hasTrackOverlay = showTrackOverlay && trackOverlayAnchor === anchor;
 
-        if (anchorWidgets.length === 0 && !hasTrackOverlay) return null;
+          if (anchorWidgets.length === 0 && !hasTrackOverlay) return null;
 
-        return (
-          <div
-            key={anchor}
-            className={cn('absolute inset-0 flex p-3 gap-2 pointer-events-none', ANCHOR_POSITIONS[anchor])}
-          >
-            {anchorWidgets.map((w) => {
-              const def = METRICS[w.metric];
-              const value = getMetricValue(frame, w.metric);
-              const autoMax = w.autoMax ?? true;
-              const resolvedMax = autoMax ? getAutoMax(w.metric, def.defaultMax) : w.maxValue;
-
-              if (w.type === 'gauge') {
-                return (
-                  <CircularGauge
-                    key={w.id}
-                    value={value}
-                    label={def.label}
-                    unit={def.unit}
-                    max={resolvedMax}
-                    color={w.color}
-                    size={w.size}
-                    valueAnimation={valueAnimation}
-                  />
-                );
-              }
-
-              if (w.type === 'readout') {
-                return (
-                  <NumericReadout
-                    key={w.id}
-                    value={value}
-                    label={def.label}
-                    unit={def.unit}
-                    color={w.color}
-                    size={w.size}
-                    valueAnimation={valueAnimation}
-                  />
-                );
-              }
-
-              if (w.type === 'sparkline') {
-                return (
-                  <MiniSparkline
-                    key={w.id}
-                    data={getSparklineData(w.metric)}
-                    color={w.color}
-                    label={def.label}
-                    unit={def.unit}
-                    currentValue={value}
-                  />
-                );
-              }
-
-              if (w.type === 'orientation') {
-                return (
-                  <OrientationIndicator
-                    key={w.id}
-                    roll={frame?.roll ?? null}
-                    pitch={frame?.pitch ?? null}
-                    size={w.size}
-                  />
-                );
-              }
-
-              if (w.type === 'friction-circle') {
-                return (
-                  <FrictionCircle
-                    key={w.id}
-                    latG={frame?.lateralG ?? null}
-                    lonG={frame?.longitudinalG ?? null}
-                    size={w.size}
-                    maxG={resolvedMax || 2.0}
-                    valueAnimation={valueAnimation}
-                  />
-                );
-              }
-
-              if (w.type === 'speed-bar') {
-                return (
-                  <SpeedBar
-                    key={w.id}
-                    value={value}
-                    max={resolvedMax}
-                    label={def.label}
-                    unit={def.unit}
-                    color={w.color}
-                    valueAnimation={valueAnimation}
-                  />
-                );
-              }
-
-              return null;
-            })}
-            
-            {hasTrackOverlay && (
-              <div className="pointer-events-auto">
-                <TrackOverlay />
-              </div>
-            )}
-          </div>
-        );
-      })}
+          return (
+            <div
+              key={anchor}
+              className={cn('absolute inset-0 flex p-3 gap-2 pointer-events-none', ANCHOR_POSITIONS[anchor])}
+            >
+              {anchorWidgets.map(renderWidget)}
+              {hasTrackOverlay && (
+                <div className="pointer-events-auto">
+                  <TrackOverlay />
+                </div>
+              )}
+            </div>
+          );
+        })
+      ) : (
+        <div className="absolute inset-0">
+          {widgets.filter(w => w.visible).map(renderWidget)}
+          {showTrackOverlay && (
+            <div className="absolute right-4 bottom-4 pointer-events-auto">
+              <TrackOverlay />
+            </div>
+          )}
+        </div>
+      )}
+      
+      {showPlotOverlay && (
+        <div className="absolute bottom-4 left-4 right-4 h-[140px] pointer-events-none">
+           {/* We will render the Plot Overlay Here */}
+           <PlotOverlay canvasW={layoutMode === 'freeform' ? canvasWidth : 1920} />
+        </div>
+      )}
     </div>
   );
 }
