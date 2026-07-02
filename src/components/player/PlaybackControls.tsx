@@ -1,4 +1,4 @@
-import { Play, Pause, SkipBack, SkipForward } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -24,6 +24,24 @@ export function PlaybackControls({ videoRef }: Props) {
     const v = videoRef.current;
     if (!v) return;
     v.currentTime = Math.max(0, Math.min(duration, currentTime + delta));
+  };
+
+  const seekFrame = (direction: 'prev' | 'next') => {
+    const v = videoRef.current;
+    if (!v) return;
+    
+    // Pause if currently playing
+    if (isPlaying) {
+      v.pause();
+      setPlaying(false);
+    }
+    
+    // 30fps is the standard frame duration (1 / 30 = ~0.0333s)
+    const frameTime = 1 / 30;
+    const delta = direction === 'next' ? frameTime : -frameTime;
+    const newTime = Math.max(0, Math.min(duration, v.currentTime + delta));
+    v.currentTime = newTime;
+    setCurrentTime(newTime);
   };
 
   const onScrubStart = () => {
@@ -73,13 +91,19 @@ export function PlaybackControls({ videoRef }: Props) {
       {/* Controls row */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seek(-5)}>
+          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seek(-5)} title="Back 5s">
             <SkipBack className="w-4 h-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seekFrame('prev')} title="Previous Frame">
+            <ChevronLeft className="w-5 h-5" />
           </Button>
           <Button variant="ghost" size="icon" className="w-9 h-9 text-white" onClick={toggle}>
             {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
           </Button>
-          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seek(5)}>
+          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seekFrame('next')} title="Next Frame">
+            <ChevronRight className="w-5 h-5" />
+          </Button>
+          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seek(5)} title="Forward 5s">
             <SkipForward className="w-4 h-4" />
           </Button>
         </div>
