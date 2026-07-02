@@ -26,7 +26,8 @@ export function PlaybackControls({ videoRef }: Props) {
   const seek = (delta: number) => {
     const v = videoRef.current;
     if (!v) return;
-    v.currentTime = Math.max(0, Math.min(duration, currentTime + delta));
+    const limitEnd = trimEnd || duration;
+    v.currentTime = Math.max(trimStart, Math.min(limitEnd, currentTime + delta));
   };
 
   const seekFrame = (direction: 'prev' | 'next') => {
@@ -39,10 +40,11 @@ export function PlaybackControls({ videoRef }: Props) {
       setPlaying(false);
     }
     
+    const limitEnd = trimEnd || duration;
     // 30fps is the standard frame duration (1 / 30 = ~0.0333s)
     const frameTime = 1 / 30;
     const delta = direction === 'next' ? frameTime : -frameTime;
-    const newTime = Math.max(0, Math.min(duration, v.currentTime + delta));
+    const newTime = Math.max(trimStart, Math.min(limitEnd, v.currentTime + delta));
     v.currentTime = newTime;
     setCurrentTime(newTime);
   };
@@ -90,6 +92,21 @@ export function PlaybackControls({ videoRef }: Props) {
     setIsScrubbing(false);
   };
 
+  const toggleTrimMode = () => {
+    const nextVal = !isTrimming;
+    setIsTrimming(nextVal);
+    if (!nextVal) {
+      const v = videoRef.current;
+      if (v) {
+        const limitEnd = trimEnd || duration;
+        if (v.currentTime < trimStart || v.currentTime > limitEnd) {
+          v.currentTime = trimStart;
+          setCurrentTime(trimStart);
+        }
+      }
+    }
+  };
+
   const changeRate = (val: string) => {
     const v = videoRef.current;
     const r = parseFloat(val);
@@ -128,10 +145,10 @@ export function PlaybackControls({ videoRef }: Props) {
         </div>
       ) : (
         <Slider
-          min={0}
-          max={duration || 1}
+          min={trimStart}
+          max={currentTrimEnd || 1}
           step={0.05}
-          value={[currentTime]}
+          value={[Math.max(trimStart, Math.min(currentTime, currentTrimEnd))]}
           onValueChange={onScrubChange}
           onPointerDown={onScrubStart}
           onValueCommit={onScrubEnd}
@@ -173,7 +190,7 @@ export function PlaybackControls({ videoRef }: Props) {
                 ? "bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 hover:text-amber-300 font-semibold border border-amber-500/30" 
                 : "text-white/70 hover:text-white hover:bg-white/5"
             )}
-            onClick={() => setIsTrimming(!isTrimming)}
+            onClick={toggleTrimMode}
             title="Toggle Trim Mode"
           >
             <Scissors className="w-4 h-4" />
