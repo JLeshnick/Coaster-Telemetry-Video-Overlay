@@ -78,7 +78,7 @@ export function UploadPanel() {
     setDetectedFiles(detected);
   }, [setDetectedFiles]);
 
-  const [projectName, setProjectName] = useState('');
+  const [projectName, setProjectName] = useState(() => useProjectStore.getState().projectName || '');
 
   const handleProcess = useCallback(async () => {
     if (!videoFile || !detectedFiles.length || !projectName.trim()) return;

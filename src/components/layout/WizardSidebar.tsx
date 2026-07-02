@@ -43,19 +43,19 @@ export function WizardSidebar() {
                 className={cn(
                   "w-full flex items-start text-left gap-3 p-3 rounded-xl transition-all relative overflow-hidden",
                   active 
-                    ? "bg-purple-500/20 border border-purple-500/30" 
+                    ? "bg-purple-500/20 border border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.15)]" 
                     : "bg-white/5 border border-transparent hover:bg-white/10",
                   disabled && "opacity-40 cursor-not-allowed hover:bg-white/5",
                   !disabled && "cursor-pointer"
                 )}
               >
                 {active && (
-                   <div className="absolute left-0 top-0 bottom-0 w-1 bg-purple-500" />
+                   <div className="absolute left-0 top-0 bottom-0 w-1 bg-purple-400 shadow-[0_0_10px_rgba(168,85,247,0.8)]" />
                 )}
                 
                 <div className={cn(
                   "mt-0.5 shrink-0 w-8 h-8 rounded-lg flex items-center justify-center transition-colors",
-                  active ? "bg-purple-500/30 text-purple-400" : (past ? "bg-white/10 text-white/80" : "bg-black/30 text-white/40")
+                  active ? "bg-purple-500/40 text-purple-300" : (past ? "bg-white/10 text-white/80" : "bg-black/30 text-white/40")
                 )}>
                   <s.icon className="w-4 h-4" />
                 </div>
@@ -63,7 +63,7 @@ export function WizardSidebar() {
                 <div className="flex-1 min-w-0">
                   <div className={cn(
                     "text-sm font-semibold truncate transition-colors",
-                    active ? "text-white" : "text-white/70"
+                    active ? "text-white" : "text-white/50"
                   )}>
                     {s.label}
                   </div>
