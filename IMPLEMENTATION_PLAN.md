@@ -36,31 +36,31 @@ offscreen frame-stepping, and delete the ~760-line duplicate canvas widget code.
 Land 2a first (safe refactor), then 2b, then 2c.
 
 ### 2a. Shared widget renderer (kills duplication)
-- [ ] Extract a single canvas renderer `src/lib/hud-render.ts` — signature roughly
+- [x] Extract a single canvas renderer `src/lib/hud-render.ts` — signature roughly
   `(ctx, frame, widgets, layout, dims)` — as the one source of truth for widget
   drawing. Move the per-type sizing table (`useVideoExport.ts:451-482`) here.
-- [ ] Fix `drawPlotOverlay` hardcoding `['speed','gForce','altitude']`
+- [x] Fix `drawPlotOverlay` hardcoding `['speed','gForce','altitude']`
   (`useVideoExport.ts:576`) — read the widget's configured `plotMetrics`.
-- [ ] Have the exporter call `hud-render.ts`; optionally add a live canvas preview
+- [x] Have the exporter call `hud-render.ts`; optionally add a live canvas preview
   that uses the same module so preview and export can't drift.
 
 ### 2b. Deterministic frame stepping
-- [ ] Replace the play+RAF loop: for each output frame `n`, set
+- [x] Replace the play+RAF loop: for each output frame `n`, set
   `video.currentTime = trimStart + n/fps`, await `seeked` (or
   `requestVideoFrameCallback`), draw video + HUD, feed the encoder.
-- [ ] Makes export speed independent of ride length, frame-accurate, and immune to
+- [x] Makes export speed independent of ride length, frame-accurate, and immune to
   tab backgrounding. Honors the real target FPS.
-- [ ] Exact `n/total` progress bar + clean cancellation (no orphaned recorder).
+- [x] Exact `n/total` progress bar + clean cancellation (no orphaned recorder).
 
 ### 2c. Audio + MP4/H.264 via ffmpeg.wasm
-- [ ] Add the original video's audio track for the trimmed range (exports are
+- [x] Add the original video's audio track for the trimmed range (exports are
   currently silent).
-- [ ] Add `@ffmpeg/ffmpeg` + `@ffmpeg/util`; encode frames + audio to MP4/H.264
+- [x] Add `@ffmpeg/ffmpeg` + `@ffmpeg/util`; encode frames + audio to MP4/H.264
   (source footage is `.MOV`; MP4 plays in QuickTime/Safari/iOS/editors). Keep
   WebM/`MediaRecorder` as a fast path.
-- [ ] Quality selector (resolution + bitrate/CRF) in `ExportPanel` (currently a
+- [x] Quality selector (resolution + bitrate/CRF) in `ExportPanel` (currently a
   hardcoded 12 Mbps at `useVideoExport.ts`).
-- [ ] Feature-detect and message unsupported browsers; stream writes instead of
+- [x] Feature-detect and message unsupported browsers; stream writes instead of
   accumulating `chunks[]` in memory (OOMs on long rides).
 
 **Files:** new `src/lib/hud-render.ts`, rewritten `src/hooks/useVideoExport.ts`,
