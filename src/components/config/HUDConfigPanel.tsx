@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Trash2, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { METRICS } from '@/lib/constants';
 import { getAutoMax } from '@/lib/utils';
@@ -26,12 +27,66 @@ export function HUDConfigPanel() {
   const {
     widgets, addWidget, removeWidget, updateWidget, toggleWidget, setPreset,
     valueAnimation, setValueAnimation, showTrackOverlay, trackOverlayAnchor,
-    setTrackOverlay, setTrackOverlayAnchor
+    setTrackOverlay, setTrackOverlayAnchor, layoutMode, setLayoutMode,
+    canvasWidth, canvasHeight, canvasBgColor, setCanvasConfig,
+    showPlotOverlay, setPlotOverlay
   } = useHUDStore();
   const [addMetric, setAddMetric] = useState<MetricKey>('speed');
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {/* Layout Mode */}
+      <div className="space-y-3">
+        <p className="text-xs text-white/40 uppercase tracking-wider">Layout Mode</p>
+        <div className="flex gap-2">
+          {(['docked', 'freeform'] as const).map((m) => (
+            <Button
+              key={m}
+              variant="outline"
+              size="sm"
+              className={`border-white/20 bg-white/5 text-white/70 hover:text-white capitalize text-xs flex-1 ${
+                layoutMode === m ? 'border-purple-500 text-purple-400 font-semibold bg-purple-500/10' : ''
+              }`}
+              onClick={() => setLayoutMode(m)}
+            >
+              {m}
+            </Button>
+          ))}
+        </div>
+        {layoutMode === 'freeform' && (
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <div>
+              <Label className="text-[10px] text-white/50">Canvas Width</Label>
+              <input
+                type="number"
+                className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                value={canvasWidth}
+                onChange={(e) => setCanvasConfig({ width: Number(e.target.value) })}
+              />
+            </div>
+            <div>
+              <Label className="text-[10px] text-white/50">Canvas Height</Label>
+              <input
+                type="number"
+                className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                value={canvasHeight}
+                onChange={(e) => setCanvasConfig({ height: Number(e.target.value) })}
+              />
+            </div>
+            <div className="col-span-2">
+              <Label className="text-[10px] text-white/50">Background Color</Label>
+              <input
+                type="text"
+                className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                value={canvasBgColor}
+                onChange={(e) => setCanvasConfig({ bgColor: e.target.value })}
+                placeholder="transparent, #000000, etc."
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Presets */}
       <div>
         <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Presets</p>
@@ -83,19 +138,38 @@ export function HUDConfigPanel() {
                     </SelectContent>
                   </Select>
 
-                  <Select
-                    value={w.anchor}
-                    onValueChange={(v) => updateWidget(w.id, { anchor: v as WidgetAnchor })}
-                  >
-                    <SelectTrigger className="flex-1 h-7 text-xs border-white/20 bg-white/5 text-white">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(ANCHOR_LABELS).map(([k, v]) => (
-                        <SelectItem key={k} value={k}>{v}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {layoutMode === 'docked' ? (
+                    <Select
+                      value={w.anchor}
+                      onValueChange={(v) => updateWidget(w.id, { anchor: v as WidgetAnchor })}
+                    >
+                      <SelectTrigger className="flex-1 h-7 text-xs border-white/20 bg-white/5 text-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(ANCHOR_LABELS).map(([k, v]) => (
+                          <SelectItem key={k} value={k}>{v}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] text-white/50">X:</span>
+                      <input
+                        type="number"
+                        className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                        value={Math.round(w.x ?? 0)}
+                        onChange={(e) => updateWidget(w.id, { x: Number(e.target.value) })}
+                      />
+                      <span className="text-[10px] text-white/50">Y:</span>
+                      <input
+                        type="number"
+                        className="w-12 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                        value={Math.round(w.y ?? 0)}
+                        onChange={(e) => updateWidget(w.id, { y: Number(e.target.value) })}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex gap-2 items-center justify-between">
@@ -122,7 +196,7 @@ export function HUDConfigPanel() {
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-white/40">Size:</span>
                     <Select value={w.size} onValueChange={(v) => updateWidget(w.id, { size: v as 'sm' | 'md' | 'lg' })}>
-                      <SelectTrigger className="w-14 h-7 text-xs border-white/20 bg-white/5 text-white">
+                      <SelectTrigger className="w-12 h-7 text-xs border-white/20 bg-white/5 text-white">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -131,6 +205,17 @@ export function HUDConfigPanel() {
                         <SelectItem value="lg">L</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-white/40" title="Decimal Places">Dec:</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="3"
+                      className="w-10 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+                      value={w.precision ?? 1}
+                      onChange={(e) => updateWidget(w.id, { precision: Number(e.target.value) })}
+                    />
                   </div>
                 </div>
               </div>
@@ -183,11 +268,12 @@ export function HUDConfigPanel() {
         </div>
       </div>
 
-      {/* Track Overlay */}
+      {/* Preview Overlays */}
       <div className="border-t border-white/10 pt-4 space-y-3">
-        <p className="text-xs text-white/40 uppercase tracking-wider">2D Track Map Overlay</p>
+        <p className="text-xs text-white/40 uppercase tracking-wider">Editor Overlays</p>
+        
         <div className="flex items-center justify-between">
-          <span className="text-sm text-white">Show 2D Track Map</span>
+          <span className="text-sm text-white">Preview 2D Track Map</span>
           <input
             type="checkbox"
             checked={showTrackOverlay}
@@ -196,7 +282,7 @@ export function HUDConfigPanel() {
           />
         </div>
         
-        {showTrackOverlay && (
+        {showTrackOverlay && layoutMode === 'docked' && (
           <div className="flex items-center gap-3 justify-between">
             <span className="text-xs text-white/50">Position:</span>
             <Select
@@ -214,6 +300,16 @@ export function HUDConfigPanel() {
             </Select>
           </div>
         )}
+
+        <div className="flex items-center justify-between mt-2">
+          <span className="text-sm text-white">Preview Telemetry Plot View</span>
+          <input
+            type="checkbox"
+            checked={showPlotOverlay}
+            onChange={(e) => setPlotOverlay(e.target.checked)}
+            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0 cursor-pointer"
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 
 interface PlaybackState {
   currentTime: number;
@@ -23,33 +24,48 @@ interface PlaybackState {
   reset: () => void;
 }
 
-export const usePlaybackStore = create<PlaybackState>((set, get) => ({
-  currentTime: 0,
-  duration: 0,
-  isPlaying: false,
-  playbackRate: 1,
-  syncOffset: 0,
-  isScrubbing: false,
-  videoAspectRatio: null,
+export const usePlaybackStore = create<PlaybackState>()(
+  persist(
+    (set, get) => ({
+      currentTime: 0,
+      duration: 0,
+      isPlaying: false,
+      playbackRate: 1,
+      syncOffset: 0,
+      isScrubbing: false,
+      videoAspectRatio: null,
 
-  getTelemetryTime: () => {
-    const { currentTime, syncOffset } = get();
-    return Math.max(0, currentTime - syncOffset);
-  },
+      getTelemetryTime: () => {
+        const { currentTime, syncOffset } = get();
+        return Math.max(0, currentTime - syncOffset);
+      },
 
-  setCurrentTime: (currentTime) => set({ currentTime }),
-  setDuration: (duration) => set({ duration }),
-  setPlaying: (isPlaying) => set({ isPlaying }),
-  setPlaybackRate: (playbackRate) => set({ playbackRate }),
+      setCurrentTime: (currentTime) => set({ currentTime }),
+      setDuration: (duration) => set({ duration }),
+      setPlaying: (isPlaying) => set({ isPlaying }),
+      setPlaybackRate: (playbackRate) => set({ playbackRate }),
 
-  setSyncOffset: (syncOffset) => set({ syncOffset }),
+      setSyncOffset: (syncOffset) => set({ syncOffset }),
 
-  adjustSyncOffset: (delta) =>
-    set((s) => ({ syncOffset: Math.round((s.syncOffset + delta) * 1000) / 1000 })),
+      adjustSyncOffset: (delta) =>
+        set((s) => ({ syncOffset: Math.round((s.syncOffset + delta) * 1000) / 1000 })),
 
-  setIsScrubbing: (isScrubbing) => set({ isScrubbing }),
-  setVideoAspectRatio: (videoAspectRatio) => set({ videoAspectRatio }),
+      setIsScrubbing: (isScrubbing) => set({ isScrubbing }),
+      setVideoAspectRatio: (videoAspectRatio) => set({ videoAspectRatio }),
 
-  reset: () =>
-    set({ currentTime: 0, duration: 0, isPlaying: false, syncOffset: 0, isScrubbing: false, videoAspectRatio: null }),
-}));
+      reset: () =>
+        set((state) => ({ 
+          currentTime: 0, 
+          duration: 0, 
+          isPlaying: false, 
+          syncOffset: state.syncOffset, // preserve sync offset across resets if needed, or 0
+          isScrubbing: false, 
+          videoAspectRatio: null 
+        })),
+    }),
+    {
+      name: 'playback-storage',
+      partialize: (state) => ({ syncOffset: state.syncOffset }),
+    }
+  )
+);

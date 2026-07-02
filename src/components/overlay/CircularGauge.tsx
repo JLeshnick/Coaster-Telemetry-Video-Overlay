@@ -9,6 +9,7 @@ interface Props {
   color: string;
   size?: 'sm' | 'md' | 'lg';
   valueAnimation?: 'smooth' | 'bouncy';
+  precision?: number;
 }
 
 const SIZES = {
@@ -32,7 +33,7 @@ function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg
   return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`;
 }
 
-export function CircularGauge({ value, label, unit, max, color, size = 'md', valueAnimation = 'smooth' }: Props) {
+export function CircularGauge({ value, label, unit, max, color, size = 'md', valueAnimation = 'smooth', precision = 1 }: Props) {
   const { r, sw, outer, fontSize, labelSize } = SIZES[size];
   const cx = outer / 2, cy = outer / 2;
 
@@ -42,7 +43,7 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md', val
   const trackPath = describeArc(cx, cy, r, ARC_START, ARC_START + ARC_SWEEP);
   const fillPath = fraction > 0 ? describeArc(cx, cy, r, ARC_START, valueDeg) : '';
 
-  const displayVal = value !== null ? (value >= 10 ? Math.round(value) : value.toFixed(1)) : '--';
+  const displayVal = value !== null ? value.toFixed(precision) : '--';
   const isBouncy = valueAnimation === 'bouncy';
 
   return (
