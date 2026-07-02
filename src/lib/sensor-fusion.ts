@@ -2,6 +2,8 @@ import { rotateVec3, quatConjugate, quatNormalize, slerp } from './quaternion';
 import type { Quat, Vec3 } from './quaternion';
 import type { RawRow } from './types';
 import { getRowNumber } from './row-utils';
+import { interp } from './interpolation';
+import { latLonToXY, METERS_TO_FEET, MPS_TO_MPH } from './geo-utils';
 
 export interface FusedPoint {
   t: number;
@@ -39,9 +41,23 @@ interface GPSFix {
   localY?: number;
 }
 
-const MPS_TO_MPH = 2.23694;
-const MAX_SPEED_MPS = 67; // ~150 mph sanity cap
-const G = 9.81;
+// Named configuration for fusion physics and filters
+const CONFIG = {
+  MPS_TO_MPH,
+  MAX_SPEED_MPS: 67, // ~150 mph sanity cap
+  G: 9.81,
+  LP_ALPHA: 0.11, // Low-pass filter (2 Hz cutoff at 100 Hz → alpha ≈ 0.11)
+  BIAS_LEARN_RATE: 0.15,
+  MAX_BIAS_RATE: 3.0,
+  GPS_DECAY_RATE_AFTER_ALL: -0.17,
+  GPS_DECAY_RATE_GAP: -0.02,
+  ENERGY_EFFICIENCY_START: 0.97,
+  ENERGY_EFFICIENCY_DECAY: -0.005,
+  ENERGY_FLOOR_FACTOR: 0.6,
+  FRICTION_DECAY_RATE: -0.028,
+  COMP_FILTER_POSITION_ALPHA: 0.3,
+  COMP_FILTER_BEARING_ALPHA: 0.5,
+};
 
 function extractQuat(row: RawRow): Quat | null {
   const w = row.qw;
@@ -99,41 +115,18 @@ function computeBaroVerticalVelocity(sortedBaro: RawRow[]): { t: number; vz: num
 
 function computeEnergyCeiling(sortedBaro: RawRow[]): { peakAlt: number; altAtTime: (t: number) => number } {
   if (sortedBaro.length < 3) return { peakAlt: 0, altAtTime: () => 0 };
-  const altitudes = sortedBaro.map(
-    (r) => getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude'),
-  );
-  const times = sortedBaro.map((r) => r.seconds_elapsed);
-  const peakAlt = Math.max(...altitudes);
+  const baroData = sortedBaro.map((r) => ({
+    t: r.seconds_elapsed,
+    alt: getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude'),
+  }));
+  const peakAlt = Math.max(...baroData.map(d => d.alt));
 
   return {
     peakAlt,
     altAtTime: (t: number): number => {
-      if (t <= times[0]) return altitudes[0];
-      if (t >= times[times.length - 1]) return altitudes[altitudes.length - 1];
-      let lo = 0, hi = times.length - 1;
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1;
-        if (times[mid] <= t) lo = mid; else hi = mid;
-      }
-      const frac = (t - times[lo]) / (times[hi] - times[lo]);
-      return altitudes[lo] + (altitudes[hi] - altitudes[lo]) * frac;
+      return interp(baroData, t, (d) => (d as any).alt) ?? 0;
     },
   };
-}
-
-function interpBaroVz(baroVz: { t: number; vz: number }[], t: number): number | null {
-  if (!baroVz.length) return null;
-  if (t <= baroVz[0].t) return baroVz[0].vz;
-  if (t >= baroVz[baroVz.length - 1].t) return baroVz[baroVz.length - 1].vz;
-
-  let lo = 0, hi = baroVz.length - 1;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (baroVz[mid].t <= t) lo = mid; else hi = mid;
-  }
-  const a = baroVz[lo], b = baroVz[hi];
-  const frac = (t - a.t) / (b.t - a.t);
-  return a.vz + (b.vz - a.vz) * frac;
 }
 
 function findQuatAtTime(
@@ -141,7 +134,6 @@ function findQuatAtTime(
   t: number,
   lastIdx: number,
 ): { quat: Quat; idx: number } | null {
-  // Advance index to find bracket
   while (lastIdx < orientRows.length - 1 && orientRows[lastIdx + 1].seconds_elapsed <= t) {
     lastIdx++;
   }
@@ -175,7 +167,6 @@ function estimateBias(
   startT: number,
   endT: number,
 ): Vec3 {
-  // Find static periods: GPS speed < 0.5 m/s for > 1.5s
   const staticPeriods: { start: number; end: number }[] = [];
   let periodStart = -1;
 
@@ -196,14 +187,12 @@ function estimateBias(
     }
   }
 
-  // Also check start of recording (before first valid GPS)
   if (gpsFixes.length > 0 && gpsFixes[0].t > startT + 1.5) {
     staticPeriods.unshift({ start: startT, end: Math.min(startT + 3, gpsFixes[0].t) });
   }
 
   if (!staticPeriods.length) return { x: 0, y: 0, z: 0 };
 
-  // Compute average world-frame acceleration during static periods
   let sumX = 0, sumY = 0, sumZ = 0, count = 0;
   let orientIdx = 0;
 
@@ -243,45 +232,41 @@ function getAdaptiveAlpha(gpsSpeed: number, accuracy: number): number {
   } else {
     alpha = 0.08;
   }
-  // Degrade trust for poor GPS accuracy
   if (accuracy > 15) alpha *= 0.15;
   else if (accuracy > 10) alpha *= 0.4;
-  // Good accuracy boost ONLY at very low speed (walking/stationary)
   else if (accuracy < 5 && gpsSpeed < 3) alpha = Math.min(alpha * 1.2, 0.95);
   return alpha;
 }
 
-export function fuseSensors(input: FusionInput): FusedPoint[] | null {
-  const { accelRows, orientRows, locationRows, baroRows } = input;
-
-  if (!accelRows.length || !orientRows.length) return null;
-
-  // Verify quaternion data is present
-  const sampleQuat = extractQuat(orientRows[0]);
-  if (!sampleQuat) return null;
-
-  // Sort inputs by time
-  const sortedAccel = [...accelRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
-  const sortedOrient = [...orientRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
-  const gpsFixes = extractGPSFixes(locationRows);
-  const sortedBaro = [...baroRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
+// Stage 1: Preparation of input metrics (sorting, initial epoch references, and pre-integrations)
+function prepareFusionData(input: FusionInput) {
+  const sortedAccel = [...input.accelRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
+  const sortedOrient = [...input.orientRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
+  const sortedBaro = [...input.baroRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
+  const gpsFixes = extractGPSFixes(input.locationRows);
   const baroVz = computeBaroVerticalVelocity(sortedBaro);
 
   const startT = sortedAccel[0].seconds_elapsed;
   const endT = sortedAccel[sortedAccel.length - 1].seconds_elapsed;
 
-  // Step 2: Bias estimation
   const bias = estimateBias(sortedAccel, sortedOrient, gpsFixes, startT, endT);
-
-  // Precompute barometer altitude for physics sanity check and energy ceiling
   const { peakAlt, altAtTime } = computeEnergyCeiling(sortedBaro);
 
+  // Precompute GPS local coordinates relative to the first fix
+  if (gpsFixes.length > 0) {
+    const firstFix = gpsFixes[0];
+    const originLat = firstFix.lat;
+    const originLon = firstFix.lon;
+    for (const fix of gpsFixes) {
+      const [x, y] = latLonToXY(fix.lat, fix.lon, originLat, originLon);
+      fix.localX = x;
+      fix.localY = y;
+    }
+  }
+
   // Energy ceiling: maximum speed from altitude drop since peak
-  // v_max = sqrt((v_launch² + 2*g*drop) * efficiency(t))
-  // Launch speed: use max GPS speed as lower bound (GPS underreports by ~50%)
   const maxGPSSpeed = gpsFixes.reduce((max, f) => Math.max(max, f.speed), 0);
   const launchSpeed = Math.max(maxGPSSpeed, gpsFixes.find((f) => f.speed > 8)?.speed ?? 12);
-  // Time of peak altitude (start of ride after lift)
   const peakAltTime = sortedBaro.length > 0
     ? sortedBaro.reduce((best, r) => {
         const alt = getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude');
@@ -290,49 +275,59 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       }).seconds_elapsed
     : startT;
 
-  // Step 4-7: 3D vector integration with LP filter and drift control
-  const output: FusedPoint[] = [];
+  return {
+    sortedAccel,
+    sortedOrient,
+    sortedBaro,
+    gpsFixes,
+    baroVz,
+    bias,
+    peakAlt,
+    altAtTime,
+    peakAltTime,
+    launchSpeed,
+    startT,
+    endT,
+  };
+}
+
+export function fuseSensors(input: FusionInput): FusedPoint[] | null {
+  const { accelRows, orientRows } = input;
+
+  if (!accelRows.length || !orientRows.length) return null;
+
+  const sampleQuat = extractQuat(orientRows[0]);
+  if (!sampleQuat) return null;
+
+  // --- STAGE 1: PREPARATION ---
+  const prep = prepareFusionData(input);
+
+  // --- STAGE 2: INITIALIZATION ---
   let vx = 0, vy = 0, vz = 0;
   let posX = 0, posY = 0, posZ = 0;
   let orientIdx = 0;
   let gpsIdx = 0;
-  let lastCorrectionT = startT;
+  let lastCorrectionT = prep.startT;
   let prevAWorld: Vec3 = { x: 0, y: 0, z: 0 };
-  let prevT = startT;
+  let prevT = prep.startT;
 
-  // Low-pass filter (2 Hz cutoff at 100 Hz → alpha ≈ 0.11)
-  const LP_ALPHA = 0.11;
   let filtAx = 0, filtAy = 0, filtAz = 0;
-
-  // Running bias correction
-  let runningBiasX = bias.x;
-  let runningBiasY = bias.y;
-  const runningBiasZ = bias.z;
+  let runningBiasX = prep.bias.x;
+  let runningBiasY = prep.bias.y;
+  const runningBiasZ = prep.bias.z;
   let peakCorrectedSpeed = 0;
-  let peakCorrectedTime = startT;
+  let peakCorrectedTime = prep.startT;
 
-  const lastGPSTime = gpsFixes.length > 0 ? gpsFixes[gpsFixes.length - 1].t : startT;
+  const lastGPSTime = prep.gpsFixes.length > 0 ? prep.gpsFixes[prep.gpsFixes.length - 1].t : prep.startT;
+  const output: FusedPoint[] = [];
 
-  // Precompute GPS local coordinates
-  if (gpsFixes.length > 0) {
-    const firstFix = gpsFixes[0];
-    const R = 6371000;
-    const originLat = firstFix.lat;
-    const originLon = firstFix.lon;
-    for (const fix of gpsFixes) {
-      fix.localX =
-        ((fix.lon - originLon) * (Math.PI / 180)) * Math.cos(originLat * (Math.PI / 180)) * R;
-      fix.localY =
-        ((fix.lat - originLat) * (Math.PI / 180)) * R;
-    }
-  }
-
-  for (let i = 0; i < sortedAccel.length; i++) {
-    const row = sortedAccel[i];
+  // --- STAGE 3: STEP INTEGRATION LOOP ---
+  for (let i = 0; i < prep.sortedAccel.length; i++) {
+    const row = prep.sortedAccel[i];
     const t = row.seconds_elapsed;
     const dt = t - prevT;
 
-    const quatResult = findQuatAtTime(sortedOrient, t, orientIdx);
+    const quatResult = findQuatAtTime(prep.sortedOrient, t, orientIdx);
     if (!quatResult) {
       prevT = t;
       continue;
@@ -347,70 +342,66 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       z: aBody.z - runningBiasZ,
     });
 
-    // Low-pass filter (removes vibration/pocket noise)
-    filtAx += LP_ALPHA * (aWorldRaw.x - filtAx);
-    filtAy += LP_ALPHA * (aWorldRaw.y - filtAy);
-    filtAz += LP_ALPHA * (aWorldRaw.z - filtAz);
+    // Low-pass filter (removes high-frequency vibration)
+    filtAx += CONFIG.LP_ALPHA * (aWorldRaw.x - filtAx);
+    filtAy += CONFIG.LP_ALPHA * (aWorldRaw.y - filtAy);
+    filtAz += CONFIG.LP_ALPHA * (aWorldRaw.z - filtAz);
     const aWorld: Vec3 = { x: filtAx, y: filtAy, z: filtAz };
 
-    // Integration
+    // Numerical integration (trapezoidal rule)
     if (i > 0 && dt > 0 && dt < 0.1) {
       vx += 0.5 * (prevAWorld.x + aWorld.x) * dt;
       vy += 0.5 * (prevAWorld.y + aWorld.y) * dt;
       vz += 0.5 * (prevAWorld.z + aWorld.z) * dt;
     }
 
-    // Barometer vertical velocity constraint
-    const baroVertVel = interpBaroVz(baroVz, t);
+    // Apply barometer vertical velocity constraint
+    const baroVertVel = interp(prep.baroVz, t, (p) => (p as any).vz);
     if (baroVertVel !== null) {
       vz = baroVertVel;
     }
 
-    // GPS gap drift control
+    // Apply drift decay in the event of missing GPS
     const timeSinceGPS = t - lastCorrectionT;
     const timePastAllGPS = t - lastGPSTime;
-    if (timePastAllGPS > 3 && gpsFixes.length > 0) {
-      const decay = Math.exp(-0.17 * dt);
+    if (timePastAllGPS > 3 && prep.gpsFixes.length > 0) {
+      const decay = Math.exp(CONFIG.GPS_DECAY_RATE_AFTER_ALL * dt);
       vx *= decay;
       vy *= decay;
     } else if (timeSinceGPS > 5 && timePastAllGPS <= 0) {
-      const decay = Math.exp(-0.02 * dt);
+      const decay = Math.exp(CONFIG.GPS_DECAY_RATE_GAP * dt);
       vx *= decay;
       vy *= decay;
     }
 
-    // Energy constraint: speed bounded by physics of altitude change
-    if (peakAlt > 0 && t > peakAltTime) {
-      const currentAlt = altAtTime(t);
-      const altDrop = peakAlt - currentAlt;
+    // Apply physical energy bounds (altitude drop physics)
+    if (prep.peakAlt > 0 && t > prep.peakAltTime) {
+      const currentAlt = prep.altAtTime(t);
+      const altDrop = prep.peakAlt - currentAlt;
       if (altDrop > 1) {
-        // Time-dependent efficiency: starts high (minimal friction at first),
-        // decays as cumulative friction losses grow over the ride
-        const timeSincePeakAlt = t - peakAltTime;
-        const efficiency = 0.97 * Math.exp(-0.005 * timeSincePeakAlt);
+        const timeSincePeakAlt = t - prep.peakAltTime;
+        const efficiency = CONFIG.ENERGY_EFFICIENCY_START * Math.exp(CONFIG.ENERGY_EFFICIENCY_DECAY * timeSincePeakAlt);
         const energySpeed = Math.sqrt(
-          (launchSpeed * launchSpeed + 2 * G * altDrop) * efficiency,
+          (prep.launchSpeed * prep.launchSpeed + 2 * CONFIG.G * altDrop) * efficiency,
         );
 
         const currentSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
 
-        // Ceiling: can't exceed energy-based maximum
+        // Cap speed by energy ceiling
         if (currentSpeed > energySpeed) {
           const capScale = energySpeed / currentSpeed;
           vx *= capScale;
           vy *= capScale;
         }
 
-        // Floor: only apply when altitude is ACTIVELY dropping (not on brake run).
-        // The floor prevents GPS from suppressing speed below physics during descents.
-        // Do NOT apply when: altitude is flat/rising (brake run) or GPS confirms low speed.
-        const currentVzForFloor = interpBaroVz(baroVz, t);
+        // Boost speed by energy floor (descending only)
+        const currentVzForFloor = interp(prep.baroVz, t, (p) => (p as any).vz);
         const isDescending = currentVzForFloor !== null && currentVzForFloor < -1;
-        const gpsConfirmsLow = gpsIdx < gpsFixes.length &&
-          gpsFixes[gpsIdx].speed < 5 && Math.abs(gpsFixes[gpsIdx].t - t) < 3;
+        const gpsConfirmsLow = gpsIdx < prep.gpsFixes.length &&
+          prep.gpsFixes[gpsIdx].speed < 5 && Math.abs(prep.gpsFixes[gpsIdx].t - t) < 3;
 
         if (isDescending && !gpsConfirmsLow && altDrop > 5) {
-          const energyFloor = energySpeed * 0.6;
+          const energyFloor = energySpeed * CONFIG.ENERGY_FLOOR_FACTOR;
           if (currentSpeed < energyFloor) {
             const boostScale = energyFloor / Math.max(currentSpeed, 0.1);
             vx *= boostScale;
@@ -420,10 +411,10 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       }
     }
 
-    // Friction-decay speed cap during GPS gaps
+    // Friction decay speed cap during GPS gaps
     if (timeSinceGPS > 2 && peakCorrectedSpeed > 0) {
       const timeSincePeak = t - peakCorrectedTime;
-      const frictionDecay = Math.exp(-0.028 * Math.max(0, timeSincePeak));
+      const frictionDecay = Math.exp(CONFIG.FRICTION_DECAY_RATE * Math.max(0, timeSincePeak));
       const speedCap = peakCorrectedSpeed * frictionDecay;
       const horizSpeed = Math.sqrt(vx * vx + vy * vy);
       if (horizSpeed > speedCap) {
@@ -434,21 +425,19 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
     }
 
     // GPS correction (adaptive complementary filter)
-    while (gpsIdx < gpsFixes.length - 1 && gpsFixes[gpsIdx + 1].t <= t) {
+    while (gpsIdx < prep.gpsFixes.length - 1 && prep.gpsFixes[gpsIdx + 1].t <= t) {
       gpsIdx++;
     }
-    const currentFix = gpsFixes[gpsIdx];
+    const currentFix = prep.gpsFixes[gpsIdx];
     if (currentFix && Math.abs(currentFix.t - t) < 0.05 && currentFix.t > lastCorrectionT) {
       const timeSinceCorrection = currentFix.t - lastCorrectionT;
 
-      // Physics sanity check: if GPS speed dropped but barometer shows altitude
-      // is also dropping, the coaster is descending = gaining speed. GPS is lagging.
-      const prevFix = gpsIdx > 0 ? gpsFixes[gpsIdx - 1] : null;
+      // GPS lag prevention (descending coaster cannot drop speed rapidly)
+      const prevFix = gpsIdx > 0 ? prep.gpsFixes[gpsIdx - 1] : null;
       const gpsSpeedDropped = prevFix && currentFix.speed < prevFix.speed * 0.8;
       let altitudeDropping = false;
-      if (sortedBaro.length >= 2) {
-        // Check if altitude decreased over the last few seconds
-        const recentBaro = sortedBaro.filter(
+      if (prep.sortedBaro.length >= 2) {
+        const recentBaro = prep.sortedBaro.filter(
           (b) => b.seconds_elapsed > t - 3 && b.seconds_elapsed <= t,
         );
         if (recentBaro.length >= 2) {
@@ -460,7 +449,6 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
         }
       }
 
-      // Skip correction if GPS is clearly lagging (speed dropped while descending)
       if (gpsSpeedDropped && altitudeDropping && currentFix.speed > 3) {
         lastCorrectionT = currentFix.t;
         prevAWorld = aWorld;
@@ -474,27 +462,25 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       const gpsSpeed = currentFix.speed;
       let alpha = getAdaptiveAlpha(gpsSpeed, currentFix.accuracy);
 
-      // During rapid descent (altitude dropping fast), the coaster is accelerating.
-      // GPS can't keep up with rapid speed changes, so reduce its influence.
-      const currentVz = interpBaroVz(baroVz, t);
+      const currentVz = interp(prep.baroVz, t, (p) => (p as any).vz);
       if (currentVz !== null && currentVz < -2) {
-        alpha *= 0.3; // descending rapidly — trust IMU more
+        alpha *= 0.3; // trust IMU more during rapid descents
       }
 
-      // Running bias update
+      // Running bias update based on GPS error rate
       if (timeSinceCorrection > 0.5 && integratedSpeed > 0.1) {
         const speedError = integratedSpeed - gpsSpeed;
         const impliedBiasRate = speedError / timeSinceCorrection;
-        if (Math.abs(impliedBiasRate) < 3.0) {
+        if (Math.abs(impliedBiasRate) < CONFIG.MAX_BIAS_RATE) {
           const horizSpeed = Math.sqrt(vx * vx + vy * vy);
           if (horizSpeed > 0.1) {
-            runningBiasX += 0.15 * impliedBiasRate * (vx / horizSpeed);
-            runningBiasY += 0.15 * impliedBiasRate * (vy / horizSpeed);
+            runningBiasX += CONFIG.BIAS_LEARN_RATE * impliedBiasRate * (vx / horizSpeed);
+            runningBiasY += CONFIG.BIAS_LEARN_RATE * impliedBiasRate * (vy / horizSpeed);
           }
         }
       }
 
-      // Speed correction
+      // Speed correction via complementary filter
       if (integratedSpeed > 0.1) {
         const targetSpeed = integratedSpeed + alpha * (gpsSpeed - integratedSpeed);
         const scale = targetSpeed / integratedSpeed;
@@ -505,12 +491,12 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
         vy *= (1 - alpha);
       }
 
-      // Direction correction
+      // Direction/Bearing correction
       if (currentFix.bearing > 0 && gpsSpeed > 2) {
         const bearingRad = currentFix.bearing * (Math.PI / 180);
         const horizSpeed = Math.sqrt(vx * vx + vy * vy);
         if (horizSpeed > 0.1) {
-          const dirAlpha = alpha * 0.5;
+          const dirAlpha = alpha * CONFIG.COMP_FILTER_BEARING_ALPHA;
           const currentDir = Math.atan2(vx, vy);
           const targetDir = bearingRad;
           let dAngle = targetDir - currentDir;
@@ -530,16 +516,16 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
 
       // Position correction
       if (currentFix.localX !== undefined && currentFix.localY !== undefined) {
-        const posAlpha = alpha * 0.3;
+        const posAlpha = alpha * CONFIG.COMP_FILTER_POSITION_ALPHA;
         posX += posAlpha * (currentFix.localX - posX);
         posY += posAlpha * (currentFix.localY - posY);
       }
     }
 
-    // Sanity cap
+    // Speed sanity cap
     const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
-    if (speed > MAX_SPEED_MPS) {
-      const scale = MAX_SPEED_MPS / speed;
+    if (speed > CONFIG.MAX_SPEED_MPS) {
+      const scale = CONFIG.MAX_SPEED_MPS / speed;
       vx *= scale;
       vy *= scale;
       vz *= scale;
@@ -556,21 +542,21 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
     const horizSpeed = Math.sqrt(vx * vx + vy * vy);
     let longitudinalG = 0;
     let lateralG = 0;
-    const verticalG = filtAz / G + 1;
+    const verticalG = filtAz / CONFIG.G + 1;
 
     if (horizSpeed > 0.5) {
       const dirX = vx / horizSpeed;
       const dirY = vy / horizSpeed;
-      longitudinalG = (filtAx * dirX + filtAy * dirY) / G;
-      lateralG = (filtAx * (-dirY) + filtAy * dirX) / G;
+      longitudinalG = (filtAx * dirX + filtAy * dirY) / CONFIG.G;
+      lateralG = (filtAx * (-dirY) + filtAy * dirX) / CONFIG.G;
     }
 
     const totalSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
 
     output.push({
       t,
-      speed: totalSpeed * MPS_TO_MPH,
-      groundSpeed: horizSpeed * MPS_TO_MPH,
+      speed: totalSpeed * CONFIG.MPS_TO_MPH,
+      groundSpeed: horizSpeed * CONFIG.MPS_TO_MPH,
       vx, vy, vz,
       ax: filtAx,
       ay: filtAy,

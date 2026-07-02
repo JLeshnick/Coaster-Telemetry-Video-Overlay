@@ -38,7 +38,7 @@ Before making changes, read the relevant context file:
 - **Directional g-forces**: `sensor-fusion.ts` decomposes world-frame acceleration into lateral G (side-to-side), longitudinal G (braking/acceleration), and vertical G (airtime/positive-G). Available as `lateralG`, `longitudinalG`, `verticalG` in TelemetryFrame.
 - **Sync offset**: `telemetryTime = videoCurrentTime - syncOffset` (stored in `usePlaybackStore`)
 - **Portrait video support**: `VideoPlayer` uses an `inline-block` container (no fixed aspect ratio) so the container shrinks to the video's natural rendered size. `HUDLayer absolute inset-0` then covers exactly the video — no black bars for any orientation.
-- **Plotly**: Always `import Plotly from 'plotly.js-dist-min'` — never `window.Plotly`. The `-dist-min` pre-bundled build avoids the Node `buffer`/`global` requirements of the `plotly.js` source, so **no polyfill is needed** and `vite.config.ts` is minimal (react + tailwind plugins + `@` alias only). **[STALE]** Earlier versions of this file described a mandatory `buffer` alias / `optimizeDeps.include: ['plotly.js']` / `define: { global }` / `vite-plugin-node-polyfills` setup — **none of that exists in the current `vite.config.ts`, and re-adding it can reintroduce the blank-screen bug.** Do not follow those instructions.
+- **Plotly**: Always `import Plotly from 'plotly.js-dist-min'` — never `window.Plotly`. The `-dist-min` pre-bundled build avoids the Node `buffer`/`global` requirements of the `plotly.js` source, so **no polyfill is needed** and `vite.config.ts` is minimal.
 - **3D track rotation**: Do NOT add `dragmode` inside `scene{}` — it's a 2D layout property and causes glitches. Plotly 3D supports orbit drag natively. Only call `Plotly.restyle()` when the closest GPS index changes (not every RAF frame) to avoid fighting user drags.
 - **Themes**: 7 themes (Cyber, Neon, Racing, Ice, Void, Amber, Light) via CSS `--t-*` vars on `[data-theme]`; shadcn dark tokens activated by `class="dark"` added in `main.tsx`
 - **3D track**: Collapsible panel (h-80) below telemetry chart with "Expand ↗" button → opens `fixed inset-0 z-50` full-screen modal with `<TrackControls fullHeight />`
@@ -75,4 +75,3 @@ The app has **five** linear workflow steps controlled by `useUIStore.step` (see
 - Use hardcoded colors like `text-cyan-400` for themed UI — use CSS vars (`var(--t-primary)`, etc.)
 - Use `window.Plotly` — it doesn't exist; import `Plotly from 'plotly.js-dist-min'` directly
 - Set `dragmode` inside a Plotly `scene{}` object — it's a 2D-only property; use scene defaults for 3D rotation
-- ~~Remove `vite-plugin-node-polyfills`~~ — **[STALE]** this plugin is NOT installed and `plotly.js-dist-min` does not need it; ignore this rule

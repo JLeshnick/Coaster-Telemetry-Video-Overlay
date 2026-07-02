@@ -1,5 +1,6 @@
 import type { RawRow } from './types';
 import { getRowNumber } from './row-utils';
+import { latLonToXY, METERS_TO_FEET, MPS_TO_MPH } from './geo-utils';
 
 const G = 9.81;
 
@@ -28,17 +29,7 @@ function movingAvg(arr: number[], window: number): number[] {
   return result;
 }
 
-// Haversine formula – converts lat/lon delta to local X/Y in meters
-function latLonToXY(
-  lat: number, lon: number, originLat: number, originLon: number,
-): [number, number] {
-  const R = 6371000;
-  const dLat = (lat - originLat) * (Math.PI / 180);
-  const dLon = (lon - originLon) * (Math.PI / 180);
-  const x = dLon * Math.cos(originLat * (Math.PI / 180)) * R;
-  const y = dLat * R;
-  return [x, y];
-}
+
 
 export function processAccelerometer(rows: RawRow[]): AccelPoint[] {
   if (!rows.length) return [];
@@ -76,8 +67,8 @@ export function processLocation(rows: RawRow[]): LocationPoint[] {
       const [trackX, trackY] = latLonToXY(lat, lon, originLat, originLon);
       return {
         t: r.seconds_elapsed,
-        speed: getRowNumber(r, 'speed') * 2.23694,  // m/s → mph
-        altitude: (getRowNumber(r, 'altitude') - baseAlt) * 3.28084,
+        speed: getRowNumber(r, 'speed') * MPS_TO_MPH,  // m/s → mph
+        altitude: (getRowNumber(r, 'altitude') - baseAlt) * METERS_TO_FEET,
         lat, lon,
         bearing: getRowNumber(r, 'bearing'),
         trackX, trackY,
@@ -89,7 +80,7 @@ export function processBarometer(rows: RawRow[]): BaroPoint[] {
   if (!rows.length) return [];
   return rows.map((r) => ({
     t: r.seconds_elapsed,
-    altitude: (getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude')) * 3.28084, // meters → feet
+    altitude: (getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude')) * METERS_TO_FEET, // meters → feet
   }));
 }
 
