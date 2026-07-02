@@ -8,6 +8,7 @@ interface HUDState {
   watermarkText: string;
   showTrackOverlay: boolean;
   trackOverlayAnchor: WidgetAnchor;
+  valueAnimation: 'smooth' | 'bouncy';
 
   addWidget: (metric: MetricKey, type?: WidgetType, anchor?: WidgetAnchor) => void;
   removeWidget: (id: string) => void;
@@ -17,6 +18,7 @@ interface HUDState {
   setWatermark: (text: string) => void;
   setTrackOverlay: (show: boolean) => void;
   setTrackOverlayAnchor: (anchor: WidgetAnchor) => void;
+  setValueAnimation: (animation: 'smooth' | 'bouncy') => void;
 }
 
 function makeWidget(
@@ -33,6 +35,7 @@ function makeWidget(
     visible: true,
     color: def.defaultColor,
     maxValue: def.defaultMax,
+    autoMax: true,
     size: 'md',
   };
 }
@@ -64,6 +67,7 @@ export const useHUDStore = create<HUDState>((set) => ({
   watermarkText: '',
   showTrackOverlay: false,
   trackOverlayAnchor: 'bottom-right',
+  valueAnimation: 'smooth',
 
   addWidget: (metric, type, anchor) =>
     set((s) => ({
@@ -93,4 +97,5 @@ export const useHUDStore = create<HUDState>((set) => ({
   setWatermark: (watermarkText) => set({ watermarkText }),
   setTrackOverlay: (showTrackOverlay) => set({ showTrackOverlay }),
   setTrackOverlayAnchor: (trackOverlayAnchor) => set({ trackOverlayAnchor }),
+  setValueAnimation: (valueAnimation) => set({ valueAnimation }),
 }));

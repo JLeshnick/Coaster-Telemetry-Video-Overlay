@@ -6,11 +6,13 @@ interface Props {
   label: string;
   unit: string;
   color: string;
+  valueAnimation?: 'smooth' | 'bouncy';
 }
 
-export function SpeedBar({ value, max, label, unit, color }: Props) {
+export function SpeedBar({ value, max, label, unit, color, valueAnimation = 'smooth' }: Props) {
   const fraction = value !== null ? Math.min(1, Math.max(0, value / max)) : 0;
   const displayVal = value !== null ? Math.round(value) : '--';
+  const isBouncy = valueAnimation === 'bouncy';
 
   return (
     <motion.div
@@ -22,15 +24,24 @@ export function SpeedBar({ value, max, label, unit, color }: Props) {
       <div className="flex justify-between items-end">
         <span className="text-white/50 text-[0.65rem] uppercase tracking-widest font-medium">{label}</span>
         <div className="flex items-baseline gap-1">
-          <motion.span 
-            key={displayVal}
-            initial={{ opacity: 0.6 }}
-            animate={{ opacity: 1 }}
-            className="text-xl font-bold font-mono text-white leading-none"
-            style={{ textShadow: `0 0 8px ${color}80` }}
-          >
-            {displayVal}
-          </motion.span>
+          {isBouncy ? (
+            <motion.span 
+              key={displayVal}
+              initial={{ opacity: 0.6 }}
+              animate={{ opacity: 1 }}
+              className="text-xl font-bold font-mono text-white leading-none"
+              style={{ textShadow: `0 0 8px ${color}80` }}
+            >
+              {displayVal}
+            </motion.span>
+          ) : (
+            <span 
+              className="text-xl font-bold font-mono text-white leading-none"
+              style={{ textShadow: `0 0 8px ${color}80` }}
+            >
+              {displayVal}
+            </span>
+          )}
           <span className="text-white/60 text-xs font-semibold">{unit}</span>
         </div>
       </div>
@@ -41,7 +52,7 @@ export function SpeedBar({ value, max, label, unit, color }: Props) {
           className="absolute top-0 left-0 h-full rounded-full"
           initial={{ width: 0 }}
           animate={{ width: `${fraction * 100}%` }}
-          transition={{ type: 'spring', stiffness: 200, damping: 25 }}
+          transition={isBouncy ? { type: 'spring', stiffness: 200, damping: 25 } : { type: 'tween', duration: 0.1, ease: 'linear' }}
           style={{ 
             backgroundColor: color,
             boxShadow: `0 0 10px ${color}`

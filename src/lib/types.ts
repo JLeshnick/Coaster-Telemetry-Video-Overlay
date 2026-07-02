@@ -50,6 +50,7 @@ export interface HUDWidget {
   visible: boolean;
   color: string;
   maxValue: number;
+  autoMax?: boolean;
   size: 'sm' | 'md' | 'lg';
 }
 

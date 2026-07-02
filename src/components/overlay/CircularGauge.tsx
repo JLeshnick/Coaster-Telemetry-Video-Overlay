@@ -8,6 +8,7 @@ interface Props {
   max: number;
   color: string;
   size?: 'sm' | 'md' | 'lg';
+  valueAnimation?: 'smooth' | 'bouncy';
 }
 
 const SIZES = {
@@ -31,7 +32,7 @@ function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg
   return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`;
 }
 
-export function CircularGauge({ value, label, unit, max, color, size = 'md' }: Props) {
+export function CircularGauge({ value, label, unit, max, color, size = 'md', valueAnimation = 'smooth' }: Props) {
   const { r, sw, outer, fontSize, labelSize } = SIZES[size];
   const cx = outer / 2, cy = outer / 2;
 
@@ -42,6 +43,7 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md' }: P
   const fillPath = fraction > 0 ? describeArc(cx, cy, r, ARC_START, valueDeg) : '';
 
   const displayVal = value !== null ? (value >= 10 ? Math.round(value) : value.toFixed(1)) : '--';
+  const isBouncy = valueAnimation === 'bouncy';
 
   return (
     <motion.div
@@ -67,16 +69,25 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md' }: P
         )}
       </svg>
       <div className="relative flex flex-col items-center gap-0.5">
-        <motion.span 
-          key={displayVal}
-          initial={{ opacity: 0.5, y: -2 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-          className="font-bold font-mono leading-none text-white drop-shadow-md"
-          style={{ fontSize, textShadow: `0 0 10px ${color}80` }}
-        >
-          {displayVal}
-        </motion.span>
+        {isBouncy ? (
+          <motion.span 
+            key={displayVal}
+            initial={{ opacity: 0.5, y: -2 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="font-bold font-mono leading-none text-white drop-shadow-md"
+            style={{ fontSize, textShadow: `0 0 10px ${color}80` }}
+          >
+            {displayVal}
+          </motion.span>
+        ) : (
+          <span 
+            className="font-bold font-mono leading-none text-white drop-shadow-md"
+            style={{ fontSize, textShadow: `0 0 10px ${color}80` }}
+          >
+            {displayVal}
+          </span>
+        )}
         <span className="text-white/80 font-mono" style={{ fontSize: labelSize }}>
           {unit}
         </span>
