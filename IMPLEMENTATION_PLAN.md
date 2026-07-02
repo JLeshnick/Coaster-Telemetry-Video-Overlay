@@ -130,19 +130,19 @@ byte-match a sample ride's `timeline` before/after decomposition.
 
 ## Phase 5 — UI/UX polish (opportunistic)
 
-- [ ] **Accessibility** — add `aria-label` to icon-only buttons (`PlaybackControls`);
+- [x] **Accessibility** — add `aria-label` to icon-only buttons (`PlaybackControls`);
   replace the hand-rolled `fixed inset-0` modals (3D track modal in `AppShell`,
   `ProjectModal`) with the Radix `ui/dialog` (focus trap + Esc + `role=dialog`); give
   the click-to-seek div in `PointSyncTool` a keyboard handler; swap `window.confirm`/
   `alert` (`Header`, `ProjectModal`) for themed dialogs.
-- [ ] **Theming consistency** — `WizardSidebar.tsx` hardcodes `purple-*`; route through
+- [x] **Theming consistency** — `WizardSidebar.tsx` hardcodes `purple-*`; route through
   `var(--t-*)`. Audit other hardcoded Tailwind colors.
-- [ ] **Global error boundary** — a throw in a RAF loop or export blanks the app; add a
+- [x] **Global error boundary** — a throw in a RAF loop or export blanks the app; add a
   boundary at `AppShell`.
-- [ ] **Component decomposition** — split `HUDConfigPanel.tsx` (349 lines) into
+- [x] **Component decomposition** — split `HUDConfigPanel.tsx` (349 lines) into
   `WidgetRow` / `CanvasConfig` / `PresetBar`; extract drag/resize math out of
   `HUDLayer.tsx` into a hook.
-- [ ] **State dedup** — `duration` lives in both `usePlaybackStore` and
+- [x] **State dedup** — `duration` lives in both `usePlaybackStore` and
   `useTelemetryStore`; trim mode is toggled from two places (`PlaybackControls` vs
   `SyncPanel`) with divergent side effects. Pick one source of truth each.
 
