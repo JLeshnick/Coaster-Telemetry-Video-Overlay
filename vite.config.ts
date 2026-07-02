@@ -15,4 +15,17 @@ export default defineConfig({
     host: '0.0.0.0',
     open: true,
   },
+  build: {
+    chunkSizeWarningLimit: 1500,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          plotly: ['plotly.js-dist-min'],
+          recharts: ['recharts'],
+          ffmpeg: ['@ffmpeg/ffmpeg', '@ffmpeg/util'],
+          vendor: ['react', 'react-dom', 'zustand', 'lucide-react', 'motion'],
+        },
+      },
+    },
+  },
 });

@@ -74,22 +74,22 @@ frame is pixel-identical to the exported frame at the same timestamp.
 
 ## Phase 3 — Performance & architecture
 
-- [ ] **Pipeline → Web Worker** — `runPipeline` (`data-pipeline.ts`) runs on the main
+- [x] **Pipeline → Web Worker** — `runPipeline` (`data-pipeline.ts`) runs on the main
   thread and freezes the UI on large rides (`fuseSensors` + `buildTimeline` iterate
   100k+ rows). Wrap in `new Worker(new URL('./pipeline.worker.ts', import.meta.url),
   {type:'module'})`; post `File`s in, `ProcessedTelemetry` out, forward `onProgress`.
-- [ ] **Code-split the ~5.9 MB single bundle** — `React.lazy` the Plotly
+- [x] **Code-split the ~5.9 MB single bundle** — `React.lazy` the Plotly
   `TrackMap3D` (behind a collapsible panel) and the export hook/ffmpeg (behind a
   tab); add `build.rollupOptions.manualChunks` (plotly/recharts/vendor) and
   `chunkSizeWarningLimit` in `vite.config.ts`.
-- [ ] **Drop the 97 MB `plotly.js` peer** — only `react-plotly.js/factory` +
+- [x] **Drop the 97 MB `plotly.js` peer** — only `react-plotly.js/factory` +
   `plotly.js-dist-min` are used (`TrackMap3D.tsx`). Instantiate Plotly directly
   against the dist build and remove `react-plotly.js`.
-- [ ] **HUD render loop** — `HUDLayer.tsx` forces a full 60 fps React re-render even
+- [x] **HUD render loop** — `HUDLayer.tsx` forces a full 60 fps React re-render even
   when paused and runs `document.querySelector('video')` every frame. Gate the tick
   on `isPlaying`/seeking; pass `videoRef` in instead of DOM-querying. Adopt or delete
   the unused `src/hooks/useAnimationFrame.ts`.
-- [ ] **Fusion micro-perf** — dedupe the 3× baro sort in `sensor-fusion.ts`; replace
+- [x] **Fusion micro-perf** — dedupe the 3× baro sort in `sensor-fusion.ts`; replace
   `Math.max(...allTimes)` spread in `interpolation.ts:101` with a reduce loop.
 
 **Verify:** process a >20 min ride — UI stays responsive; main JS chunk materially

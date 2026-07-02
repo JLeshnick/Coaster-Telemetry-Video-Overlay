@@ -77,31 +77,29 @@ function extractGPSFixes(rows: RawRow[]): GPSFix[] {
   return fixes.sort((a, b) => a.t - b.t);
 }
 
-function computeBaroVerticalVelocity(baroRows: RawRow[]): { t: number; vz: number }[] {
-  if (baroRows.length < 5) return [];
-  const sorted = [...baroRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
+function computeBaroVerticalVelocity(sortedBaro: RawRow[]): { t: number; vz: number }[] {
+  if (sortedBaro.length < 5) return [];
   const result: { t: number; vz: number }[] = [];
 
   for (let i = 2; i < sorted.length - 2; i++) {
     const dt = sorted[i + 2].seconds_elapsed - sorted[i - 2].seconds_elapsed;
     if (dt < 0.001) continue;
-    const alt2 = (sorted[i + 2].relative_altitude as number) ?? (sorted[i + 2].relativeAltitude as number) ?? 0;
-    const alt0 = (sorted[i - 2].relative_altitude as number) ?? (sorted[i - 2].relativeAltitude as number) ?? 0;
+    const alt2 = (sortedBaro[i + 2].relative_altitude as number) ?? (sortedBaro[i + 2].relativeAltitude as number) ?? 0;
+    const alt0 = (sortedBaro[i - 2].relative_altitude as number) ?? (sortedBaro[i - 2].relativeAltitude as number) ?? 0;
     result.push({
-      t: sorted[i].seconds_elapsed,
+      t: sortedBaro[i].seconds_elapsed,
       vz: (alt2 - alt0) / dt,
     });
   }
   return result;
 }
 
-function computeEnergyCeiling(baroRows: RawRow[]): { peakAlt: number; altAtTime: (t: number) => number } {
-  if (baroRows.length < 3) return { peakAlt: 0, altAtTime: () => 0 };
-  const sorted = [...baroRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
-  const altitudes = sorted.map(
+function computeEnergyCeiling(sortedBaro: RawRow[]): { peakAlt: number; altAtTime: (t: number) => number } {
+  if (sortedBaro.length < 3) return { peakAlt: 0, altAtTime: () => 0 };
+  const altitudes = sortedBaro.map(
     (r) => (r.relative_altitude as number) ?? (r.relativeAltitude as number) ?? 0,
   );
-  const times = sorted.map((r) => r.seconds_elapsed);
+  const times = sortedBaro.map((r) => r.seconds_elapsed);
   const peakAlt = Math.max(...altitudes);
 
   return {
@@ -263,7 +261,8 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
   const sortedAccel = [...accelRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
   const sortedOrient = [...orientRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
   const gpsFixes = extractGPSFixes(locationRows);
-  const baroVz = computeBaroVerticalVelocity(baroRows);
+  const sortedBaro = [...baroRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
+  const baroVz = computeBaroVerticalVelocity(sortedBaro);
 
   const startT = sortedAccel[0].seconds_elapsed;
   const endT = sortedAccel[sortedAccel.length - 1].seconds_elapsed;
@@ -272,8 +271,7 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
   const bias = estimateBias(sortedAccel, sortedOrient, gpsFixes, startT, endT);
 
   // Precompute barometer altitude for physics sanity check and energy ceiling
-  const sortedBaro = [...baroRows].sort((a, b) => a.seconds_elapsed - b.seconds_elapsed);
-  const { peakAlt, altAtTime } = computeEnergyCeiling(baroRows);
+  const { peakAlt, altAtTime } = computeEnergyCeiling(sortedBaro);
 
   // Energy ceiling: maximum speed from altitude drop since peak
   // v_max = sqrt((v_launch² + 2*g*drop) * efficiency(t))

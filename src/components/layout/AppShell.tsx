@@ -16,7 +16,9 @@ import { SyncPanel } from '@/components/sync/SyncPanel';
 import { TelemetryTimeline } from '@/components/charts/TelemetryTimeline';
 import { TrackControls } from '@/components/track/TrackControls';
 import { HUDConfigPanel } from '@/components/config/HUDConfigPanel';
-import { ExportPanel } from '@/components/config/ExportPanel';
+import { lazy, Suspense } from 'react';
+
+const ExportPanel = lazy(() => import('@/components/config/ExportPanel').then(m => ({ default: m.ExportPanel })));
 
 import { useUIStore, CHART_HEIGHT_PX } from '@/stores/useUIStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
@@ -171,7 +173,9 @@ export function AppShell() {
                               <h2 className="text-sm font-semibold text-white/80">Export Video</h2>
                             </div>
                             <div className="flex-1 overflow-y-auto px-4 py-4">
-                              <ExportPanel videoRef={videoRef} />
+                              <Suspense fallback={<div className="flex items-center justify-center text-white/30 text-sm h-40">Loading Export Tools...</div>}>
+                                <ExportPanel videoRef={videoRef} />
+                              </Suspense>
                             </div>
                           </div>
                         )}
