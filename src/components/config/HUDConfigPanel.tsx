@@ -196,7 +196,7 @@ export function HUDConfigPanel() {
                           onChange={(e) => updateWidget(w.id, { height: Number(e.target.value) })}
                         />
                         <label className="flex items-center gap-1 ml-2 cursor-pointer">
-                          <input type="checkbox" checked={w.lockAspectRatio ?? false} onChange={(e) => updateWidget(w.id, { lockAspectRatio: e.target.checked })} className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0" />
+                          <input type="checkbox" checked={w.lockAspectRatio ?? true} onChange={(e) => updateWidget(w.id, { lockAspectRatio: e.target.checked })} className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0" />
                           <span className="text-[10px] text-white/50">Lock Ratio</span>
                         </label>
                       </div>

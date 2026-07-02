@@ -68,6 +68,7 @@ export function HUDLayer() {
   };
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const dragOffsetRef = useRef({ x: 0, y: 0 });
   const [dragTarget, setDragTarget] = useState<string | null>(null);
   const [resizeTarget, setResizeTarget] = useState<string | null>(null);
 
@@ -78,8 +79,8 @@ export function HUDLayer() {
     const yPct = (e.clientY - rect.top) / rect.height;
     
     if (dragTarget) {
-      let x = xPct * canvasWidth;
-      let y = yPct * canvasHeight;
+      let x = (xPct * canvasWidth) + dragOffsetRef.current.x;
+      let y = (yPct * canvasHeight) + dragOffsetRef.current.y;
       if (layoutMode === 'grid') {
         x = Math.round(x / 40) * 40;
         y = Math.round(y / 40) * 40;
@@ -97,10 +98,11 @@ export function HUDLayer() {
          const widgetX = targetW.x ?? 0;
          const widgetY = targetW.y ?? 0;
          
-         let newW = (mouseX - widgetX) * 2;
-         let newH = (mouseY - widgetY) * 2;
+         // Use the initial mouse offset to prevent jumping
+         let newW = (mouseX - widgetX + dragOffsetRef.current.x) * 2;
+         let newH = (mouseY - widgetY + dragOffsetRef.current.y) * 2;
          
-         if (targetW.lockAspectRatio) {
+         if (targetW.lockAspectRatio ?? true) {
             const aspect = (targetW.height ?? 100) / (targetW.width ?? 100);
             newH = newW * aspect;
          }
@@ -181,6 +183,14 @@ export function HUDLayer() {
             style={{ transform: `scale(${customScale})`, transformOrigin: 'center' }}
             onPointerDown={(e) => {
               e.preventDefault();
+              e.stopPropagation();
+              const rect = containerRef.current!.getBoundingClientRect();
+              const mouseX = ((e.clientX - rect.left) / rect.width) * canvasWidth;
+              const mouseY = ((e.clientY - rect.top) / rect.height) * canvasHeight;
+              dragOffsetRef.current = {
+                 x: (w.x ?? 0) - mouseX,
+                 y: (w.y ?? 0) - mouseY
+              };
               setDragTarget(w.id);
             }}
           >
@@ -192,6 +202,18 @@ export function HUDLayer() {
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              const rect = containerRef.current!.getBoundingClientRect();
+              const mouseX = ((e.clientX - rect.left) / rect.width) * canvasWidth;
+              const mouseY = ((e.clientY - rect.top) / rect.height) * canvasHeight;
+              const widgetX = w.x ?? 0;
+              const widgetY = w.y ?? 0;
+              // To make resize not jump, calculate the offset from where they clicked relative to the natural edge
+              const currentEdgeX = widgetX + (w.width ?? 100) / 2;
+              const currentEdgeY = widgetY + (w.height ?? 100) / 2;
+              dragOffsetRef.current = {
+                 x: currentEdgeX - mouseX,
+                 y: currentEdgeY - mouseY
+              };
               setResizeTarget(w.id);
             }}
           >

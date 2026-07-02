@@ -1,12 +1,14 @@
 import { Activity, Keyboard, Save, FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useUIStore } from '@/stores/useUIStore';
+import { useProjectStore } from '@/stores/useProjectStore';
 import { Button } from '@/components/ui/button';
 import { ThemePicker } from '@/components/config/ThemePicker';
 import { ProjectModal } from '@/components/config/ProjectModal';
 
 export function Header() {
   const setShowKeyboardHelp = useUIStore((s) => s.setShowKeyboardHelp);
+  const projectName = useProjectStore((s) => s.projectName);
   const [modalMode, setModalMode] = useState<'save' | 'load' | null>(null);
 
   return (
@@ -14,8 +16,13 @@ export function Header() {
       <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-black/40 backdrop-blur-sm shrink-0">
         <div className="flex items-center gap-2.5">
           <Activity className="w-5 h-5" style={{ color: 'var(--t-primary)' }} />
-          <h1 className="text-base font-semibold tracking-tight text-white">
+          <h1 className="text-base font-semibold tracking-tight text-white flex items-center">
             Coaster HUD Studio
+            {projectName && (
+              <span className="ml-3 px-2 py-0.5 rounded-full bg-white/10 text-xs font-medium text-white/70">
+                {projectName}
+              </span>
+            )}
           </h1>
         </div>
         <div className="flex items-center gap-2">

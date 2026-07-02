@@ -60,6 +60,7 @@ function makeWidget(
     precision: 1, // Default precision
     x,
     y,
+    lockAspectRatio: true,
   };
 }
 
