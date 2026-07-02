@@ -1,4 +1,5 @@
 import type { RawRow } from './types';
+import { getRowNumber } from './row-utils';
 
 const G = 9.81;
 
@@ -43,9 +44,9 @@ export function processAccelerometer(rows: RawRow[]): AccelPoint[] {
   if (!rows.length) return [];
 
   const magnitudes = rows.map((r) => {
-    const x = r.x as number ?? 0;
-    const y = r.y as number ?? 0;
-    const z = r.z as number ?? 0;
+    const x = getRowNumber(r, 'x');
+    const y = getRowNumber(r, 'y');
+    const z = getRowNumber(r, 'z');
     return Math.sqrt(x * x + y * y + z * z);
   });
 
@@ -63,22 +64,22 @@ export function processAccelerometer(rows: RawRow[]): AccelPoint[] {
 
 export function processLocation(rows: RawRow[]): LocationPoint[] {
   if (!rows.length) return [];
-  const originLat = rows[0].latitude as number ?? 0;
-  const originLon = rows[0].longitude as number ?? 0;
-  const baseAlt = rows[0].altitude as number ?? 0;
+  const originLat = getRowNumber(rows[0], 'latitude');
+  const originLon = getRowNumber(rows[0], 'longitude');
+  const baseAlt = getRowNumber(rows[0], 'altitude');
 
   return rows
-    .filter((r) => (r.speed as number ?? -1) >= 0)  // iOS returns -1 for invalid speed
+    .filter((r) => getRowNumber(r, 'speed', -1) >= 0)  // iOS returns -1 for invalid speed
     .map((r) => {
-      const lat = r.latitude as number ?? 0;
-      const lon = r.longitude as number ?? 0;
+      const lat = getRowNumber(r, 'latitude');
+      const lon = getRowNumber(r, 'longitude');
       const [trackX, trackY] = latLonToXY(lat, lon, originLat, originLon);
       return {
         t: r.seconds_elapsed,
-        speed: (r.speed as number) * 2.23694,  // m/s → mph
-        altitude: ((r.altitude as number ?? 0) - baseAlt) * 3.28084,
+        speed: getRowNumber(r, 'speed') * 2.23694,  // m/s → mph
+        altitude: (getRowNumber(r, 'altitude') - baseAlt) * 3.28084,
         lat, lon,
-        bearing: r.bearing as number ?? 0,
+        bearing: getRowNumber(r, 'bearing'),
         trackX, trackY,
       };
     });
@@ -88,21 +89,21 @@ export function processBarometer(rows: RawRow[]): BaroPoint[] {
   if (!rows.length) return [];
   return rows.map((r) => ({
     t: r.seconds_elapsed,
-    altitude: (r.relative_altitude as number ?? 0) * 3.28084, // meters → feet
+    altitude: (getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude')) * 3.28084, // meters → feet
   }));
 }
 
 export function processHeartRate(rows: RawRow[]): HRPoint[] {
   return rows
-    .filter((r) => (r.bpm as number) > 0)
-    .map((r) => ({ t: r.seconds_elapsed, bpm: r.bpm as number }));
+    .filter((r) => getRowNumber(r, 'bpm') > 0)
+    .map((r) => ({ t: r.seconds_elapsed, bpm: getRowNumber(r, 'bpm') }));
 }
 
 export function processGyroscope(rows: RawRow[]): GyroPoint[] {
   return rows.map((r) => {
-    const x = r.rot_x as number ?? r.x as number ?? 0;
-    const y = r.rot_y as number ?? r.y as number ?? 0;
-    const z = r.rot_z as number ?? r.z as number ?? 0;
+    const x = getRowNumber(r, 'rot_x') || getRowNumber(r, 'x');
+    const y = getRowNumber(r, 'rot_y') || getRowNumber(r, 'y');
+    const z = getRowNumber(r, 'rot_z') || getRowNumber(r, 'z');
     const radPerS = Math.sqrt(x * x + y * y + z * z);
     return { t: r.seconds_elapsed, angularVelocity: radPerS * (180 / Math.PI) };
   });
@@ -112,17 +113,17 @@ export function processOrientation(rows: RawRow[]): OrientPoint[] {
   const toDeg = 180 / Math.PI;
   return rows.map((r) => ({
     t: r.seconds_elapsed,
-    yaw: (r.yaw as number ?? 0) * toDeg,
-    roll: (r.roll as number ?? 0) * toDeg,
-    pitch: (r.pitch as number ?? 0) * toDeg,
+    yaw: getRowNumber(r, 'yaw') * toDeg,
+    roll: getRowNumber(r, 'roll') * toDeg,
+    pitch: getRowNumber(r, 'pitch') * toDeg,
   }));
 }
 
 export function processGravity(rows: RawRow[]): GravityPoint[] {
   return rows.map((r) => {
-    const x = r.x as number ?? 0;
-    const y = r.y as number ?? 0;
-    const z = r.z as number ?? 0;
+    const x = getRowNumber(r, 'x');
+    const y = getRowNumber(r, 'y');
+    const z = getRowNumber(r, 'z');
     // Lateral lean angle from gravity vector
     const lateral = Math.atan2(Math.abs(x), Math.sqrt(y * y + z * z));
     return { t: r.seconds_elapsed, leanAngle: lateral * (180 / Math.PI) };
@@ -132,14 +133,14 @@ export function processGravity(rows: RawRow[]): GravityPoint[] {
 export function processMicrophone(rows: RawRow[]): MicPoint[] {
   return rows.map((r) => ({
     t: r.seconds_elapsed,
-    dbfs: r.dbfs as number ?? -120,
+    dbfs: getRowNumber(r, 'dbfs', -120),
   }));
 }
 
 export function processMagnetometer(rows: RawRow[]): MagPoint[] {
   return rows.map((r) => {
-    const x = r.x as number ?? 0;
-    const y = r.y as number ?? 0;
+    const x = getRowNumber(r, 'x');
+    const y = getRowNumber(r, 'y');
     const heading = ((Math.atan2(y, x) * (180 / Math.PI)) + 360) % 360;
     return { t: r.seconds_elapsed, heading };
   });

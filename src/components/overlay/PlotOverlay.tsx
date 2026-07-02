@@ -2,7 +2,7 @@ import { useRef, useEffect } from 'react';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { METRICS } from '@/lib/constants';
-import type { MetricKey, ChartPoint } from '@/lib/types';
+import type { MetricKey, ChartPoint, TelemetryFrame } from '@/lib/types';
 
 interface Props {
   canvasW: number;
@@ -99,7 +99,7 @@ export function PlotOverlay({ canvasW, canvasH, metricsToDraw = ['speed', 'gForc
             const pt = chartData[i];
             if (pt.t < tStart || pt.t > tEnd) continue;
             
-            const v = pt[metric] as number | null;
+            const v = pt[metric as keyof ChartPoint] as number | null;
             if (v !== null && !isNaN(v)) {
               if (v < minVal) minVal = v;
               if (v > maxVal) maxVal = v;
@@ -123,7 +123,7 @@ export function PlotOverlay({ canvasW, canvasH, metricsToDraw = ['speed', 'gForc
             const pt = chartData[i];
             if (pt.t < tStart || pt.t > tEnd) continue;
             
-            const val = pt[metric] as number | null;
+            const val = pt[metric as keyof ChartPoint] as number | null;
             if (val === null || isNaN(val)) continue;
             
             const x = PLOT_X + ((pt.t - tStart) / tRange) * PLOT_W;
@@ -140,7 +140,7 @@ export function PlotOverlay({ canvasW, canvasH, metricsToDraw = ['speed', 'gForc
 
           // Glowing dot for playhead on this line
           if (frame && telemetryTime >= tStart && telemetryTime <= tEnd) {
-             const currentVal = frame[metric] as number | null;
+             const currentVal = frame[metric as keyof TelemetryFrame] as number | null;
              if (currentVal !== null && !isNaN(currentVal)) {
                 const headX = PLOT_X + ((telemetryTime - tStart) / tRange) * PLOT_W;
                 const headY = PLOT_Y + PLOT_H - ((currentVal - scaleMin) / (scaleRange || 1)) * PLOT_H;

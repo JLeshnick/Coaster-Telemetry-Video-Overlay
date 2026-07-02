@@ -1,6 +1,6 @@
 import { METRICS, TIMELINE_HZ, SPARKLINE_WINDOW_S } from '@/lib/constants';
 import { getAutoMax } from '@/lib/utils';
-import type { TelemetryFrame, MetricKey, ChartPoint, TrackPoint, Widget } from '@/lib/types';
+import type { TelemetryFrame, MetricKey, ChartPoint, TrackPoint } from '@/lib/types';
 import { useHUDStore } from '@/stores/useHUDStore';
 
 function drawCircularGauge(
@@ -590,7 +590,7 @@ function drawPlotOverlay(
       const pt = chartData[i];
       if (pt.t < tStart || pt.t > tEnd) continue;
       
-      const v = pt[metric] as number | null;
+      const v = pt[metric as keyof ChartPoint] as number | null;
       if (v !== null && !isNaN(v)) {
         if (v < minVal) minVal = v;
         if (v > maxVal) maxVal = v;
@@ -614,7 +614,7 @@ function drawPlotOverlay(
       const pt = chartData[i];
       if (pt.t < tStart || pt.t > tEnd) continue;
       
-      const val = pt[metric] as number | null;
+      const val = pt[metric as keyof ChartPoint] as number | null;
       if (val === null || isNaN(val)) continue;
       
       const x = PLOT_X + ((pt.t - tStart) / tRange) * PLOT_W;
@@ -630,7 +630,7 @@ function drawPlotOverlay(
     ctx.stroke();
 
     if (frame && telemetryTime >= tStart && telemetryTime <= tEnd) {
-       const currentVal = frame[metric] as number | null;
+       const currentVal = frame[metric as keyof TelemetryFrame] as number | null;
        if (currentVal !== null && !isNaN(currentVal)) {
           const headX = PLOT_X + ((telemetryTime - tStart) / tRange) * PLOT_W;
           const headY = PLOT_Y + PLOT_H - ((currentVal - scaleMin) / (scaleRange || 1)) * PLOT_H;

@@ -41,7 +41,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight }: Prop
               x: [[p.x]],
               y: [[p.y]],
               z: [[p.z]],
-            } as Partial<Plotly.Data>, [1]);
+            } as any, [1]);
           } catch {
             // Chart not yet initialized
           }
@@ -55,41 +55,33 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight }: Prop
     return () => cancelAnimationFrame(markerUpdateRef.current);
   }, [trackPoints]);
 
-  if (!trackPoints.length) {
-    return (
-      <div className="flex items-center justify-center text-white/30 text-sm" style={{ height: plotHeight }}>
-        No GPS track data — requires Location.csv or WatchLocation.csv
-      </div>
-    );
-  }
-
-  const xs = trackPoints.map((p) => p.x);
-  const ys = trackPoints.map((p) => p.y);
-  const zs = trackPoints.map((p) => p.z);
-  const colorValues = trackPoints.map((p) => (colorBy === 'speed' ? p.speed : p.gForce) ?? 0);
-
-  const colorscale: [number, string][] =
-    colorBy === 'speed'
-      ? [[0, '#1e3a5f'], [0.5, '#4ade80'], [1, '#f97316']]
-      : [[0, '#1e3a5f'], [0.5, '#22d3ee'], [1, '#f87171']];
-
-  const trackTrace: Plotly.Data = {
-    type: 'scatter3d',
-    mode: 'lines',
-    x: xs, y: ys, z: zs,
-    line: { width: 4, color: colorValues, colorscale } as unknown as Plotly.ScatterLine,
-  };
-
-  const markerTrace: Plotly.Data = {
-    type: 'scatter3d',
-    mode: 'markers',
-    x: [xs[0]], y: [ys[0]], z: [zs[0]],
-    marker: { size: 10, color: '#f87171' },
-  };
-
   useEffect(() => {
     if (!divRef.current || !trackPoints.length) return;
     
+    const xs = trackPoints.map((p) => p.x);
+    const ys = trackPoints.map((p) => p.y);
+    const zs = trackPoints.map((p) => p.z);
+    const colorValues = trackPoints.map((p) => (colorBy === 'speed' ? p.speed : p.gForce) ?? 0);
+
+    const colorscale: [number, string][] =
+      colorBy === 'speed'
+        ? [[0, '#1e3a5f'], [0.5, '#4ade80'], [1, '#f97316']]
+        : [[0, '#1e3a5f'], [0.5, '#22d3ee'], [1, '#f87171']];
+
+    const trackTrace = {
+      type: 'scatter3d',
+      mode: 'lines',
+      x: xs, y: ys, z: zs,
+      line: { width: 4, color: colorValues, colorscale },
+    };
+
+    const markerTrace = {
+      type: 'scatter3d',
+      mode: 'markers',
+      x: [xs[0]], y: [ys[0]], z: [zs[0]],
+      marker: { size: 10, color: '#f87171' },
+    };
+
     Plotly.react(
       divRef.current,
       [trackTrace, markerTrace],
@@ -108,7 +100,17 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight }: Prop
       },
       { displayModeBar: false, responsive: true, scrollZoom: true }
     );
-  }, [trackTrace, markerTrace]);
+  }, [trackPoints, colorBy]);
+
+  if (!trackPoints.length) {
+    return (
+      <div className="flex items-center justify-center text-white/30 text-sm" style={{ height: plotHeight }}>
+        No GPS track data — requires Location.csv or WatchLocation.csv
+      </div>
+    );
+  }
+
+
 
   return (
     <div style={{ width: '100%', height: plotHeight }}>
