@@ -101,6 +101,11 @@ export function UploadPanel() {
         v.src = videoUrl;
       });
 
+      // A freshly loaded video is unrelated to any prior project, so clear any
+      // stale alignment (sync offset / trim) inherited from the persisted slice.
+      const playback = usePlaybackStore.getState();
+      playback.setSyncOffset(0);
+      playback.setTrim(0, videoDuration);
       setPlaybackDuration(videoDuration);
 
       const data = await runPipeline(

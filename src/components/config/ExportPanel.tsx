@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useVideoExport } from '@/hooks/useVideoExport';
+import { usePlaybackStore } from '@/stores/usePlaybackStore';
 
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -11,7 +12,8 @@ interface Props {
 
 export function ExportPanel({ videoRef }: Props) {
   const [fps, setFps] = useState('30');
-  const { status, progress, downloadUrl, startExport, cancelExport } = useVideoExport({ videoRef, syncOffset: 0 });
+  const syncOffset = usePlaybackStore((s) => s.syncOffset);
+  const { status, progress, downloadUrl, startExport, cancelExport } = useVideoExport({ videoRef, syncOffset });
 
   return (
     <div className="space-y-6">
