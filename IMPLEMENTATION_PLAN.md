@@ -99,25 +99,25 @@ smaller; 3D track still renders after the Plotly refactor.
 
 ## Phase 4 — Code health & safety net
 
-- [ ] **TS strict mode** — `tsconfig.json` has no strict flags. Enable `"strict": true`
+- [x] **TS strict mode** — `tsconfig.json` has no strict flags. Enable `"strict": true`
   (start with `strictNullChecks` + `noImplicitAny`). Introduce a typed `RawRow`
   accessor to replace the `as number ?? 0` cast pattern in `metrics.ts` /
   `sensor-fusion.ts`.
-- [ ] **ESLint + Prettier** — none today; `lint` is just `tsc --noEmit`. Add `eslint`,
+- [x] **ESLint + Prettier** — none today; `lint` is just `tsc --noEmit`. Add `eslint`,
   `@typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`; real
   `lint` script.
-- [ ] **Unit tests (Vitest)** — cover pure/heuristic code first: `quaternion.ts`,
+- [x] **Unit tests (Vitest)** — cover pure/heuristic code first: `quaternion.ts`,
   `csv-parser.ts` (nanosecond per-row detection, dedup), `metrics.ts`, and
   characterization tests around `fuseSensors` **before** decomposing it.
-- [ ] **Decompose `fuseSensors`** (336-line function, `sensor-fusion.ts:253`) into
+- [x] **Decompose `fuseSensors`** (336-line function, `sensor-fusion.ts:253`) into
   named stages; lift magic constants into a named config object. Do after tests exist.
-- [ ] **Consolidate duplication** — one shared binary-search interpolator (`interp` +
+- [x] **Consolidate duplication** — one shared binary-search interpolator (`interp` +
   `altAtTime` + `interpBaroVz`); one lat/lon projection; one MPH constant.
-- [ ] **Reconcile stale docs** — `CLAUDE.md` documents a Plotly `buffer` /
+- [x] **Reconcile stale docs** — `CLAUDE.md` documents a Plotly `buffer` /
   `vite-plugin-node-polyfills` setup that is NOT in the real `vite.config.ts` and
   would reintroduce the blank-screen bug if followed. `.claude/context/*` updated in
   this pass; keep them current.
-- [ ] **Housekeeping** — remove `shadcn` CLI from `dependencies` (unused); move
+- [x] **Housekeeping** — remove `shadcn` CLI from `dependencies` (unused); move
   `vite`/`@vitejs/plugin-react`/`@types/papaparse` to `devDependencies`; add explicit
   `@types/react`/`@types/react-dom`; delete vestigial AI-Studio `.env.example` +
   `metadata.json`; add favicon/meta description/theme-color to `index.html`; stop

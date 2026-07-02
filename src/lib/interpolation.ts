@@ -7,7 +7,7 @@ import type {
 import type { FusedPoint } from './sensor-fusion';
 
 // Linear interpolation between two sorted arrays at a given time t
-function interp(
+export function interp(
   arr: Array<{ t: number }>,
   t: number,
   getValue: (p: { t: number }) => number | null,
