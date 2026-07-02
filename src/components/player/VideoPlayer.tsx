@@ -19,6 +19,7 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
     if (!video) return;
 
     const onTime = () => {
+      const { trimStart, trimEnd } = usePlaybackStore.getState();
       const currentTrimEnd = trimEnd || video.duration;
       if (video.currentTime >= currentTrimEnd) {
         video.pause();
