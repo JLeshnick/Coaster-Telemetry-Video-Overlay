@@ -52,7 +52,7 @@ export function AppShell() {
 
               {/* Left: Sync panel */}
               {step === 'sync' && (
-                <div className="w-80 shrink-0 border-r border-white/10 flex flex-col">
+                <div className="w-[400px] shrink-0 border-r border-white/10 flex flex-col">
                   <div className="flex items-center justify-between px-4 pt-4 pb-2">
                     <h2 className="text-sm font-semibold text-white/80">Sync Telemetry</h2>
                     <Button
@@ -132,7 +132,7 @@ export function AppShell() {
 
               {/* Right: Config panels (play step only) */}
               {step === 'play' && (
-                <div className="w-72 shrink-0 border-l border-white/10 flex flex-col">
+                <div className="w-[420px] shrink-0 border-l border-white/10 flex flex-col">
                   <div className="flex items-center justify-between px-3 pt-2 pb-1">
                     <Button
                       size="sm"
