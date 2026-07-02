@@ -177,7 +177,7 @@ export function PlaybackControls({ videoRef }: Props) {
         </div>
 
         <span className="text-xs text-white/60 font-mono tabular-nums">
-          {formatTime(currentTime)} / {formatTime(duration)}
+          {formatTime(isTrimming ? currentTime : Math.max(0, currentTime - trimStart))} / {formatTime(isTrimming ? duration : Math.max(0, currentTrimEnd - trimStart))}
         </span>
 
         <div className="flex items-center gap-2">
