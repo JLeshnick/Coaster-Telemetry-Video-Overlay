@@ -1,6 +1,7 @@
 import { rotateVec3, quatConjugate, quatNormalize, slerp } from './quaternion';
 import type { Quat, Vec3 } from './quaternion';
 import type { RawRow } from './types';
+import { getRowNumber } from './row-utils';
 
 export interface FusedPoint {
   t: number;
@@ -34,6 +35,8 @@ interface GPSFix {
   lat: number;
   lon: number;
   accuracy: number;
+  localX?: number;
+  localY?: number;
 }
 
 const MPS_TO_MPH = 2.23694;
@@ -41,11 +44,11 @@ const MAX_SPEED_MPS = 67; // ~150 mph sanity cap
 const G = 9.81;
 
 function extractQuat(row: RawRow): Quat | null {
-  const w = row.qw as number | undefined;
-  const x = row.qx as number | undefined;
-  const y = row.qy as number | undefined;
-  const z = row.qz as number | undefined;
-  if (w === undefined || x === undefined || y === undefined || z === undefined) return null;
+  const w = row.qw;
+  const x = row.qx;
+  const y = row.qy;
+  const z = row.qz;
+  if (typeof w !== 'number' || typeof x !== 'number' || typeof y !== 'number' || typeof z !== 'number') return null;
   if (!isFinite(w) || !isFinite(x) || !isFinite(y) || !isFinite(z)) return null;
   const mag = Math.sqrt(w * w + x * x + y * y + z * z);
   if (mag < 0.9 || mag > 1.1) return null;
@@ -54,24 +57,24 @@ function extractQuat(row: RawRow): Quat | null {
 
 function extractAccel(row: RawRow): Vec3 {
   return {
-    x: (row.x as number) ?? 0,
-    y: (row.y as number) ?? 0,
-    z: (row.z as number) ?? 0,
+    x: getRowNumber(row, 'x'),
+    y: getRowNumber(row, 'y'),
+    z: getRowNumber(row, 'z'),
   };
 }
 
 function extractGPSFixes(rows: RawRow[]): GPSFix[] {
   const fixes: GPSFix[] = [];
   for (const r of rows) {
-    const speed = r.speed as number ?? -1;
+    const speed = getRowNumber(r, 'speed', -1);
     if (speed < 0) continue;
     fixes.push({
       t: r.seconds_elapsed,
       speed,
-      bearing: (r.bearing as number) ?? 0,
-      lat: (r.latitude as number) ?? 0,
-      lon: (r.longitude as number) ?? 0,
-      accuracy: (r.h_accuracy as number) ?? (r.horizontal_accuracy as number) ?? 10,
+      bearing: getRowNumber(r, 'bearing'),
+      lat: getRowNumber(r, 'latitude'),
+      lon: getRowNumber(r, 'longitude'),
+      accuracy: getRowNumber(r, 'h_accuracy') || getRowNumber(r, 'horizontal_accuracy', 10),
     });
   }
   return fixes.sort((a, b) => a.t - b.t);
@@ -81,11 +84,11 @@ function computeBaroVerticalVelocity(sortedBaro: RawRow[]): { t: number; vz: num
   if (sortedBaro.length < 5) return [];
   const result: { t: number; vz: number }[] = [];
 
-  for (let i = 2; i < sorted.length - 2; i++) {
-    const dt = sorted[i + 2].seconds_elapsed - sorted[i - 2].seconds_elapsed;
+  for (let i = 2; i < sortedBaro.length - 2; i++) {
+    const dt = sortedBaro[i + 2].seconds_elapsed - sortedBaro[i - 2].seconds_elapsed;
     if (dt < 0.001) continue;
-    const alt2 = (sortedBaro[i + 2].relative_altitude as number) ?? (sortedBaro[i + 2].relativeAltitude as number) ?? 0;
-    const alt0 = (sortedBaro[i - 2].relative_altitude as number) ?? (sortedBaro[i - 2].relativeAltitude as number) ?? 0;
+    const alt2 = getRowNumber(sortedBaro[i + 2], 'relative_altitude') || getRowNumber(sortedBaro[i + 2], 'relativeAltitude');
+    const alt0 = getRowNumber(sortedBaro[i - 2], 'relative_altitude') || getRowNumber(sortedBaro[i - 2], 'relativeAltitude');
     result.push({
       t: sortedBaro[i].seconds_elapsed,
       vz: (alt2 - alt0) / dt,
@@ -97,7 +100,7 @@ function computeBaroVerticalVelocity(sortedBaro: RawRow[]): { t: number; vz: num
 function computeEnergyCeiling(sortedBaro: RawRow[]): { peakAlt: number; altAtTime: (t: number) => number } {
   if (sortedBaro.length < 3) return { peakAlt: 0, altAtTime: () => 0 };
   const altitudes = sortedBaro.map(
-    (r) => (r.relative_altitude as number) ?? (r.relativeAltitude as number) ?? 0,
+    (r) => getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude'),
   );
   const times = sortedBaro.map((r) => r.seconds_elapsed);
   const peakAlt = Math.max(...altitudes);
@@ -281,8 +284,8 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
   // Time of peak altitude (start of ride after lift)
   const peakAltTime = sortedBaro.length > 0
     ? sortedBaro.reduce((best, r) => {
-        const alt = (r.relative_altitude as number) ?? (r.relativeAltitude as number) ?? 0;
-        const bestAlt = (best.relative_altitude as number) ?? (best.relativeAltitude as number) ?? 0;
+        const alt = getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude');
+        const bestAlt = getRowNumber(best, 'relative_altitude') || getRowNumber(best, 'relativeAltitude');
         return alt > bestAlt ? r : best;
       }).seconds_elapsed
     : startT;
@@ -304,7 +307,7 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
   // Running bias correction
   let runningBiasX = bias.x;
   let runningBiasY = bias.y;
-  let runningBiasZ = bias.z;
+  const runningBiasZ = bias.z;
   let peakCorrectedSpeed = 0;
   let peakCorrectedTime = startT;
 
@@ -317,9 +320,9 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
     const originLat = firstFix.lat;
     const originLon = firstFix.lon;
     for (const fix of gpsFixes) {
-      (fix as GPSFix & { localX?: number; localY?: number }).localX =
+      fix.localX =
         ((fix.lon - originLon) * (Math.PI / 180)) * Math.cos(originLat * (Math.PI / 180)) * R;
-      (fix as GPSFix & { localX?: number; localY?: number }).localY =
+      fix.localY =
         ((fix.lat - originLat) * (Math.PI / 180)) * R;
     }
   }
@@ -449,10 +452,10 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
           (b) => b.seconds_elapsed > t - 3 && b.seconds_elapsed <= t,
         );
         if (recentBaro.length >= 2) {
-          const altStart = recentBaro[0].relative_altitude as number ??
-            recentBaro[0].relativeAltitude as number ?? 0;
-          const altEnd = recentBaro[recentBaro.length - 1].relative_altitude as number ??
-            recentBaro[recentBaro.length - 1].relativeAltitude as number ?? 0;
+          const altStart = getRowNumber(recentBaro[0], 'relative_altitude') ||
+            getRowNumber(recentBaro[0], 'relativeAltitude');
+          const altEnd = getRowNumber(recentBaro[recentBaro.length - 1], 'relative_altitude') ||
+            getRowNumber(recentBaro[recentBaro.length - 1], 'relativeAltitude');
           altitudeDropping = altEnd < altStart - 0.5;
         }
       }
@@ -526,11 +529,10 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       }
 
       // Position correction
-      const fixWithLocal = currentFix as GPSFix & { localX?: number; localY?: number };
-      if (fixWithLocal.localX !== undefined && fixWithLocal.localY !== undefined) {
+      if (currentFix.localX !== undefined && currentFix.localY !== undefined) {
         const posAlpha = alpha * 0.3;
-        posX += posAlpha * (fixWithLocal.localX - posX);
-        posY += posAlpha * (fixWithLocal.localY - posY);
+        posX += posAlpha * (currentFix.localX - posX);
+        posY += posAlpha * (currentFix.localY - posY);
       }
     }
 

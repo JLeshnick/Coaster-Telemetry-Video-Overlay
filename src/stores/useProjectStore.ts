@@ -34,22 +34,22 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   processingProgress: 0,
   error: null,
 
-  setProjectName: (name) => set({ projectName: name }),
-  setVideoFile: (file) => {
+  setProjectName: (name: string | null) => set({ projectName: name }),
+  setVideoFile: (file: File) => {
     const prev = get().videoUrl;
     if (prev) URL.revokeObjectURL(prev);
     const url = URL.createObjectURL(file);
     set({ videoFile: file, videoUrl: url, error: null });
   },
 
-  setVideoHandle: (handle) => set({ videoHandle: handle }),
-  setDataDirHandle: (handle) => set({ dataDirHandle: handle }),
-  setDetectedFiles: (files) => set({ detectedFiles: files }),
+  setVideoHandle: (handle: any) => set({ videoHandle: handle }),
+  setDataDirHandle: (handle: any) => set({ dataDirHandle: handle }),
+  setDetectedFiles: (files: DetectedFile[]) => set({ detectedFiles: files }),
 
-  setProcessing: (isProcessing, processingProgress = 0) =>
+  setProcessing: (isProcessing: boolean, processingProgress = 0) =>
     set({ isProcessing, processingProgress }),
 
-  setError: (error) => set({ error }),
+  setError: (error: string | null) => set({ error }),
 
   reset: () => {
     const { videoUrl } = get();
@@ -66,6 +66,6 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     });
   },
 
-  getFile: (sensor) =>
+  getFile: (sensor: SensorType) =>
     get().detectedFiles.find((d) => d.sensor === sensor)?.file,
 }));

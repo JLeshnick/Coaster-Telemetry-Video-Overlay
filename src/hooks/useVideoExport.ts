@@ -94,7 +94,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportStart = trimStart || 0;
       const exportEnd = trimEnd || videoDuration;
       const totalFrames = Math.floor((exportEnd - exportStart) * fps);
-      let currentFrame = 0;
 
       // Deterministic wait for seek
       const seekVideo = (time: number) => {
@@ -108,8 +107,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         const ffmpeg = await loadFFmpeg();
         // create a video src file
         await ffmpeg.writeFile('input.mov', await fetchFile(video.src));
-        
-        let framesEncoded = 0;
         
         // Write raw frames to ffmpeg
         // For OOM prevention, we should pipe images, but ffmpeg.wasm uses a virtual file system.
@@ -204,7 +201,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         ffmpeg.deleteFile('output.mp4');
         ffmpeg.deleteFile('input.mov');
         for (let i = 0; i < totalFrames; i++) {
-           try { ffmpeg.deleteFile(`frame_${i}.jpg`); } catch(e){}
+           try { ffmpeg.deleteFile(`frame_${i}.jpg`); } catch { /* ignore */ }
         }
 
       } else {
@@ -297,7 +294,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     } catch (err) {
       console.error('Export failed', err);
       if (writableStream) {
-         try { await writableStream.abort(); } catch(e) {}
+         try { await writableStream.abort(); } catch { /* ignore */ }
       }
       setStatus('error');
     }

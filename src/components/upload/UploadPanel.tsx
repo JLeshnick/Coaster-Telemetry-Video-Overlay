@@ -191,7 +191,7 @@ export function UploadPanel() {
           type="file"
           accept=".csv"
           multiple
-          // @ts-ignore - webkitdirectory is non-standard
+          // @ts-expect-error - webkitdirectory is non-standard
           webkitdirectory=""
           className="hidden"
           onChange={(e) => handleFallbackDataChange(e.target.files)}
