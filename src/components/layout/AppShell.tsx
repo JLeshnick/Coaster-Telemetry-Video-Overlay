@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 import { Header } from './Header';
 import { StatusBar } from './StatusBar';
@@ -190,33 +191,29 @@ export function AppShell() {
 
         {step !== 'start' && <StatusBar />}
 
-        {/* === 3D Track full-screen modal === */}
-        {trackModalOpen && (
-          <div
-            className="fixed inset-0 z-50 flex flex-col"
-            style={{ background: 'var(--t-bg)' }}
-          >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-              <div className="flex items-center gap-2">
+        <Dialog open={trackModalOpen} onOpenChange={(open) => !open && setTrackModalOpen(false)}>
+          <DialogContent className="fixed inset-0 z-50 flex flex-col w-full max-w-none rounded-none border-none p-0" style={{ background: 'var(--t-bg)' }} showCloseButton={false}>
+            <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-white/10 shrink-0 sm:text-left">
+              <DialogTitle className="flex items-center gap-2 text-white font-semibold text-base">
                 <Map className="w-4 h-4" style={{ color: 'var(--t-secondary)' }} />
-                <span className="font-semibold">3D Track Map</span>
+                <span>3D Track Map</span>
                 {trackPoints.length > 0 && (
-                  <span className="text-xs text-white/30">{trackPoints.length} GPS points</span>
+                  <span className="text-xs text-white/30 font-normal">{trackPoints.length} GPS points</span>
                 )}
-              </div>
+              </DialogTitle>
               <Button
                 variant="ghost" size="sm"
-                className="text-white/60 hover:text-white gap-1"
+                className="text-white/60 hover:text-white gap-1 h-8 px-2"
                 onClick={() => setTrackModalOpen(false)}
               >
                 <X className="w-4 h-4" /> Close
               </Button>
-            </div>
+            </DialogHeader>
             <div className="flex-1 min-h-0 p-2">
               <TrackControls fullHeight />
             </div>
-          </div>
-        )}
+          </DialogContent>
+        </Dialog>
       </div>
     </TooltipProvider>
   );

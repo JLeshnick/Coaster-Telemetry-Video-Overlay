@@ -159,19 +159,19 @@ export function PlaybackControls({ videoRef }: Props) {
       {/* Controls row */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seek(-5)} title="Back 5s">
+          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seek(-5)} aria-label="Seek back 5 seconds" title="Back 5s">
             <SkipBack className="w-4 h-4" />
           </Button>
-          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seekFrame('prev')} title="Previous Frame">
+          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seekFrame('prev')} aria-label="Previous frame" title="Previous Frame">
             <ChevronLeft className="w-5 h-5" />
           </Button>
-          <Button variant="ghost" size="icon" className="w-9 h-9 text-white" onClick={toggle}>
+          <Button variant="ghost" size="icon" className="w-9 h-9 text-white" onClick={toggle} aria-label={isPlaying ? "Pause video" : "Play video"}>
             {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
           </Button>
-          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seekFrame('next')} title="Next Frame">
+          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seekFrame('next')} aria-label="Next frame" title="Next Frame">
             <ChevronRight className="w-5 h-5" />
           </Button>
-          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seek(5)} title="Forward 5s">
+          <Button variant="ghost" size="icon" className="w-8 h-8 text-white/70" onClick={() => seek(5)} aria-label="Seek forward 5 seconds" title="Forward 5s">
             <SkipForward className="w-4 h-4" />
           </Button>
         </div>
@@ -191,6 +191,7 @@ export function PlaybackControls({ videoRef }: Props) {
                 : "text-white/70 hover:text-white hover:bg-white/5"
             )}
             onClick={toggleTrimMode}
+            aria-label="Toggle trim mode"
             title="Toggle Trim Mode"
           >
             <Scissors className="w-4 h-4" />

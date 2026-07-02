@@ -59,6 +59,22 @@ export function PointSyncTool({ videoRef }: { videoRef: React.RefObject<HTMLVide
     }
   }, [videoAnchor, clickedDataTime, setSyncOffset]);
 
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!chartData.length) return;
+    const minT = chartData[0].t;
+    const maxT = chartData[chartData.length - 1].t;
+    const current = clickedDataTime ?? minT;
+    const step = 0.5; // 0.5s step size
+    
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setClickedDataTime(Math.min(maxT, current + step));
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setClickedDataTime(Math.max(minT, current - step));
+    }
+  }, [chartData, clickedDataTime]);
+
   const metric = METRIC_OPTIONS.find((m) => m.key === selectedMetric)!;
   const canApply = videoAnchor !== null && clickedDataTime !== null;
   const previewOffset = canApply ? videoAnchor! - clickedDataTime! : null;
@@ -125,8 +141,16 @@ export function PointSyncTool({ videoRef }: { videoRef: React.RefObject<HTMLVide
         {/* Clickable chart — uses direct div onClick, not Recharts onClick */}
         <div
           ref={containerRef}
-          className="h-36 bg-white/5 rounded cursor-crosshair select-none relative"
+          tabIndex={0}
+          role="slider"
+          aria-label="Telemetry timeline chart"
+          aria-valuemin={chartData[0]?.t ?? 0}
+          aria-valuemax={chartData[chartData.length - 1]?.t ?? 0}
+          aria-valuenow={clickedDataTime ?? undefined}
+          aria-valuetext={clickedDataTime !== null ? `${clickedDataTime.toFixed(1)}s` : 'Not selected'}
+          className="h-36 bg-white/5 rounded cursor-crosshair select-none relative focus:outline-none focus:ring-1 focus:ring-[var(--t-primary)]/50"
           onClick={handleChartClick}
+          onKeyDown={handleKeyDown}
         >
           {/* Visual click indicator line */}
           {clickedDataTime !== null && chartData.length > 0 && (() => {
