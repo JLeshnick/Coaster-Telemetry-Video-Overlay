@@ -35,7 +35,27 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
   const loadFFmpeg = async () => {
     if (ffmpegRef.current) return ffmpegRef.current;
     const ffmpeg = new FFmpeg();
-    await ffmpeg.load();
+    ffmpeg.on('log', ({ message }) => console.log('[ffmpeg]', message));
+
+    // Check if SharedArrayBuffer is available (requires COOP/COEP headers)
+    const hasSharedArrayBuffer = typeof SharedArrayBuffer !== 'undefined';
+
+    if (hasSharedArrayBuffer) {
+      // Multi-threaded core (faster, requires SharedArrayBuffer / cross-origin isolation)
+      await ffmpeg.load({
+        coreURL: '/node_modules/@ffmpeg/core-mt/dist/umd/ffmpeg-core.js',
+        wasmURL: '/node_modules/@ffmpeg/core-mt/dist/umd/ffmpeg-core.wasm',
+        workerURL: '/node_modules/@ffmpeg/core-mt/dist/umd/ffmpeg-core.worker.js',
+      });
+    } else {
+      // Single-threaded fallback
+      console.warn('[ffmpeg] SharedArrayBuffer not available, using single-threaded core. Add COOP/COEP headers to vite.config.ts for better performance.');
+      await ffmpeg.load({
+        coreURL: '/node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.js',
+        wasmURL: '/node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.wasm',
+      });
+    }
+
     ffmpegRef.current = ffmpeg;
     return ffmpeg;
   };
@@ -115,9 +135,11 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         // Wait, standard ffmpeg.wasm doesn't easily support stdin streaming in JS without careful chunking.
         // Let's write frames as %d.jpg
         
-        ffmpeg.on('progress', ({ progress: p }) => {
-           // We'll manage progress manually for frame extraction, this is for encoding
-        });
+        // Track encoding progress (maps 50-100% of the progress bar)
+        const encodingProgressHandler = ({ progress: p }: { progress: number }) => {
+          setProgress(50 + Math.round(p * 50));
+        };
+        ffmpeg.on('progress', encodingProgressHandler);
 
         for (let i = 0; i < totalFrames; i++) {
           if (abortRef.current) break;
@@ -185,6 +207,8 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           '-shortest',
           'output.mp4'
         ]);
+
+        ffmpeg.off('progress', encodingProgressHandler);
 
         const data = await ffmpeg.readFile('output.mp4');
         const mp4Blob = new Blob([(data as Uint8Array).buffer], { type: 'video/mp4' });
