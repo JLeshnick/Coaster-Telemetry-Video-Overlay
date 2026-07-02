@@ -11,6 +11,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { detectFiles } from '@/lib/file-detection';
 import { runPipeline } from '@/lib/data-pipeline';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 interface Props {
   isOpen: boolean;
@@ -21,6 +22,8 @@ interface Props {
 export function ProjectModal({ isOpen, onClose, mode }: Props) {
   const [projects, setProjects] = useState<ProjectData[]>([]);
   const [saveName, setSaveName] = useState('');
+  const [loadErrorMsg, setLoadErrorMsg] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -28,8 +31,6 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       setSaveName('');
     }
   }, [isOpen]);
-
-  if (!isOpen) return null;
 
   const handleSave = async () => {
     if (!saveName.trim()) return;
@@ -104,7 +105,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       onClose();
     } catch (e) {
       console.error(e);
-      alert('Failed to load project files. They may have been moved or deleted. Please re-upload them in the load screen.');
+      setLoadErrorMsg('Failed to load project files. They may have been moved or deleted. Please re-upload them in the load screen.');
       // Still load HUD state even if files fail
       pStore.setProjectName(p.name);
       localStorage.setItem('hud-storage', p.hudState);
@@ -116,29 +117,35 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     }
   };
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
+  const handleDeleteClick = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    if (window.confirm('Are you sure you want to delete this project?')) {
-      await deleteProject(id);
+    setDeleteConfirmId(id);
+  };
+
+  const triggerDelete = async () => {
+    if (deleteConfirmId) {
+      await deleteProject(deleteConfirmId);
       const updated = await loadProjects();
       setProjects(updated);
+      setDeleteConfirmId(null);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-          <div className="flex items-center gap-2 text-white">
-            {mode === 'save' ? <Save className="w-4 h-4 text-purple-400" /> : <FolderOpen className="w-4 h-4 text-blue-400" />}
-            <span className="font-semibold">{mode === 'save' ? 'Save Project' : 'Load Project'}</span>
-          </div>
-          <Button variant="ghost" size="sm" className="text-white/60 hover:text-white h-7 w-7 p-0" onClick={onClose}>
-            <X className="w-4 h-4" />
-          </Button>
-        </div>
+    <>
+      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="w-full max-w-md bg-[#1a1a1a] border-white/10 rounded-xl shadow-2xl p-0 overflow-hidden flex flex-col" showCloseButton={false}>
+          <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+            <DialogTitle className="flex items-center gap-2 text-white text-base font-semibold">
+              {mode === 'save' ? <Save className="w-4 h-4 text-purple-400" /> : <FolderOpen className="w-4 h-4 text-blue-400" />}
+              <span>{mode === 'save' ? 'Save Project' : 'Load Project'}</span>
+            </DialogTitle>
+            <Button variant="ghost" size="sm" className="text-white/60 hover:text-white h-7 w-7 p-0" onClick={onClose}>
+              <X className="w-4 h-4" />
+            </Button>
+          </DialogHeader>
 
-        <div className="p-4 flex-1 overflow-hidden flex flex-col">
+          <div className="p-4 flex-1 overflow-hidden flex flex-col">
           {mode === 'save' && (
             <div className="mb-4 flex gap-2">
               <input 
@@ -179,11 +186,11 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
                             Load
                           </Button>
                         )}
-                        <Button 
+                         <Button 
                           size="sm" 
                           variant="ghost" 
                           className="h-7 w-7 p-0 text-white/30 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={(e) => handleDelete(e, p.id)}
+                          onClick={(e) => handleDeleteClick(e, p.id)}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
@@ -195,7 +202,46 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
             </ScrollArea>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={deleteConfirmId !== null} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
+      <DialogContent className="bg-[#1a1a1a] border-white/10 text-white max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Delete Project?</DialogTitle>
+          <DialogDescription className="text-white/60 text-sm mt-1">
+            Are you sure you want to delete this project? This action cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex justify-end gap-2 mt-4">
+          <Button variant="outline" onClick={() => setDeleteConfirmId(null)} className="border-white/10 text-white hover:bg-white/5">
+            Cancel
+          </Button>
+          <Button onClick={triggerDelete} className="bg-red-600 hover:bg-red-500 text-white">
+            Delete
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={loadErrorMsg !== null} onOpenChange={(open) => !open && setLoadErrorMsg(null)}>
+      <DialogContent className="bg-[#1a1a1a] border-white/10 text-white max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-red-400">
+            <AlertCircle className="w-5 h-5" />
+            <span>Load Failed</span>
+          </DialogTitle>
+          <DialogDescription className="text-white/70 text-sm mt-2">
+            {loadErrorMsg}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex justify-end mt-4">
+          <Button onClick={() => setLoadErrorMsg(null)} className="bg-purple-600 hover:bg-purple-500 text-white">
+            OK
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  </>
   );
 }

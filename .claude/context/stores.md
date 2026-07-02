@@ -2,6 +2,14 @@
 
 All state lives in Zustand stores at `src/stores/`. There are 6 stores.
 
+> **⚠️ Some fields have grown since this was written.** Current highlights not fully
+> captured below: `useUIStore` adds `step: 'start'|'upload'|'sync'|'design'|'export'`
+> and `chartHeight`; `usePlaybackStore` adds `trimStart`/`trimEnd`/`isTrimming` and
+> **persists** `syncOffset`+trim to `localStorage` (`playback-storage`); `useHUDStore`
+> adds `layoutMode` (`docked`/`freeform`/`grid`), `canvasWidth/Height/BgColor`,
+> `valueAnimation`, and persists to `hud-storage`. See **[workflow.md](workflow.md)**
+> for how these persist and interact with the IndexedDB project layer.
+
 ## Why Zustand?
 
 - Non-reactive reads: `useXxxStore.getState()` reads state without subscribing (used in RAF loops)

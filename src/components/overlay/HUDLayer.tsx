@@ -13,6 +13,7 @@ import { SpeedBar } from './SpeedBar';
 import { TrackOverlay } from './TrackOverlay';
 import { PlotOverlay } from './PlotOverlay';
 import { cn, getAutoMax } from '@/lib/utils';
+import { useWidgetInteraction } from '@/hooks/useWidgetInteraction';
 
 function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number | null {
   if (!frame) return null;
@@ -22,14 +23,24 @@ function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number
 const HUD_FPS = 60;
 const ANCHOR_KEYS = Object.keys(ANCHOR_POSITIONS) as WidgetAnchor[];
 
-export function HUDLayer() {
+interface Props {
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+}
+
+export function HUDLayer({ videoRef }: Props) {
   const { widgets, valueAnimation, layoutMode, canvasWidth, canvasHeight } = useHUDStore();
   const { getFrame, getInterpolatedFrame, timeline } = useTelemetryStore();
+  const isPlaying = usePlaybackStore((s) => s.isPlaying);
   const [tick, setTick] = useState(0);
   const rafRef = useRef<number>(0);
   const lastTickRef = useRef<number>(0);
 
   useEffect(() => {
+    if (!isPlaying) {
+       // Force one re-render when paused to catch seek events if necessary,
+       // or we can rely on something else. Actually seeking also updates currentTime in store.
+       return;
+    }
     const loop = (ts: number) => {
       if (ts - lastTickRef.current >= 1000 / HUD_FPS) {
         lastTickRef.current = ts;
@@ -39,10 +50,11 @@ export function HUDLayer() {
     };
     rafRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafRef.current);
-  }, []);
+  }, [isPlaying]);
 
-  const video = document.querySelector('video');
-  const activeTime = video ? video.currentTime : usePlaybackStore.getState().currentTime;
+  const storeCurrentTime = usePlaybackStore((s) => s.currentTime);
+  const video = videoRef.current;
+  const activeTime = isPlaying && video ? video.currentTime : storeCurrentTime;
   const syncOffset = usePlaybackStore((s) => s.syncOffset);
   const telemetryTime = Math.max(0, activeTime - syncOffset);
   const frame = getInterpolatedFrame(telemetryTime);
@@ -68,58 +80,10 @@ export function HUDLayer() {
   };
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const dragContextRef = useRef({ offsetX: 0, offsetY: 0, startW: 100, startH: 100, aspect: 1 });
-  const [dragTarget, setDragTarget] = useState<string | null>(null);
-  const [resizeTarget, setResizeTarget] = useState<string | null>(null);
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (layoutMode === 'docked' || !containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const xPct = (e.clientX - rect.left) / rect.width;
-    const yPct = (e.clientY - rect.top) / rect.height;
-    
-    if (dragTarget) {
-      let x = (xPct * canvasWidth) + dragContextRef.current.offsetX;
-      let y = (yPct * canvasHeight) + dragContextRef.current.offsetY;
-      if (layoutMode === 'grid') {
-        x = Math.round(x / 40) * 40;
-        y = Math.round(y / 40) * 40;
-      }
-      useHUDStore.getState().updateWidget(dragTarget, {
-        x: Math.round(x),
-        y: Math.round(y),
-      });
-    } else if (resizeTarget) {
-      const wStore = useHUDStore.getState();
-      const targetW = wStore.widgets.find(w => w.id === resizeTarget);
-      if (targetW) {
-         const mouseX = xPct * canvasWidth;
-         const mouseY = yPct * canvasHeight;
-         const widgetX = targetW.x ?? 0;
-         const widgetY = targetW.y ?? 0;
-         
-         let newW = (mouseX - widgetX + dragContextRef.current.offsetX) * 2;
-         let newH = (mouseY - widgetY + dragContextRef.current.offsetY) * 2;
-         
-         if (targetW.lockAspectRatio ?? true) {
-            newH = newW * dragContextRef.current.aspect;
-         }
-         
-         newW = Math.max(50, newW);
-         newH = Math.max(50, newH);
-         
-         wStore.updateWidget(resizeTarget, {
-            width: Math.round(newW),
-            height: Math.round(newH)
-         });
-      }
-    }
-  };
-
-  const handlePointerUp = () => {
-    setDragTarget(null);
-    setResizeTarget(null);
-  };
+  const {
+    dragTarget, setDragTarget, resizeTarget, setResizeTarget, dragContextRef,
+    handlePointerMove, handlePointerUp
+  } = useWidgetInteraction(containerRef);
 
   const renderWidget = (w: typeof widgets[0]) => {
     const def = METRICS[w.metric];
@@ -211,7 +175,7 @@ export function HUDLayer() {
           </div>
           {/* Resize handle */}
           <div 
-            className="absolute -bottom-3 -right-3 w-5 h-5 bg-purple-500/80 border border-white rounded-full cursor-nwse-resize opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-50"
+            className="absolute -bottom-3 -right-3 w-5 h-5 bg-[var(--t-primary)]/80 border border-white rounded-full cursor-nwse-resize opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-50"
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();

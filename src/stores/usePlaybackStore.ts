@@ -26,6 +26,7 @@ interface PlaybackState {
   setVideoAspectRatio: (ratio: number) => void;
   setTrim: (start: number, end: number) => void;
   setIsTrimming: (t: boolean) => void;
+  toggleTrimMode: (video: HTMLVideoElement | null) => void;
   reset: () => void;
 }
 
@@ -62,6 +63,19 @@ export const usePlaybackStore = create<PlaybackState>()(
       setVideoAspectRatio: (videoAspectRatio) => set({ videoAspectRatio }),
       setTrim: (trimStart, trimEnd) => set({ trimStart, trimEnd }),
       setIsTrimming: (isTrimming) => set({ isTrimming }),
+
+      toggleTrimMode: (video) => {
+        const nextVal = !get().isTrimming;
+        set({ isTrimming: nextVal });
+        if (!nextVal && video) {
+          const { trimStart, trimEnd, duration, currentTime } = get();
+          const limitEnd = trimEnd || duration;
+          if (currentTime < trimStart || currentTime > limitEnd) {
+            video.currentTime = trimStart;
+            set({ currentTime: trimStart });
+          }
+        }
+      },
 
       reset: () =>
         set((state) => ({ 

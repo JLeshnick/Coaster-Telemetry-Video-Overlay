@@ -33,10 +33,10 @@ export const useUIStore = create<UIState>((set) => ({
   showKeyboardHelp: false,
   chartHeight: 'md',
 
-  setStep: (step) => set({ step }),
-  setRightPanelTab: (rightPanelTab) => set({ rightPanelTab }),
-  setSyncPanelTab: (syncPanelTab) => set({ syncPanelTab }),
-  setFullscreen: (isFullscreen) => set({ isFullscreen }),
-  setShowKeyboardHelp: (showKeyboardHelp) => set({ showKeyboardHelp }),
-  setChartHeight: (chartHeight) => set({ chartHeight }),
+  setStep: (step: WorkflowStep) => set({ step }),
+  setRightPanelTab: (rightPanelTab: UIState['rightPanelTab']) => set({ rightPanelTab }),
+  setSyncPanelTab: (syncPanelTab: UIState['syncPanelTab']) => set({ syncPanelTab }),
+  setFullscreen: (isFullscreen: boolean) => set({ isFullscreen }),
+  setShowKeyboardHelp: (showKeyboardHelp: boolean) => set({ showKeyboardHelp }),
+  setChartHeight: (chartHeight: ChartHeight) => set({ chartHeight }),
 }));
