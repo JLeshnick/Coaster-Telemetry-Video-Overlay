@@ -68,7 +68,7 @@ export function HUDLayer() {
   };
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const dragOffsetRef = useRef({ x: 0, y: 0 });
+  const dragContextRef = useRef({ offsetX: 0, offsetY: 0, startW: 100, startH: 100, aspect: 1 });
   const [dragTarget, setDragTarget] = useState<string | null>(null);
   const [resizeTarget, setResizeTarget] = useState<string | null>(null);
 
@@ -79,8 +79,8 @@ export function HUDLayer() {
     const yPct = (e.clientY - rect.top) / rect.height;
     
     if (dragTarget) {
-      let x = (xPct * canvasWidth) + dragOffsetRef.current.x;
-      let y = (yPct * canvasHeight) + dragOffsetRef.current.y;
+      let x = (xPct * canvasWidth) + dragContextRef.current.offsetX;
+      let y = (yPct * canvasHeight) + dragContextRef.current.offsetY;
       if (layoutMode === 'grid') {
         x = Math.round(x / 40) * 40;
         y = Math.round(y / 40) * 40;
@@ -98,13 +98,11 @@ export function HUDLayer() {
          const widgetX = targetW.x ?? 0;
          const widgetY = targetW.y ?? 0;
          
-         // Use the initial mouse offset to prevent jumping
-         let newW = (mouseX - widgetX + dragOffsetRef.current.x) * 2;
-         let newH = (mouseY - widgetY + dragOffsetRef.current.y) * 2;
+         let newW = (mouseX - widgetX + dragContextRef.current.offsetX) * 2;
+         let newH = (mouseY - widgetY + dragContextRef.current.offsetY) * 2;
          
          if (targetW.lockAspectRatio ?? true) {
-            const aspect = (targetW.height ?? 100) / (targetW.width ?? 100);
-            newH = newW * aspect;
+            newH = newW * dragContextRef.current.aspect;
          }
          
          newW = Math.max(50, newW);
@@ -184,14 +182,22 @@ export function HUDLayer() {
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              e.currentTarget.setPointerCapture(e.pointerId);
               const rect = containerRef.current!.getBoundingClientRect();
               const mouseX = ((e.clientX - rect.left) / rect.width) * canvasWidth;
               const mouseY = ((e.clientY - rect.top) / rect.height) * canvasHeight;
-              dragOffsetRef.current = {
-                 x: (w.x ?? 0) - mouseX,
-                 y: (w.y ?? 0) - mouseY
+              dragContextRef.current = {
+                 offsetX: (w.x ?? 0) - mouseX,
+                 offsetY: (w.y ?? 0) - mouseY,
+                 startW: w.width ?? 100,
+                 startH: w.height ?? 100,
+                 aspect: 1
               };
               setDragTarget(w.id);
+            }}
+            onPointerUp={(e) => {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+              setDragTarget(null);
             }}
           >
             {child}
@@ -202,19 +208,29 @@ export function HUDLayer() {
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              e.currentTarget.setPointerCapture(e.pointerId);
               const rect = containerRef.current!.getBoundingClientRect();
               const mouseX = ((e.clientX - rect.left) / rect.width) * canvasWidth;
               const mouseY = ((e.clientY - rect.top) / rect.height) * canvasHeight;
               const widgetX = w.x ?? 0;
               const widgetY = w.y ?? 0;
+              const startW = w.width ?? 100;
+              const startH = w.height ?? 100;
               // To make resize not jump, calculate the offset from where they clicked relative to the natural edge
-              const currentEdgeX = widgetX + (w.width ?? 100) / 2;
-              const currentEdgeY = widgetY + (w.height ?? 100) / 2;
-              dragOffsetRef.current = {
-                 x: currentEdgeX - mouseX,
-                 y: currentEdgeY - mouseY
+              const currentEdgeX = widgetX + startW / 2;
+              const currentEdgeY = widgetY + startH / 2;
+              dragContextRef.current = {
+                 offsetX: currentEdgeX - mouseX,
+                 offsetY: currentEdgeY - mouseY,
+                 startW,
+                 startH,
+                 aspect: startH / startW
               };
               setResizeTarget(w.id);
+            }}
+            onPointerUp={(e) => {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+              setResizeTarget(null);
             }}
           >
             <div className="w-1.5 h-1.5 bg-white rounded-full pointer-events-none" />

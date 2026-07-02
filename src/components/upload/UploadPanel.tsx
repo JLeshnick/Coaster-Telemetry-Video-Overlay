@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Upload, Film, FolderOpen, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FileDetector } from './FileDetector';
@@ -8,6 +8,8 @@ import { useUIStore } from '@/stores/useUIStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { detectFiles, getMissingRequired } from '@/lib/file-detection';
 import { runPipeline } from '@/lib/data-pipeline';
+import { saveProject } from '@/lib/db';
+import { generateId } from '@/lib/utils';
 
 export function UploadPanel() {
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -76,8 +78,10 @@ export function UploadPanel() {
     setDetectedFiles(detected);
   }, [setDetectedFiles]);
 
+  const [projectName, setProjectName] = useState('');
+
   const handleProcess = useCallback(async () => {
-    if (!videoFile || !detectedFiles.length) return;
+    if (!videoFile || !detectedFiles.length || !projectName.trim()) return;
     const missing = getMissingRequired(detectedFiles);
     if (missing.length) {
       setError(`Missing required files: ${missing.join(', ')}`);
@@ -106,15 +110,32 @@ export function UploadPanel() {
       );
 
       setTelemetryData(data);
+      
+      const pStore = useProjectStore.getState();
+      pStore.setProjectName(projectName.trim());
+      
+      // Auto-save initial project
+      const hudState = localStorage.getItem('hud-storage') || '{}';
+      const playbackState = localStorage.getItem('playback-storage') || '{}';
+      await saveProject({
+        id: generateId(),
+        name: projectName.trim(),
+        updatedAt: Date.now(),
+        hudState,
+        playbackState,
+        videoHandle: pStore.videoHandle,
+        dataDirHandle: pStore.dataDirHandle
+      });
+
       setProcessing(false, 100);
       setStep('sync');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Processing failed');
       setProcessing(false, 0);
     }
-  }, [videoFile, detectedFiles, setProcessing, setError, setTelemetryData, setStep, setPlaybackDuration]);
+  }, [videoFile, detectedFiles, projectName, setProcessing, setError, setTelemetryData, setStep, setPlaybackDuration]);
 
-  const canProcess = videoFile && detectedFiles.length > 0 && !isProcessing;
+  const canProcess = videoFile && detectedFiles.length > 0 && !isProcessing && projectName.trim().length > 0;
 
   return (
     <div className="flex flex-col gap-6 p-6 max-w-xl mx-auto">
@@ -188,6 +209,17 @@ export function UploadPanel() {
 
       {/* File detection status */}
       {detectedFiles.length > 0 && <FileDetector detectedFiles={detectedFiles} />}
+
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium text-white/70 ml-1">Project Name <span className="text-red-400">*</span></label>
+        <input 
+          type="text" 
+          placeholder="e.g. Maverick POV" 
+          className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[var(--t-primary)] transition-colors"
+          value={projectName}
+          onChange={(e) => setProjectName(e.target.value)}
+        />
+      </div>
 
       {/* Error */}
       {error && (
