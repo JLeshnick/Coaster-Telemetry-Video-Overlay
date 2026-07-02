@@ -1,5 +1,13 @@
 # Architecture Overview
 
+> **⚠️ Partially stale.** The workflow is now **5 steps** (`start → upload → sync →
+> design → export`), not `upload → sync → play`, and there is a `WizardSidebar` +
+> project persistence layer (IndexedDB + File System Access handles). For the current
+> flow, layout modes, and save/load, see **[workflow.md](workflow.md)**. For the export
+> engine see **[video-export.md](video-export.md)**. The Plotly `buffer`/polyfill notes
+> below are **obsolete** — `vite.config.ts` has no such config (see CLAUDE.md). Treat
+> the folder-structure and state-flow sections below as a good-but-dated map.
+
 ## Project Type
 
 Single-page React application (SPA). No backend server. All computation happens in the browser. Files are read via the browser File API — no server uploads.
