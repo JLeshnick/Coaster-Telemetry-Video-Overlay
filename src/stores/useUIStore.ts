@@ -26,7 +26,7 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>((set) => ({
-  step: 'upload',
+  step: 'start',
   rightPanelTab: 'hud',
   syncPanelTab: 'offset',
   isFullscreen: false,
