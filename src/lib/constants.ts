@@ -113,6 +113,22 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     defaultColor: '#c084fc',
     defaultWidgetType: 'gauge',
   },
+  plot: {
+    key: 'plot',
+    label: 'Telemetry Plot',
+    unit: '',
+    defaultMax: 1,
+    defaultColor: '#ffffff',
+    defaultWidgetType: 'plot',
+  },
+  trackMap: {
+    key: 'trackMap',
+    label: '2D Track Map',
+    unit: '',
+    defaultMax: 1,
+    defaultColor: '#ffffff',
+    defaultWidgetType: 'track-map',
+  }
 };
 
 export const ANCHOR_POSITIONS: Record<WidgetAnchor, string> = {

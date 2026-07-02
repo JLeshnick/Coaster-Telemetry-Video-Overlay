@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { motion } from 'framer-motion';
 
 interface Props {
   value: number | null;
@@ -7,12 +8,14 @@ interface Props {
   max: number;
   color: string;
   size?: 'sm' | 'md' | 'lg';
+  valueAnimation?: 'smooth' | 'bouncy';
+  precision?: number;
 }
 
 const SIZES = {
-  sm: { r: 34, sw: 5, outer: 80, fontSize: '1rem', labelSize: '0.55rem' },
-  md: { r: 44, sw: 6, outer: 104, fontSize: '1.3rem', labelSize: '0.6rem' },
-  lg: { r: 58, sw: 8, outer: 136, fontSize: '1.7rem', labelSize: '0.7rem' },
+  sm: { r: 34, sw: 5, outer: 80, fontSize: '1.1rem', labelSize: '0.6rem' },
+  md: { r: 44, sw: 6, outer: 104, fontSize: '1.4rem', labelSize: '0.65rem' },
+  lg: { r: 58, sw: 8, outer: 136, fontSize: '1.8rem', labelSize: '0.75rem' },
 };
 
 const ARC_START = 135; // degrees (bottom-left)
@@ -30,7 +33,7 @@ function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg
   return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`;
 }
 
-export function CircularGauge({ value, label, unit, max, color, size = 'md' }: Props) {
+export function CircularGauge({ value, label, unit, max, color, size = 'md', valueAnimation = 'smooth', precision = 1 }: Props) {
   const { r, sw, outer, fontSize, labelSize } = SIZES[size];
   const cx = outer / 2, cy = outer / 2;
 
@@ -40,16 +43,20 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md' }: P
   const trackPath = describeArc(cx, cy, r, ARC_START, ARC_START + ARC_SWEEP);
   const fillPath = fraction > 0 ? describeArc(cx, cy, r, ARC_START, valueDeg) : '';
 
-  const displayVal = value !== null ? (value >= 10 ? Math.round(value) : value.toFixed(1)) : '--';
+  const displayVal = value !== null ? value.toFixed(precision) : '--';
+  const isBouncy = valueAnimation === 'bouncy';
 
   return (
-    <div
-      className="glass rounded-xl flex flex-col items-center justify-center select-none"
+    <motion.div
+      initial={{ opacity: 0, scale: 0.9 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.3 }}
+      className="glass rounded-2xl flex flex-col items-center justify-center select-none"
       style={{ width: outer, height: outer }}
     >
       <svg width={outer} height={outer} style={{ position: 'absolute' }}>
         {/* Track */}
-        <path d={trackPath} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={sw} strokeLinecap="round" />
+        <path d={trackPath} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={sw} strokeLinecap="round" />
         {/* Fill */}
         {fillPath && (
           <path
@@ -58,21 +65,37 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md' }: P
             stroke={color}
             strokeWidth={sw}
             strokeLinecap="round"
-            style={{ filter: `drop-shadow(0 0 4px ${color}80)` }}
+            style={{ filter: `drop-shadow(0 0 6px ${color})` }}
           />
         )}
       </svg>
       <div className="relative flex flex-col items-center gap-0.5">
-        <span className="font-bold font-mono leading-none text-white" style={{ fontSize }}>
-          {displayVal}
-        </span>
-        <span className="text-white/60 font-mono" style={{ fontSize: labelSize }}>
+        {isBouncy ? (
+          <motion.span 
+            key={displayVal}
+            initial={{ opacity: 0.5, y: -2 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="font-bold font-mono leading-none text-white drop-shadow-md"
+            style={{ fontSize, textShadow: `0 0 10px ${color}80` }}
+          >
+            {displayVal}
+          </motion.span>
+        ) : (
+          <span 
+            className="font-bold font-mono leading-none text-white drop-shadow-md"
+            style={{ fontSize, textShadow: `0 0 10px ${color}80` }}
+          >
+            {displayVal}
+          </span>
+        )}
+        <span className="text-white/80 font-mono" style={{ fontSize: labelSize }}>
           {unit}
         </span>
-        <span className="text-white/40 uppercase tracking-wider" style={{ fontSize: labelSize }}>
+        <span className="text-white/40 uppercase tracking-wider font-semibold" style={{ fontSize: labelSize }}>
           {label}
         </span>
       </div>
-    </div>
+    </motion.div>
   );
 }

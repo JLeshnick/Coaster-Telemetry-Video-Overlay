@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 
 interface PlaybackState {
   currentTime: number;
@@ -8,6 +9,9 @@ interface PlaybackState {
   syncOffset: number;
   isScrubbing: boolean;
   videoAspectRatio: number | null;
+  trimStart: number;
+  trimEnd: number;
+  isTrimming: boolean;
 
   // Derived: telemetry time = currentTime - syncOffset
   getTelemetryTime: () => number;
@@ -20,36 +24,66 @@ interface PlaybackState {
   adjustSyncOffset: (delta: number) => void;
   setIsScrubbing: (s: boolean) => void;
   setVideoAspectRatio: (ratio: number) => void;
+  setTrim: (start: number, end: number) => void;
+  setIsTrimming: (t: boolean) => void;
   reset: () => void;
 }
 
-export const usePlaybackStore = create<PlaybackState>((set, get) => ({
-  currentTime: 0,
-  duration: 0,
-  isPlaying: false,
-  playbackRate: 1,
-  syncOffset: 0,
-  isScrubbing: false,
-  videoAspectRatio: null,
+export const usePlaybackStore = create<PlaybackState>()(
+  persist(
+    (set, get) => ({
+      currentTime: 0,
+      duration: 0,
+      isPlaying: false,
+      playbackRate: 1,
+      syncOffset: 0,
+      isScrubbing: false,
+      videoAspectRatio: null,
+      trimStart: 0,
+      trimEnd: 0, // 0 implies end of video
+      isTrimming: false,
 
-  getTelemetryTime: () => {
-    const { currentTime, syncOffset } = get();
-    return Math.max(0, currentTime - syncOffset);
-  },
+      getTelemetryTime: () => {
+        const { currentTime, syncOffset } = get();
+        return Math.max(0, currentTime - syncOffset);
+      },
 
-  setCurrentTime: (currentTime) => set({ currentTime }),
-  setDuration: (duration) => set({ duration }),
-  setPlaying: (isPlaying) => set({ isPlaying }),
-  setPlaybackRate: (playbackRate) => set({ playbackRate }),
+      setCurrentTime: (currentTime) => set({ currentTime }),
+      setDuration: (duration) => set((s) => ({ duration, trimEnd: s.trimEnd === 0 ? duration : s.trimEnd })),
+      setPlaying: (isPlaying) => set({ isPlaying }),
+      setPlaybackRate: (playbackRate) => set({ playbackRate }),
 
-  setSyncOffset: (syncOffset) => set({ syncOffset }),
+      setSyncOffset: (syncOffset) => set({ syncOffset }),
 
-  adjustSyncOffset: (delta) =>
-    set((s) => ({ syncOffset: Math.round((s.syncOffset + delta) * 1000) / 1000 })),
+      adjustSyncOffset: (delta) =>
+        set((s) => ({ syncOffset: Math.round((s.syncOffset + delta) * 1000) / 1000 })),
 
-  setIsScrubbing: (isScrubbing) => set({ isScrubbing }),
-  setVideoAspectRatio: (videoAspectRatio) => set({ videoAspectRatio }),
+      setIsScrubbing: (isScrubbing) => set({ isScrubbing }),
+      setVideoAspectRatio: (videoAspectRatio) => set({ videoAspectRatio }),
+      setTrim: (trimStart, trimEnd) => set({ trimStart, trimEnd }),
+      setIsTrimming: (isTrimming) => set({ isTrimming }),
 
-  reset: () =>
-    set({ currentTime: 0, duration: 0, isPlaying: false, syncOffset: 0, isScrubbing: false, videoAspectRatio: null }),
-}));
+      reset: () =>
+        set((state) => ({ 
+          currentTime: 0, 
+          duration: 0, 
+          isPlaying: false, 
+          syncOffset: 0,
+          isScrubbing: false, 
+          videoAspectRatio: null,
+          trimStart: 0,
+          trimEnd: 0,
+          isTrimming: false
+        })),
+    }),
+    {
+      name: 'playback-storage',
+      partialize: (state) => ({ 
+        syncOffset: state.syncOffset,
+        trimStart: state.trimStart,
+        trimEnd: state.trimEnd,
+        isTrimming: state.isTrimming
+      }),
+    }
+  )
+);
