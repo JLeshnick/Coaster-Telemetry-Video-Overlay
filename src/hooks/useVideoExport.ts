@@ -1,6 +1,7 @@
 import { useRef, useState, useCallback } from 'react';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { useHUDStore } from '@/stores/useHUDStore';
+import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { METRICS } from '@/lib/constants';
 import { getAutoMax } from '@/lib/utils';
 import type { TelemetryFrame, MetricKey, ChartPoint, TrackPoint } from '@/lib/types';
@@ -450,9 +451,13 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const videoDuration = video.duration;
       recorder.start();
 
+      const { trimStart, trimEnd } = usePlaybackStore.getState();
+      const exportStart = trimStart || 0;
+      const exportEnd = trimEnd || videoDuration;
+
       // Seek to start
       video.pause();
-      video.currentTime = 0;
+      video.currentTime = exportStart;
       await new Promise<void>((resolve) => {
         video.onseeked = () => resolve();
       });
@@ -460,7 +465,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       video.play();
 
       const renderLoop = () => {
-        if (abortRef.current || video.ended) {
+        if (abortRef.current || video.ended || video.currentTime >= exportEnd) {
           video.pause();
           recorder.stop();
           return;
@@ -496,7 +501,8 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           chartData, trackPoints, telemetryTime, duration, videoDuration, syncOffset
         );
 
-        setProgress(Math.round((video.currentTime / videoDuration) * 100));
+        const currentProg = ((video.currentTime - exportStart) / (exportEnd - exportStart)) * 100;
+        setProgress(Math.max(0, Math.min(100, Math.round(currentProg))));
         requestAnimationFrame(renderLoop);
       };
 

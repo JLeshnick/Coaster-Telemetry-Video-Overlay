@@ -256,9 +256,9 @@ export function HUDLayer() {
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
     >
-      {layoutMode === 'grid' && (
-        <div className="absolute inset-0 pointer-events-none" style={{
-          backgroundImage: 'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)',
+      {layoutMode === 'grid' && (dragTarget || resizeTarget) && (
+        <div className="absolute inset-0 pointer-events-none transition-opacity duration-300" style={{
+          backgroundImage: 'linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)',
           backgroundSize: '40px 40px'
         }} />
       )}

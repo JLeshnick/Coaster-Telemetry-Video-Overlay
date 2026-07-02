@@ -12,6 +12,7 @@ interface HUDState {
   canvasWidth: number;
   canvasHeight: number;
   canvasBgColor: string;
+  allowOutsideBounds: boolean;
 
   addWidget: (metric: MetricKey, type?: WidgetType, anchor?: WidgetAnchor) => void;
   removeWidget: (id: string) => void;
@@ -21,7 +22,7 @@ interface HUDState {
   setWatermark: (text: string) => void;
   setValueAnimation: (animation: 'smooth' | 'bouncy') => void;
   setLayoutMode: (mode: 'docked' | 'freeform' | 'grid') => void;
-  setCanvasConfig: (config: { width?: number; height?: number; bgColor?: string }) => void;
+  setCanvasConfig: (config: { width?: number; height?: number; bgColor?: string; allowOutsideBounds?: boolean }) => void;
   reset: () => void;
 }
 
@@ -98,6 +99,8 @@ export const useHUDStore = create<HUDState>()(
       canvasHeight: 1080,
       canvasBgColor: 'transparent',
 
+      allowOutsideBounds: false,
+
       addWidget: (metric, type, anchor) =>
         set((s) => ({
           widgets: [...s.widgets, makeWidget(metric, type, anchor ?? 'top-left', s.canvasWidth, s.canvasHeight)],
@@ -131,6 +134,7 @@ export const useHUDStore = create<HUDState>()(
           canvasWidth: config.width ?? s.canvasWidth,
           canvasHeight: config.height ?? s.canvasHeight,
           canvasBgColor: config.bgColor ?? s.canvasBgColor,
+          allowOutsideBounds: config.allowOutsideBounds ?? s.allowOutsideBounds,
         })),
       reset: () => set({
         widgets: DEFAULT_HUD_WIDGETS.map((w) => makeWidget(w.metric, undefined, w.anchor)),
@@ -140,6 +144,7 @@ export const useHUDStore = create<HUDState>()(
         canvasWidth: 1920,
         canvasHeight: 1080,
         canvasBgColor: 'transparent',
+        allowOutsideBounds: false,
       }),
     }),
     {

@@ -11,14 +11,23 @@ interface Props {
 
 export function VideoPlayer({ videoRef, showHUD = true }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
-  const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
-  const { layoutMode, canvasWidth, canvasHeight, canvasBgColor } = useHUDStore();
+  const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio, trimStart, trimEnd } = usePlaybackStore();
+  const { layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds } = useHUDStore();
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
-    const onTime = () => setCurrentTime(video.currentTime);
+    const onTime = () => {
+      const currentTrimEnd = trimEnd || video.duration;
+      if (video.currentTime >= currentTrimEnd && !video.paused) {
+        video.pause();
+        video.currentTime = currentTrimEnd;
+      } else if (video.currentTime < trimStart && !video.paused) {
+        video.currentTime = trimStart;
+      }
+      setCurrentTime(video.currentTime);
+    };
     const onMeta = () => {
       setDuration(video.duration);
       if (video.videoWidth && video.videoHeight) {
@@ -41,13 +50,11 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
     };
   }, [videoRef, setCurrentTime, setDuration, setPlaying, setVideoAspectRatio]);
 
-  const isFreeform = layoutMode === 'freeform';
-
   return (
     <div className="flex justify-center w-full">
       <div 
         className="relative bg-black rounded-xl overflow-hidden shadow-2xl transition-all duration-300"
-        style={isFreeform ? {
+        style={allowOutsideBounds ? {
           aspectRatio: `${canvasWidth} / ${canvasHeight}`,
           maxHeight: '62vh',
           height: '62vh',
@@ -60,8 +67,8 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
         <video
           ref={videoRef}
           src={videoUrl}
-          className={isFreeform ? "block w-full h-full object-contain" : "block max-w-full"}
-          style={!isFreeform ? { maxHeight: '62vh' } : {}}
+          className={allowOutsideBounds ? "block w-full h-full object-contain" : "block max-w-full"}
+          style={!allowOutsideBounds ? { maxHeight: '62vh' } : {}}
           preload="metadata"
           playsInline
         />

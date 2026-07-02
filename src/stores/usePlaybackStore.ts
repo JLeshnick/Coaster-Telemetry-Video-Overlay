@@ -9,6 +9,8 @@ interface PlaybackState {
   syncOffset: number;
   isScrubbing: boolean;
   videoAspectRatio: number | null;
+  trimStart: number;
+  trimEnd: number;
 
   // Derived: telemetry time = currentTime - syncOffset
   getTelemetryTime: () => number;
@@ -21,6 +23,7 @@ interface PlaybackState {
   adjustSyncOffset: (delta: number) => void;
   setIsScrubbing: (s: boolean) => void;
   setVideoAspectRatio: (ratio: number) => void;
+  setTrim: (start: number, end: number) => void;
   reset: () => void;
 }
 
@@ -34,6 +37,8 @@ export const usePlaybackStore = create<PlaybackState>()(
       syncOffset: 0,
       isScrubbing: false,
       videoAspectRatio: null,
+      trimStart: 0,
+      trimEnd: 0, // 0 implies end of video
 
       getTelemetryTime: () => {
         const { currentTime, syncOffset } = get();
@@ -41,7 +46,7 @@ export const usePlaybackStore = create<PlaybackState>()(
       },
 
       setCurrentTime: (currentTime) => set({ currentTime }),
-      setDuration: (duration) => set({ duration }),
+      setDuration: (duration) => set((s) => ({ duration, trimEnd: s.trimEnd === 0 ? duration : s.trimEnd })),
       setPlaying: (isPlaying) => set({ isPlaying }),
       setPlaybackRate: (playbackRate) => set({ playbackRate }),
 
@@ -52,6 +57,7 @@ export const usePlaybackStore = create<PlaybackState>()(
 
       setIsScrubbing: (isScrubbing) => set({ isScrubbing }),
       setVideoAspectRatio: (videoAspectRatio) => set({ videoAspectRatio }),
+      setTrim: (trimStart, trimEnd) => set({ trimStart, trimEnd }),
 
       reset: () =>
         set((state) => ({ 
@@ -60,12 +66,18 @@ export const usePlaybackStore = create<PlaybackState>()(
           isPlaying: false, 
           syncOffset: 0,
           isScrubbing: false, 
-          videoAspectRatio: null 
+          videoAspectRatio: null,
+          trimStart: 0,
+          trimEnd: 0
         })),
     }),
     {
       name: 'playback-storage',
-      partialize: (state) => ({ syncOffset: state.syncOffset }),
+      partialize: (state) => ({ 
+        syncOffset: state.syncOffset,
+        trimStart: state.trimStart,
+        trimEnd: state.trimEnd
+      }),
     }
   )
 );

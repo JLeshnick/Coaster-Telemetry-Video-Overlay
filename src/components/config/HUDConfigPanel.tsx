@@ -29,7 +29,7 @@ export function HUDConfigPanel() {
   const {
     widgets, addWidget, removeWidget, updateWidget, toggleWidget, setPreset,
     valueAnimation, setValueAnimation, layoutMode, setLayoutMode,
-    canvasWidth, canvasHeight, canvasBgColor, setCanvasConfig
+    canvasWidth, canvasHeight, canvasBgColor, setCanvasConfig, allowOutsideBounds
   } = useHUDStore();
   const [addMetric, setAddMetric] = useState<MetricKey>('speed');
 
@@ -53,8 +53,21 @@ export function HUDConfigPanel() {
             </Button>
           ))}
         </div>
-        {(layoutMode === 'freeform' || layoutMode === 'grid') && (
-          <div className="grid grid-cols-2 gap-2 mt-2">
+        <div className="flex items-center justify-between mt-4 mb-2">
+          <Label className="text-xs text-white/40 uppercase tracking-wider">Canvas Bounds</Label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <span className="text-xs text-white/70">Allow Outside Video</span>
+            <input 
+              type="checkbox" 
+              checked={allowOutsideBounds} 
+              onChange={(e) => setCanvasConfig({ allowOutsideBounds: e.target.checked })} 
+              className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0" 
+            />
+          </label>
+        </div>
+
+        {allowOutsideBounds && (
+          <div className="grid grid-cols-2 gap-2 mt-2 p-3 bg-black/20 rounded-lg border border-white/5">
             <div>
               <Label className="text-[10px] text-white/50">Canvas Width</Label>
               <input
@@ -73,7 +86,7 @@ export function HUDConfigPanel() {
                 onChange={(e) => setCanvasConfig({ height: Number(e.target.value) })}
               />
             </div>
-            <div className="col-span-2">
+            <div className="col-span-2 mt-1">
               <Label className="text-[10px] text-white/50">Background Color</Label>
               <Select
                 value={canvasBgColor}
