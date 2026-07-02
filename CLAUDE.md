@@ -13,6 +13,12 @@ Before making changes, read the relevant context file:
 | [.claude/context/stores.md](.claude/context/stores.md) | Touching state management or adding new state |
 | [.claude/context/components.md](.claude/context/components.md) | Adding or modifying UI components |
 | [.claude/context/theming.md](.claude/context/theming.md) | Changing colors, themes, or visual styling |
+| [.claude/context/workflow.md](.claude/context/workflow.md) | Touching the wizard flow (5 steps), layout modes, or project save/load |
+| [.claude/context/video-export.md](.claude/context/video-export.md) | Changing how the HUD is burned into the exported video |
+
+> **Improvement roadmap:** see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) at the repo root for the phased plan (Phase 1 done; Phases 2–5 pending) with checkboxes.
+>
+> **⚠️ Some facts below have drifted from the code.** Where this file and the `.claude/context/*` files disagree, trust the context files and the actual source. Known stale spots are flagged inline with **[STALE]**.
 
 ## Essential Facts
 
@@ -32,7 +38,7 @@ Before making changes, read the relevant context file:
 - **Directional g-forces**: `sensor-fusion.ts` decomposes world-frame acceleration into lateral G (side-to-side), longitudinal G (braking/acceleration), and vertical G (airtime/positive-G). Available as `lateralG`, `longitudinalG`, `verticalG` in TelemetryFrame.
 - **Sync offset**: `telemetryTime = videoCurrentTime - syncOffset` (stored in `usePlaybackStore`)
 - **Portrait video support**: `VideoPlayer` uses an `inline-block` container (no fixed aspect ratio) so the container shrinks to the video's natural rendered size. `HUDLayer absolute inset-0` then covers exactly the video — no black bars for any orientation.
-- **Plotly polyfill**: `buffer` npm package + `resolve.alias` maps `buffer/` → the buffer package. `optimizeDeps.include: ['plotly.js']` forces esbuild pre-bundling. `define: { global: 'globalThis' }` covers any remaining global refs. Always `import Plotly from 'plotly.js-dist-min'` — never `window.Plotly`. Do NOT use `vite-plugin-node-polyfills` — it causes a blank-screen runtime error.
+- **Plotly**: Always `import Plotly from 'plotly.js-dist-min'` — never `window.Plotly`. The `-dist-min` pre-bundled build avoids the Node `buffer`/`global` requirements of the `plotly.js` source, so **no polyfill is needed** and `vite.config.ts` is minimal (react + tailwind plugins + `@` alias only). **[STALE]** Earlier versions of this file described a mandatory `buffer` alias / `optimizeDeps.include: ['plotly.js']` / `define: { global }` / `vite-plugin-node-polyfills` setup — **none of that exists in the current `vite.config.ts`, and re-adding it can reintroduce the blank-screen bug.** Do not follow those instructions.
 - **3D track rotation**: Do NOT add `dragmode` inside `scene{}` — it's a 2D layout property and causes glitches. Plotly 3D supports orbit drag natively. Only call `Plotly.restyle()` when the closest GPS index changes (not every RAF frame) to avoid fighting user drags.
 - **Themes**: 7 themes (Cyber, Neon, Racing, Ice, Void, Amber, Light) via CSS `--t-*` vars on `[data-theme]`; shadcn dark tokens activated by `class="dark"` added in `main.tsx`
 - **3D track**: Collapsible panel (h-80) below telemetry chart with "Expand ↗" button → opens `fixed inset-0 z-50` full-screen modal with `<TrackControls fullHeight />`
@@ -48,10 +54,17 @@ Before making changes, read the relevant context file:
 
 ## Workflow Steps
 
-The app has three linear workflow steps controlled by `useUIStore.step`:
-1. `'upload'` — user selects video + data folder, triggers processing
-2. `'sync'` — user aligns telemetry timing with video
-3. `'play'` — video playback with live HUD overlay + config panels
+The app has **five** linear workflow steps controlled by `useUIStore.step` (see
+[.claude/context/workflow.md](.claude/context/workflow.md) for the authoritative version):
+1. `'start'` — landing screen (New / Load project)
+2. `'upload'` — user selects video + data folder, names the project, triggers processing
+3. `'sync'` — user aligns telemetry timing with video
+4. `'design'` — user configures HUD widgets
+5. `'export'` — user renders the final video
+
+> **[STALE elsewhere]** Older notes in this file and `architecture.md`/`components.md`
+> refer to a single `'play'` step — that has been split into `'design'` + `'export'`,
+> and a `'start'` step was added.
 
 ## Do Not
 
@@ -62,4 +75,4 @@ The app has three linear workflow steps controlled by `useUIStore.step`:
 - Use hardcoded colors like `text-cyan-400` for themed UI — use CSS vars (`var(--t-primary)`, etc.)
 - Use `window.Plotly` — it doesn't exist; import `Plotly from 'plotly.js-dist-min'` directly
 - Set `dragmode` inside a Plotly `scene{}` object — it's a 2D-only property; use scene defaults for 3D rotation
-- Remove `vite-plugin-node-polyfills` from vite.config.ts — Plotly requires it for `buffer`/`process`
+- ~~Remove `vite-plugin-node-polyfills`~~ — **[STALE]** this plugin is NOT installed and `plotly.js-dist-min` does not need it; ignore this rule
