@@ -19,7 +19,47 @@ export function UploadPanel() {
   const setStep = useUIStore((s) => s.setStep);
   const setPlaybackDuration = usePlaybackStore((s) => s.setDuration);
 
-  const handleVideoChange = useCallback((files: FileList | null) => {
+  const handleVideoChange = useCallback(async () => {
+    try {
+      if ('showOpenFilePicker' in window) {
+        const [handle] = await (window as any).showOpenFilePicker({
+          types: [{ description: 'Video Files', accept: { 'video/*': ['.mp4', '.mov', '.webm'] } }],
+          multiple: false
+        });
+        const file = await handle.getFile();
+        setVideoFile(file);
+        useProjectStore.getState().setVideoHandle(handle);
+        setError(null);
+      } else {
+        videoInputRef.current?.click();
+      }
+    } catch (e) {
+      // User cancelled
+    }
+  }, [setVideoFile, setError]);
+
+  const handleDataChange = useCallback(async () => {
+    try {
+      if ('showDirectoryPicker' in window) {
+        const handle = await (window as any).showDirectoryPicker();
+        const files = [];
+        for await (const entry of handle.values()) {
+          if (entry.kind === 'file' && entry.name.endsWith('.csv')) {
+            files.push(await entry.getFile());
+          }
+        }
+        const detected = detectFiles(files);
+        setDetectedFiles(detected);
+        useProjectStore.getState().setDataDirHandle(handle);
+      } else {
+        dataInputRef.current?.click();
+      }
+    } catch (e) {
+      // User cancelled
+    }
+  }, [setDetectedFiles]);
+
+  const handleFallbackVideoChange = useCallback((files: FileList | null) => {
     if (!files?.length) return;
     const f = files[0];
     if (f.type.startsWith('video/') || f.name.match(/\.(mov|mp4|webm)$/i)) {
@@ -30,7 +70,7 @@ export function UploadPanel() {
     }
   }, [setVideoFile, setError]);
 
-  const handleDataChange = useCallback((files: FileList | null) => {
+  const handleFallbackDataChange = useCallback((files: FileList | null) => {
     if (!files?.length) return;
     const detected = detectFiles(Array.from(files));
     setDetectedFiles(detected);
@@ -86,16 +126,16 @@ export function UploadPanel() {
       {/* Video upload */}
       <div
         className="glass-panel rounded-xl p-6 border-2 border-dashed border-white/20 hover:border-[var(--t-primary)]/50 transition-colors cursor-pointer"
-        onClick={() => videoInputRef.current?.click()}
+        onClick={handleVideoChange}
         onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); handleVideoChange(e.dataTransfer.files); }}
+        onDrop={(e) => { e.preventDefault(); handleFallbackVideoChange(e.dataTransfer.files); }}
       >
         <input
           ref={videoInputRef}
           type="file"
           accept="video/mp4,video/quicktime,video/webm,.mov,.mp4,.webm"
           className="hidden"
-          onChange={(e) => handleVideoChange(e.target.files)}
+          onChange={(e) => handleFallbackVideoChange(e.target.files)}
         />
         <div className="flex flex-col items-center gap-3 text-center">
           <Film className="w-10 h-10" style={{ color: videoFile ? 'var(--t-primary)' : 'rgba(255,255,255,0.3)' }} />
@@ -106,7 +146,7 @@ export function UploadPanel() {
             </>
           ) : (
             <>
-              <p className="text-white/70">Drop video file here</p>
+              <p className="text-white/70">Drop video file here or click to browse</p>
               <p className="text-white/40 text-sm">MP4, MOV, WebM</p>
             </>
           )}
@@ -116,9 +156,9 @@ export function UploadPanel() {
       {/* Data folder upload */}
       <div
         className="glass-panel rounded-xl p-6 border-2 border-dashed border-white/20 hover:border-[var(--t-secondary)]/50 transition-colors cursor-pointer"
-        onClick={() => dataInputRef.current?.click()}
+        onClick={handleDataChange}
         onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); handleDataChange(e.dataTransfer.files); }}
+        onDrop={(e) => { e.preventDefault(); handleFallbackDataChange(e.dataTransfer.files); }}
       >
         <input
           ref={dataInputRef}
@@ -128,7 +168,7 @@ export function UploadPanel() {
           // @ts-ignore - webkitdirectory is non-standard
           webkitdirectory=""
           className="hidden"
-          onChange={(e) => handleDataChange(e.target.files)}
+          onChange={(e) => handleFallbackDataChange(e.target.files)}
         />
         <div className="flex flex-col items-center gap-3 text-center">
           <FolderOpen className="w-10 h-10" style={{ color: detectedFiles.length ? 'var(--t-secondary)' : 'rgba(255,255,255,0.3)' }} />

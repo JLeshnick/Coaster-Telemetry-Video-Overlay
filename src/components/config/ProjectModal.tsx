@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react';
-import { X, Save, FolderOpen, Trash2 } from 'lucide-react';
+import { X, Save, FolderOpen, Trash2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { saveProject, loadProjects, deleteProject, ProjectData } from '@/lib/db';
 import { generateId } from '@/lib/utils';
+import { useProjectStore } from '@/stores/useProjectStore';
+import { useHUDStore } from '@/stores/useHUDStore';
+import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { detectFiles } from '@/lib/file-detection';
 
 interface Props {
   isOpen: boolean;
@@ -28,22 +32,67 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     if (!saveName.trim()) return;
     const hudState = localStorage.getItem('hud-storage') || '{}';
     const playbackState = localStorage.getItem('playback-storage') || '{}';
+    const pStore = useProjectStore.getState();
     
     await saveProject({
       id: generateId(),
       name: saveName.trim(),
       updatedAt: Date.now(),
       hudState,
-      playbackState
+      playbackState,
+      videoHandle: pStore.videoHandle,
+      dataDirHandle: pStore.dataDirHandle
     });
     
     onClose();
   };
 
-  const handleLoad = (p: ProjectData) => {
-    localStorage.setItem('hud-storage', p.hudState);
-    localStorage.setItem('playback-storage', p.playbackState);
-    window.location.reload(); // Quick way to apply loaded state
+  const handleLoad = async (p: ProjectData) => {
+    const pStore = useProjectStore.getState();
+    try {
+      if (p.videoHandle) {
+        if ((await p.videoHandle.queryPermission({ mode: 'read' })) !== 'granted') {
+           await p.videoHandle.requestPermission({ mode: 'read' });
+        }
+        const file = await p.videoHandle.getFile();
+        pStore.setVideoFile(file);
+        pStore.setVideoHandle(p.videoHandle);
+      }
+      
+      if (p.dataDirHandle) {
+        if ((await p.dataDirHandle.queryPermission({ mode: 'read' })) !== 'granted') {
+           await p.dataDirHandle.requestPermission({ mode: 'read' });
+        }
+        const files = [];
+        for await (const entry of p.dataDirHandle.values()) {
+           if (entry.kind === 'file') {
+              files.push(await entry.getFile());
+           }
+        }
+        const detected = detectFiles(files);
+        pStore.setDetectedFiles(detected);
+        pStore.setDataDirHandle(p.dataDirHandle);
+      }
+
+      pStore.setProjectName(p.name);
+      localStorage.setItem('hud-storage', p.hudState);
+      localStorage.setItem('playback-storage', p.playbackState);
+      
+      useHUDStore.persist.rehydrate();
+      usePlaybackStore.persist.rehydrate();
+      
+      onClose();
+    } catch (e) {
+      console.error(e);
+      alert('Failed to load project files. They may have been moved or deleted. Please re-upload them in the load screen.');
+      // Still load HUD state even if files fail
+      pStore.setProjectName(p.name);
+      localStorage.setItem('hud-storage', p.hudState);
+      localStorage.setItem('playback-storage', p.playbackState);
+      useHUDStore.persist.rehydrate();
+      usePlaybackStore.persist.rehydrate();
+      onClose();
+    }
   };
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {

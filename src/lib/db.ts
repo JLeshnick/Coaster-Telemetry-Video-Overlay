@@ -4,6 +4,8 @@ export interface ProjectData {
   updatedAt: number;
   hudState: string;
   playbackState: string;
+  videoHandle?: any;
+  dataDirHandle?: any;
 }
 
 const DB_NAME = 'coaster-hud-db';
