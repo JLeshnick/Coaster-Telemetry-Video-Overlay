@@ -25,9 +25,10 @@ export type MetricKey =
   | 'heading'
   | 'lateralG'
   | 'longitudinalG'
-  | 'verticalG';
+  | 'verticalG'
+  | 'none';
 
-export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar';
+export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar' | 'plot' | 'track-map';
 
 export type WidgetAnchor =
   | 'top-left'

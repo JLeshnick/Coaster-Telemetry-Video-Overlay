@@ -18,8 +18,13 @@ function drawHUD(
   widgets: ReturnType<typeof useHUDStore.getState>['widgets'],
   canvasW: number,
   canvasH: number,
-  includePlot: boolean,
-  layoutMode: 'docked' | 'freeform' = 'docked'
+  layoutMode: 'docked' | 'freeform' = 'docked',
+  chartData: ChartPoint[],
+  trackPoints: TrackPoint[],
+  telemetryTime: number,
+  duration: number,
+  videoDuration: number,
+  syncOffset: number
 ) {
   if (!frame) return;
 
@@ -34,6 +39,43 @@ function drawHUD(
   for (const w of widgets) {
     if (!w.visible) continue;
     const def = METRICS[w.metric];
+    
+    if (w.type === 'plot') {
+      const plotW = w.size === 'sm' ? 600 : w.size === 'lg' ? 1400 : 900;
+      const plotH = w.size === 'sm' ? 100 : w.size === 'lg' ? 200 : 140;
+      
+      let bx = 0, by = 0;
+      if (layoutMode === 'docked') {
+        const [vPos, hPos] = w.anchor.split('-');
+        bx = hPos === 'right' ? ANCHOR_X[hPos] - plotW : hPos === 'center' ? ANCHOR_X[hPos] - plotW / 2 : ANCHOR_X[hPos];
+        by = vPos === 'bottom' ? ANCHOR_Y[vPos] - plotH : vPos === 'mid' ? ANCHOR_Y[vPos] - plotH / 2 : ANCHOR_Y[vPos];
+      } else {
+        bx = (w.x ?? 0) - plotW / 2;
+        by = (w.y ?? 0) - plotH / 2;
+      }
+      
+      const tStart = Math.max(0, -syncOffset);
+      const tEnd = Math.min(duration, videoDuration - syncOffset);
+      
+      drawPlotOverlay(ctx, chartData, telemetryTime, frame, duration, bx, by, plotW, plotH, tStart, tEnd);
+      continue;
+    } else if (w.type === 'track-map') {
+      const mapSize = w.size === 'sm' ? 112 : w.size === 'lg' ? 240 : 160;
+      
+      let bx = 0, by = 0;
+      if (layoutMode === 'docked') {
+        const [vPos, hPos] = w.anchor.split('-');
+        bx = hPos === 'right' ? ANCHOR_X[hPos] - mapSize : hPos === 'center' ? ANCHOR_X[hPos] - mapSize / 2 : ANCHOR_X[hPos];
+        by = vPos === 'bottom' ? ANCHOR_Y[vPos] - mapSize : vPos === 'mid' ? ANCHOR_Y[vPos] - mapSize / 2 : ANCHOR_Y[vPos];
+      } else {
+        bx = (w.x ?? 0) - mapSize / 2;
+        by = (w.y ?? 0) - mapSize / 2;
+      }
+      
+      drawTrackMapOverlay(ctx, trackPoints, telemetryTime, bx, by, mapSize);
+      continue;
+    }
+
     const value = frame[w.metric as keyof TelemetryFrame] as number | null;
     if (value === null) continue;
 
@@ -49,11 +91,6 @@ function drawHUD(
       const [vPos, hPos] = w.anchor.split('-');
       const baseX = ANCHOR_X[hPos];
       let baseY = ANCHOR_Y[vPos];
-
-      // Shift bottom widgets up if plot view is shown at the bottom
-      if (vPos === 'bottom' && includePlot) {
-        baseY -= 156;
-      }
       
       bx = hPos === 'right' ? baseX - SIZE : hPos === 'center' ? baseX - SIZE / 2 : baseX;
       by = vPos === 'bottom' ? baseY - SIZE : vPos === 'mid' ? baseY - SIZE / 2 : baseY;
@@ -101,17 +138,18 @@ function drawPlotOverlay(
   ctx: CanvasRenderingContext2D,
   chartData: ChartPoint[],
   telemetryTime: number,
+  frame: TelemetryFrame | null,
   duration: number,
-  canvasW: number,
-  canvasH: number,
+  PLOT_X: number,
+  PLOT_Y: number,
+  PLOT_W: number,
+  PLOT_H: number,
+  tStart: number,
+  tEnd: number
 ) {
   if (chartData.length === 0) return;
 
-  const PADDING = 16;
-  const PLOT_H = 140;
-  const PLOT_W = canvasW - PADDING * 2;
-  const PLOT_X = PADDING;
-  const PLOT_Y = canvasH - PLOT_H - PADDING;
+  const tRange = Math.max(0.1, tEnd - tStart);
 
   ctx.save();
   // Translucent background
@@ -135,15 +173,33 @@ function drawPlotOverlay(
     ctx.stroke();
   }
 
-  // Active metrics to draw: Speed, G-Force, Altitude
   const metricsToDraw: MetricKey[] = ['speed', 'gForce', 'altitude'];
   
+  // Draw Legend
+  let legendX = PLOT_X + 10;
+  metricsToDraw.forEach(metric => {
+    const mDef = METRICS[metric];
+    ctx.fillStyle = mDef.defaultColor;
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(mDef.label, legendX + 12, PLOT_Y + 16);
+    
+    ctx.beginPath();
+    ctx.arc(legendX + 4, PLOT_Y + 13, 4, 0, Math.PI * 2);
+    ctx.fill();
+    
+    legendX += ctx.measureText(mDef.label).width + 24;
+  });
+
   metricsToDraw.forEach((metric) => {
     let minVal = Infinity;
     let maxVal = -Infinity;
     
     for (let i = 0; i < chartData.length; i++) {
-      const v = chartData[i][metric] as number | null;
+      const pt = chartData[i];
+      if (pt.t < tStart || pt.t > tEnd) continue;
+      
+      const v = pt[metric] as number | null;
       if (v !== null && !isNaN(v)) {
         if (v < minVal) minVal = v;
         if (v > maxVal) maxVal = v;
@@ -165,10 +221,12 @@ function drawPlotOverlay(
     let first = true;
     for (let i = 0; i < chartData.length; i++) {
       const pt = chartData[i];
+      if (pt.t < tStart || pt.t > tEnd) continue;
+      
       const val = pt[metric] as number | null;
       if (val === null || isNaN(val)) continue;
       
-      const x = PLOT_X + (pt.t / (duration || 1)) * PLOT_W;
+      const x = PLOT_X + ((pt.t - tStart) / tRange) * PLOT_W;
       const y = PLOT_Y + PLOT_H - ((val - scaleMin) / (scaleRange || 1)) * PLOT_H;
       
       if (first) {
@@ -179,21 +237,26 @@ function drawPlotOverlay(
       }
     }
     ctx.stroke();
+
+    if (frame && telemetryTime >= tStart && telemetryTime <= tEnd) {
+       const currentVal = frame[metric] as number | null;
+       if (currentVal !== null && !isNaN(currentVal)) {
+          const headX = PLOT_X + ((telemetryTime - tStart) / tRange) * PLOT_W;
+          const headY = PLOT_Y + PLOT_H - ((currentVal - scaleMin) / (scaleRange || 1)) * PLOT_H;
+          
+          ctx.shadowColor = METRICS[metric].defaultColor;
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(headX, headY, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+       }
+    }
   });
 
-  // Draw playhead vertical line
-  const playheadX = PLOT_X + (Math.min(duration, Math.max(0, telemetryTime)) / (duration || 1)) * PLOT_W;
-  ctx.strokeStyle = '#ef4444';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath();
-  ctx.moveTo(playheadX, PLOT_Y + 4);
-  ctx.lineTo(playheadX, PLOT_Y + PLOT_H - 4);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Draw current time label
-  ctx.fillStyle = '#ef4444';
+  const playheadX = PLOT_X + ((Math.min(tEnd, Math.max(tStart, telemetryTime)) - tStart) / tRange) * PLOT_W;
+  ctx.fillStyle = '#ffffff';
   ctx.font = '10px monospace';
   ctx.textAlign = 'center';
   ctx.fillText(`${telemetryTime.toFixed(1)}s`, playheadX, PLOT_Y - 4);
@@ -205,18 +268,11 @@ function drawTrackMapOverlay(
   ctx: CanvasRenderingContext2D,
   trackPoints: TrackPoint[],
   telemetryTime: number,
-  canvasW: number,
-  canvasH: number,
-  includePlot: boolean,
+  MAP_X: number,
+  MAP_Y: number,
+  MAP_SIZE: number
 ) {
   if (trackPoints.length === 0) return;
-
-  const PADDING = 16;
-  const MAP_SIZE = 160;
-  const MAP_X = canvasW - MAP_SIZE - PADDING;
-  const MAP_Y = includePlot 
-    ? canvasH - MAP_SIZE - PADDING - 156 
-    : canvasH - MAP_SIZE - PADDING;
 
   ctx.save();
   ctx.fillStyle = 'rgba(10, 10, 15, 0.8)';
@@ -325,7 +381,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const abortRef = useRef(false);
 
-  const startExport = useCallback(async (fps = 30, options = { includePlot: false, includeTrackMap: false }) => {
+  const startExport = useCallback(async (fps = 30) => {
     const video = videoRef.current;
     if (!video) return;
 
@@ -434,14 +490,10 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         const telemetryTime = Math.max(0, video.currentTime - syncOffset);
         const frame = getFrame(telemetryTime);
         
-        drawHUD(ctx, frame, widgets, width, height, options.includePlot, layoutMode);
-
-        if (options.includePlot) {
-          drawPlotOverlay(ctx, chartData, telemetryTime, duration, width, height);
-        }
-        if (options.includeTrackMap) {
-          drawTrackMapOverlay(ctx, trackPoints, telemetryTime, width, height, options.includePlot);
-        }
+        drawHUD(
+          ctx, frame, widgets, width, height, layoutMode, 
+          chartData, trackPoints, telemetryTime, duration, videoDuration, syncOffset
+        );
 
         setProgress(Math.round((video.currentTime / videoDuration) * 100));
         requestAnimationFrame(renderLoop);

@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useVideoExport } from '@/hooks/useVideoExport';
-import { useHUDStore } from '@/stores/useHUDStore';
 
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -13,9 +12,6 @@ interface Props {
 export function ExportPanel({ videoRef }: Props) {
   const [fps, setFps] = useState('30');
   const { status, progress, downloadUrl, startExport, cancelExport } = useVideoExport({ videoRef, syncOffset: 0 });
-  
-  const showPlotOverlay = useHUDStore((s) => s.showPlotOverlay);
-  const showTrackOverlay = useHUDStore((s) => s.showTrackOverlay);
 
   return (
     <div className="space-y-6">
@@ -56,7 +52,7 @@ export function ExportPanel({ videoRef }: Props) {
           )}
           <Button 
             className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-lg shadow-blue-500/20"
-            onClick={() => startExport(Number(fps), { includePlot: showPlotOverlay, includeTrackMap: showTrackOverlay })}
+            onClick={() => startExport(Number(fps))}
           >
             <Video className="w-4 h-4 mr-2" />
             Start Export
@@ -116,7 +112,7 @@ export function ExportPanel({ videoRef }: Props) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => startExport(Number(fps), { includePlot: showPlotOverlay, includeTrackMap: showTrackOverlay })}
+            onClick={() => startExport(Number(fps))}
             className="w-full border-white/20 text-white/60"
           >
             Export Again
