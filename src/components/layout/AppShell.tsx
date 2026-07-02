@@ -9,6 +9,7 @@ import { Header } from './Header';
 import { StatusBar } from './StatusBar';
 import { StartScreen } from '@/components/upload/StartScreen';
 import { UploadPanel } from '@/components/upload/UploadPanel';
+import { WizardSidebar } from '@/components/layout/WizardSidebar';
 import { VideoPlayer } from '@/components/player/VideoPlayer';
 import { PlaybackControls } from '@/components/player/PlaybackControls';
 import { SyncPanel } from '@/components/sync/SyncPanel';
@@ -29,7 +30,7 @@ export function AppShell() {
   const [trackOpen, setTrackOpen] = useState(false);
   const [trackModalOpen, setTrackModalOpen] = useState(false);
 
-  useKeyboardShortcuts({ videoRef, enabled: step === 'play' || step === 'sync' });
+  useKeyboardShortcuts({ videoRef, enabled: step === 'design' || step === 'export' || step === 'sync' });
 
   return (
     <TooltipProvider>
@@ -45,140 +46,141 @@ export function AppShell() {
             <StartScreen />
           )}
 
-          {/* === UPLOAD STEP === */}
-          {step === 'upload' && (
-            <div className="flex-1 overflow-y-auto">
-              <UploadPanel />
-            </div>
-          )}
-
-          {/* === SYNC + PLAY STEPS === */}
-          {(step === 'sync' || step === 'play') && (
-            <div className="flex-1 flex overflow-hidden">
-
-              {/* Left: Sync panel */}
-              {step === 'sync' && (
-                <div className="w-[400px] shrink-0 border-r border-white/10 flex flex-col">
-                  <div className="flex items-center justify-between px-4 pt-4 pb-2">
-                    <h2 className="text-sm font-semibold text-white/80">Sync Telemetry</h2>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="gap-1 text-xs hover:opacity-80"
-                      style={{ color: 'var(--t-primary)' }}
-                      onClick={() => setStep('play')}
-                    >
-                      Done <ChevronRight className="w-3 h-3" />
-                    </Button>
+          {step !== 'start' && (
+            <>
+              <WizardSidebar />
+              
+              <div className="flex-1 flex overflow-hidden">
+                {/* === UPLOAD STEP === */}
+                {step === 'upload' && (
+                  <div className="flex-1 overflow-y-auto">
+                    <UploadPanel />
                   </div>
-                  <ScrollArea className="flex-1 px-4 pb-4">
-                    <SyncPanel videoRef={videoRef} />
-                  </ScrollArea>
-                </div>
-              )}
+                )}
 
-              {/* Center: scrollable column — video, chart, track */}
-              <div className="flex-1 overflow-y-auto min-w-0">
-                <div className="flex flex-col">
-                  {/* Video + controls */}
-                  <div className="p-3">
-                    <div className="max-w-4xl mx-auto">
-                      <VideoPlayer videoRef={videoRef} />
-                      <PlaybackControls videoRef={videoRef} />
-                    </div>
-                  </div>
+                {/* === SYNC / DESIGN / EXPORT STEPS === */}
+                {(step === 'sync' || step === 'design' || step === 'export') && (
+                  <div className="flex-1 flex overflow-hidden">
 
-                  {/* Telemetry chart */}
-                  {isReady && (
-                    <div
-                      className="shrink-0 border-t border-white/10 bg-black/30 px-3 py-2"
-                      style={{ height: CHART_HEIGHT_PX[chartHeight] + 36 }}
-                    >
-                      <TelemetryTimeline />
-                    </div>
-                  )}
-
-                  {/* 3D Track map — collapsible, opens modal for full view */}
-                  {isReady && (
-                    <div className="shrink-0 border-t border-white/10">
-                      <button
-                        className="w-full flex items-center justify-between px-3 py-2 bg-black/20 hover:bg-black/30 transition-colors text-sm text-white/60 hover:text-white/90"
-                        onClick={() => setTrackOpen((o) => !o)}
-                      >
-                        <div className="flex items-center gap-2">
-                          <Map className="w-3.5 h-3.5" style={{ color: 'var(--t-secondary)' }} />
-                          <span>3D Track Map</span>
-                          {trackPoints.length > 0 && (
-                            <span className="text-xs text-white/30">{trackPoints.length} GPS pts</span>
-                          )}
+                    {/* Left panel for Sync only */}
+                    {step === 'sync' && (
+                      <div className="w-[400px] shrink-0 border-r border-white/10 flex flex-col bg-black/20">
+                        <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-white/5">
+                          <h2 className="text-sm font-semibold text-white/80">Sync Telemetry</h2>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="gap-1 text-xs hover:opacity-80"
+                            style={{ color: 'var(--t-primary)' }}
+                            onClick={() => setStep('design')}
+                          >
+                            Next <ChevronRight className="w-3 h-3" />
+                          </Button>
                         </div>
-                        <div className="flex items-center gap-2">
-                          {trackOpen && trackPoints.length > 0 && (
+                        <ScrollArea className="flex-1 px-4 py-4">
+                          <SyncPanel videoRef={videoRef} />
+                        </ScrollArea>
+                      </div>
+                    )}
+
+                    {/* Center: scrollable column — video, chart, track */}
+                    <div className="flex-1 overflow-y-auto min-w-0 bg-[#0a0a0a]">
+                      <div className="flex flex-col">
+                        {/* Video + controls */}
+                        <div className="p-3">
+                          <div className="max-w-4xl mx-auto">
+                            <VideoPlayer videoRef={videoRef} showHUD={step === 'design' || step === 'export'} />
+                            <PlaybackControls videoRef={videoRef} />
+                          </div>
+                        </div>
+
+                        {/* Telemetry chart */}
+                        {isReady && (
+                          <div
+                            className="shrink-0 border-t border-white/10 bg-black/30 px-3 py-2"
+                            style={{ height: CHART_HEIGHT_PX[chartHeight] + 36 }}
+                          >
+                            <TelemetryTimeline />
+                          </div>
+                        )}
+
+                        {/* 3D Track map */}
+                        {isReady && (
+                          <div className="shrink-0 border-t border-white/10">
                             <button
-                              className="text-xs text-white/40 hover:text-white/80 px-2 py-0.5 rounded border border-white/10 hover:border-white/30 transition-colors"
-                              onClick={(e) => { e.stopPropagation(); setTrackModalOpen(true); }}
+                              className="w-full flex items-center justify-between px-3 py-2 bg-black/20 hover:bg-black/30 transition-colors text-sm text-white/60 hover:text-white/90"
+                              onClick={() => setTrackOpen((o) => !o)}
                             >
-                              Expand ↗
+                              <div className="flex items-center gap-2">
+                                <Map className="w-3.5 h-3.5" style={{ color: 'var(--t-secondary)' }} />
+                                <span>3D Track Map</span>
+                                {trackPoints.length > 0 && (
+                                  <span className="text-xs text-white/30">{trackPoints.length} GPS pts</span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {trackOpen && trackPoints.length > 0 && (
+                                  <button
+                                    className="text-xs text-white/40 hover:text-white/80 px-2 py-0.5 rounded border border-white/10 hover:border-white/30 transition-colors"
+                                    onClick={(e) => { e.stopPropagation(); setTrackModalOpen(true); }}
+                                  >
+                                    Expand ↗
+                                  </button>
+                                )}
+                                {trackOpen
+                                  ? <ChevronUp className="w-3.5 h-3.5" />
+                                  : <ChevronDown className="w-3.5 h-3.5" />}
+                              </div>
                             </button>
-                          )}
-                          {trackOpen
-                            ? <ChevronUp className="w-3.5 h-3.5" />
-                            : <ChevronDown className="w-3.5 h-3.5" />}
-                        </div>
-                      </button>
-                      {trackOpen && (
-                        <div className="h-80 bg-black/40 px-2 pb-2">
-                          <TrackControls />
-                        </div>
-                      )}
+                            {trackOpen && (
+                              <div className="h-80 bg-black/40 px-2 pb-2">
+                                <TrackControls />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                </div>
-              </div>
 
-              {/* Right: Config panels (play step only) */}
-              {step === 'play' && (
-                <div className="w-[420px] shrink-0 border-l border-white/10 flex flex-col">
-                  <div className="flex items-center justify-between px-3 pt-2 pb-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-white/40 hover:text-white text-xs gap-1 px-2"
-                      onClick={() => setStep('sync')}
-                    >
-                      ← Re-sync
-                    </Button>
+                    {/* Right: Config panels (design / export) */}
+                    {(step === 'design' || step === 'export') && (
+                      <div className="w-[420px] shrink-0 border-l border-white/10 flex flex-col bg-black/20">
+                        {step === 'design' && (
+                          <div className="flex-1 flex flex-col overflow-hidden">
+                            <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
+                              <h2 className="text-sm font-semibold text-white/80">HUD Designer</h2>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="gap-1 text-xs hover:opacity-80"
+                                style={{ color: 'var(--t-primary)' }}
+                                onClick={() => setStep('export')}
+                              >
+                                Export <ChevronRight className="w-3 h-3" />
+                              </Button>
+                            </div>
+                            <ScrollArea className="flex-1 px-4 py-4">
+                              <HUDConfigPanel />
+                            </ScrollArea>
+                          </div>
+                        )}
+                        
+                        {step === 'export' && (
+                          <div className="flex-1 flex flex-col overflow-hidden">
+                            <div className="px-4 py-3 border-b border-white/5">
+                              <h2 className="text-sm font-semibold text-white/80">Export Video</h2>
+                            </div>
+                            <ScrollArea className="flex-1 px-4 py-4">
+                              <ExportPanel videoRef={videoRef} />
+                            </ScrollArea>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-
-                  <Tabs
-                    value={rightPanelTab}
-                    onValueChange={(v) => setRightPanelTab(v as typeof rightPanelTab)}
-                    className="flex-1 flex flex-col overflow-hidden"
-                  >
-                    <TabsList className="mx-3 mb-1 bg-white/5 shrink-0">
-                      <TabsTrigger value="hud" className="flex-1 text-xs gap-1">
-                        <Settings className="w-3 h-3" /> HUD
-                      </TabsTrigger>
-                      <TabsTrigger value="export" className="flex-1 text-xs gap-1">
-                        <Download className="w-3 h-3" /> Export
-                      </TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="hud" className="flex-1 overflow-hidden mt-0">
-                      <ScrollArea className="h-full px-3 pb-4">
-                        <HUDConfigPanel />
-                      </ScrollArea>
-                    </TabsContent>
-
-                    <TabsContent value="export" className="flex-1 overflow-hidden mt-0">
-                      <ScrollArea className="h-full px-3 pb-4">
-                        <ExportPanel videoRef={videoRef} />
-                      </ScrollArea>
-                    </TabsContent>
-                  </Tabs>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            </>
           )}
         </div>
 

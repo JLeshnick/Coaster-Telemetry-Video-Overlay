@@ -42,7 +42,7 @@ export type WidgetAnchor =
   | 'bottom-center'
   | 'bottom-right';
 
-export type WorkflowStep = 'start' | 'upload' | 'sync' | 'play';
+export type WorkflowStep = 'start' | 'upload' | 'sync' | 'design' | 'export';
 
 export interface HUDWidget {
   id: string;
