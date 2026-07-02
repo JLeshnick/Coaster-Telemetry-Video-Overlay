@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
@@ -780,10 +780,28 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
   const [progress, setProgress] = useState(0);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const abortRef = useRef(false);
+  const downloadUrlRef = useRef<string | null>(null);
+
+  // Revoke the object URL from a previous export on unmount to avoid leaks.
+  useEffect(() => {
+    return () => {
+      if (downloadUrlRef.current) {
+        URL.revokeObjectURL(downloadUrlRef.current);
+        downloadUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const startExport = useCallback(async (fps = 30) => {
     const video = videoRef.current;
     if (!video) return;
+
+    // Release any object URL from a prior export before starting a new one.
+    if (downloadUrlRef.current) {
+      URL.revokeObjectURL(downloadUrlRef.current);
+      downloadUrlRef.current = null;
+    }
+    setDownloadUrl(null);
 
     // Check for File System Access API support
     let fileHandle: any = null;
@@ -917,6 +935,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       } else {
         const blob = new Blob(chunks, { type: mimeType });
         const url = URL.createObjectURL(blob);
+        downloadUrlRef.current = url;
         setDownloadUrl(url);
         setStatus('done');
         setProgress(100);

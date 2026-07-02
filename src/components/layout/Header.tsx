@@ -7,6 +7,7 @@ import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { Button } from '@/components/ui/button';
 import { ThemePicker } from '@/components/config/ThemePicker';
 import { ProjectModal } from '@/components/config/ProjectModal';
+import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
 
 export function Header() {
   const setShowKeyboardHelp = useUIStore((s) => s.setShowKeyboardHelp);
@@ -81,11 +82,13 @@ export function Header() {
         </div>
       </header>
 
-      <ProjectModal 
-        isOpen={modalMode !== null} 
-        mode={modalMode || 'save'} 
-        onClose={() => setModalMode(null)} 
+      <ProjectModal
+        isOpen={modalMode !== null}
+        mode={modalMode || 'save'}
+        onClose={() => setModalMode(null)}
       />
+
+      <KeyboardHelpDialog />
     </>
   );
 }
