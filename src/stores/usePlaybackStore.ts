@@ -11,6 +11,7 @@ interface PlaybackState {
   videoAspectRatio: number | null;
   trimStart: number;
   trimEnd: number;
+  isTrimming: boolean;
 
   // Derived: telemetry time = currentTime - syncOffset
   getTelemetryTime: () => number;
@@ -24,6 +25,7 @@ interface PlaybackState {
   setIsScrubbing: (s: boolean) => void;
   setVideoAspectRatio: (ratio: number) => void;
   setTrim: (start: number, end: number) => void;
+  setIsTrimming: (t: boolean) => void;
   reset: () => void;
 }
 
@@ -39,6 +41,7 @@ export const usePlaybackStore = create<PlaybackState>()(
       videoAspectRatio: null,
       trimStart: 0,
       trimEnd: 0, // 0 implies end of video
+      isTrimming: false,
 
       getTelemetryTime: () => {
         const { currentTime, syncOffset } = get();
@@ -58,6 +61,7 @@ export const usePlaybackStore = create<PlaybackState>()(
       setIsScrubbing: (isScrubbing) => set({ isScrubbing }),
       setVideoAspectRatio: (videoAspectRatio) => set({ videoAspectRatio }),
       setTrim: (trimStart, trimEnd) => set({ trimStart, trimEnd }),
+      setIsTrimming: (isTrimming) => set({ isTrimming }),
 
       reset: () =>
         set((state) => ({ 
@@ -68,7 +72,8 @@ export const usePlaybackStore = create<PlaybackState>()(
           isScrubbing: false, 
           videoAspectRatio: null,
           trimStart: 0,
-          trimEnd: 0
+          trimEnd: 0,
+          isTrimming: false
         })),
     }),
     {
@@ -76,7 +81,8 @@ export const usePlaybackStore = create<PlaybackState>()(
       partialize: (state) => ({ 
         syncOffset: state.syncOffset,
         trimStart: state.trimStart,
-        trimEnd: state.trimEnd
+        trimEnd: state.trimEnd,
+        isTrimming: state.isTrimming
       }),
     }
   )
