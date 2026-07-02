@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ThemePicker } from '@/components/config/ThemePicker';
 import { ProjectModal } from '@/components/config/ProjectModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export function Header() {
   const setShowKeyboardHelp = useUIStore((s) => s.setShowKeyboardHelp);
@@ -15,13 +16,18 @@ export function Header() {
   const projectName = useProjectStore((s) => s.projectName);
   const [modalMode, setModalMode] = useState<'save' | 'load' | null>(null);
 
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   const handleNewProject = () => {
-    if (window.confirm('Are you sure you want to start a new project? Any unsaved changes will be lost.')) {
-      useHUDStore.getState().reset();
-      usePlaybackStore.getState().reset();
-      useProjectStore.getState().reset();
-      setStep('upload');
-    }
+    setConfirmOpen(true);
+  };
+
+  const triggerNewProject = () => {
+    useHUDStore.getState().reset();
+    usePlaybackStore.getState().reset();
+    useProjectStore.getState().reset();
+    setStep('upload');
+    setConfirmOpen(false);
   };
 
   return (
@@ -87,6 +93,25 @@ export function Header() {
         mode={modalMode || 'save'}
         onClose={() => setModalMode(null)}
       />
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="bg-[#1a1a1a] border-white/10 text-white max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Start New Project?</DialogTitle>
+            <DialogDescription className="text-white/60 text-sm mt-1">
+              Are you sure you want to start a new project? Any unsaved changes will be lost.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button variant="outline" onClick={() => setConfirmOpen(false)} className="border-white/10 text-white hover:bg-white/5">
+              Cancel
+            </Button>
+            <Button onClick={triggerNewProject} className="bg-red-600 hover:bg-red-500 text-white">
+              Start New
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <KeyboardHelpDialog />
     </>

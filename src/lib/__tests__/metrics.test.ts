@@ -6,7 +6,7 @@ describe('metrics', () => {
     const rows = [
       { seconds_elapsed: 0.0, x: 0, y: 0, z: 9.81 },
       { seconds_elapsed: 0.1, x: 0, y: 0, z: 9.81 },
-    ];
+    ] as any[];
     const points = processAccelerometer(rows);
     expect(points).toHaveLength(2);
     expect(points[0].t).toBe(0.0);
@@ -19,7 +19,7 @@ describe('metrics', () => {
     const rows = [
       { seconds_elapsed: 0.0, latitude: 40, longitude: -74, altitude: 10, speed: 10, bearing: 180 },
       { seconds_elapsed: 1.0, latitude: 40.0001, longitude: -74, altitude: 20, speed: 20, bearing: 180 },
-    ];
+    ] as any[];
     const points = processLocation(rows);
     expect(points).toHaveLength(2);
     expect(points[0].speed).toBeCloseTo(10 * 2.23694); // 10 m/s -> mph
@@ -30,7 +30,7 @@ describe('metrics', () => {
     const rows = [
       { seconds_elapsed: 0.0, relative_altitude: 10 },
       { seconds_elapsed: 1.0, relativeAltitude: 20 },
-    ];
+    ] as any[];
     const points = processBarometer(rows);
     expect(points).toHaveLength(2);
     expect(points[0].altitude).toBeCloseTo(10 * 3.28084);
