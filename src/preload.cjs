@@ -4,7 +4,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   checkFFmpeg: () => ipcRenderer.invoke('ffmpeg:check'),
 
   startExport: (options) => ipcRenderer.invoke('export:start', options),
-  sendFrameChunk: (exportId, buffer) => ipcRenderer.send('export:frame', { exportId, buffer }),
+  // invoke (not send) so the renderer can await each frame write and respect backpressure
+  sendFrameChunk: (exportId, buffer) => ipcRenderer.invoke('export:frame', { exportId, buffer }),
   finishExport: (exportId) => ipcRenderer.send('export:finish', exportId),
   cancelExport: (exportId) => ipcRenderer.send('export:cancel', exportId),
 
