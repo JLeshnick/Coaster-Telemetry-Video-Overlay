@@ -23,6 +23,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
   const abortRef       = useRef(false);
   const downloadUrlRef = useRef<string | null>(null);
   const ffmpegRef      = useRef<FFmpeg | null>(null);
+  const bgCanvasRef    = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -106,9 +107,14 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     }
 
     // Capture background for glassmorphism
-    const bgCanvas = document.createElement('canvas');
-    bgCanvas.width = width;
-    bgCanvas.height = height;
+    if (!bgCanvasRef.current) {
+      bgCanvasRef.current = document.createElement('canvas');
+    }
+    const bgCanvas = bgCanvasRef.current;
+    if (bgCanvas.width !== width || bgCanvas.height !== height) {
+      bgCanvas.width = width;
+      bgCanvas.height = height;
+    }
     const bgCtx = bgCanvas.getContext('2d')!;
     bgCtx.drawImage(ctx.canvas, 0, 0);
 
@@ -256,6 +262,12 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const wasPlaying = !video.paused;
       video.pause();
 
+      // Allocate bgCanvas once outside the loop for reuse to prevent memory leaks
+      const bgCanvas = document.createElement('canvas');
+      bgCanvas.width = exportW;
+      bgCanvas.height = exportH;
+      const bgCtx = bgCanvas.getContext('2d')!;
+
       try {
         for (let i = 0; i < totalFrames; i++) {
           if (abortRef.current) {
@@ -286,10 +298,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           }
 
           // Capture background for glassmorphism
-          const bgCanvas = document.createElement('canvas');
-          bgCanvas.width = exportW;
-          bgCanvas.height = exportH;
-          const bgCtx = bgCanvas.getContext('2d')!;
           bgCtx.drawImage(offscreen, 0, 0);
 
           const telemetryTime = Math.max(0, time - syncOffset);
