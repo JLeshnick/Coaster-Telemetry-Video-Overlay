@@ -6,7 +6,7 @@ import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { Button } from '@/components/ui/button';
-import { ThemePicker } from '@/components/config/ThemePicker';
+
 import { ProjectModal } from '@/components/config/ProjectModal';
 import { SettingsModal } from '@/components/config/SettingsModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
@@ -234,8 +234,6 @@ export function Header() {
           </Button>
           
           <div className="w-px h-4 bg-white/20 mx-1" />
-          
-          <ThemePicker />
           <Button
             variant="ghost"
             size="sm"
