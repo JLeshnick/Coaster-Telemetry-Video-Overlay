@@ -128,6 +128,17 @@ ipcMain.handle('dialog:select-video', async () => {
   return result.filePaths[0];
 });
 
+ipcMain.handle('file:exists', async (event, filePath) => {
+  try {
+    const exists = fs.existsSync(filePath);
+    console.log('[IPC] file:exists check:', filePath, '->', exists);
+    return exists;
+  } catch (err) {
+    console.error('[IPC] file:exists error:', err);
+    return false;
+  }
+});
+
 ipcMain.handle('dialog:select-csv', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Select Telemetry CSV',
@@ -219,6 +230,7 @@ ipcMain.handle('export:start', async (event, options) => {
       '-pixel_format', 'rgba',
       '-video_size', `${exportW}x${exportH}`,
       '-framerate', `${fps}`,
+      '-t', `${clipDuration}`,
       '-i', 'pipe:0', // stdin (explicit pipe:0 to avoid ambiguity)
       // Label the overlay output [out] so -map [out] selects the composited result,
       // NOT the raw HUD input (which -map 1:v would incorrectly select).
@@ -243,6 +255,7 @@ ipcMain.handle('export:start', async (event, options) => {
       '-pixel_format', 'rgba',
       '-video_size', `${exportW}x${exportH}`,
       '-framerate', `${fps}`,
+      '-t', `${clipDuration}`,
       '-i', 'pipe:0',
       '-filter_complex', `[0:v]scale=${exportW}:${exportH}[base];[base][1:v]overlay=0:0[out]`,
       '-map', '[out]',
@@ -260,8 +273,10 @@ ipcMain.handle('export:start', async (event, options) => {
   const proc = spawn(ffmpeg, ffmpegArgs, { windowsHide: true });
   activeExports[exportId] = proc;
 
+  let ffmpegErrorOutput = '';
   proc.stderr.on('data', (chunk) => {
     const log = chunk.toString();
+    ffmpegErrorOutput += log;
     const match = log.match(/time=(\d{2}):(\d{2}):(\d{2})\.(\d{2})/);
     if (match) {
       const hours = parseInt(match[1]);
@@ -278,12 +293,18 @@ ipcMain.handle('export:start', async (event, options) => {
     if (code === 0) {
       mainWindow.webContents.send('export:done', { exportId, outputVideoPath });
     } else {
-      mainWindow.webContents.send('export:error', { exportId, code });
+      console.error(`[FFMPEG] Export failed with code ${code}. Last 500 chars of stderr:`, ffmpegErrorOutput.slice(-500));
+      mainWindow.webContents.send('export:error', { 
+        exportId, 
+        code,
+        error: ffmpegErrorOutput.slice(-200) || `FFmpeg failed with code ${code}`
+      });
     }
   });
 
   proc.on('error', (err) => {
     delete activeExports[exportId];
+    console.error('[FFMPEG] Process error:', err);
     mainWindow.webContents.send('export:error', { exportId, error: err.message });
   });
 

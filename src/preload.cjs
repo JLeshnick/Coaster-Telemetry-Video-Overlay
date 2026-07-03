@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   selectLocalVideo: () => ipcRenderer.invoke('dialog:select-video'),
   selectLocalCSV: () => ipcRenderer.invoke('dialog:select-csv'),
+  checkFileExists: (filePath) => ipcRenderer.invoke('file:exists', filePath),
   saveProjectFile: (name, content) => ipcRenderer.invoke('project:save', { name, content }),
   loadProjectFile: () => ipcRenderer.invoke('project:load'),
 

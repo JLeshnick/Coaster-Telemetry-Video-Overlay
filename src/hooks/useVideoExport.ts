@@ -19,6 +19,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
   const [status, setStatus]           = useState<ExportStatus>('idle');
   const [progress, setProgress]       = useState(0);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const abortRef       = useRef(false);
   const downloadUrlRef = useRef<string | null>(null);
   const ffmpegRef      = useRef<FFmpeg | null>(null);
@@ -124,10 +125,42 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     // =========================================================================
     if (electronAPI) {
       const videoFile = useProjectStore.getState().videoFile;
-      const inputVideoPath = (videoFile as any)?.path || '';
+      const videoFilePath = useProjectStore.getState().videoFilePath;
+      
+      // Resolve the actual filesystem path for the video file
+      // We store the path separately to avoid IndexedDB serialization issues
+      let inputVideoPath = videoFilePath || '';
+      
+      console.log('[export] Debug - videoFilePath:', videoFilePath);
+      console.log('[export] Debug - videoFilePath:', videoFilePath);
+      console.log('[export] Debug - videoFile?.path:', (videoFile as any)?.path);
+      
+      // Fallback to File object path (for traditional file inputs)
+      if (!inputVideoPath && videoFile) {
+        inputVideoPath = (videoFile as any)?.path || '';
+        console.log('[export] Using fallback video path:', inputVideoPath);
+      }
+      
+      console.log('[export] Final inputVideoPath:', inputVideoPath);
+      
       if (!inputVideoPath) {
         setStatus('error');
+        setErrorMessage('Cannot resolve video file path. Please re-select your video file using the file picker (click the video upload area).');
         console.error('[export] Cannot resolve absolute video file path for native export.');
+        return;
+      }
+      
+      // Verify the file exists (macOS specific check)
+      console.log('[export] Checking if file exists at path:', inputVideoPath);
+      
+      // Check if file exists using Electron's IPC
+      const fileExists = await electronAPI.checkFileExists?.(inputVideoPath);
+      console.log('[export] File exists:', fileExists);
+      
+      if (fileExists === false) {
+        setStatus('error');
+        setErrorMessage(`Video file not found at: ${inputVideoPath}. Please re-select your video file.`);
+        console.error('[export] Video file not found at path:', inputVideoPath);
         return;
       }
 
@@ -205,7 +238,10 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
         cleanUpError = electronAPI.onExportError((data: any) => {
           if (data.exportId === exportId) {
-            reject(new Error(data.error || `FFmpeg failed with code ${data.code}`));
+            const errorMsg = data.error || `FFmpeg failed with code ${data.code}`;
+            console.error('[export] FFmpeg error:', errorMsg);
+            setErrorMessage(errorMsg);
+            reject(new Error(errorMsg));
           }
         });
       });
@@ -241,7 +277,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           // which waits for the main-process to confirm the frame was written to
           // FFmpeg stdin (with backpressure). This prevents finishExport from
           // being sent before all frames have been flushed.
-          await electronAPI.sendFrameChunk(exportId, imgData.buffer);
+          await electronAPI.sendFrameChunk(exportId, new Uint8Array(imgData.buffer).buffer);
 
           // Update rendering progress (representing 0% to 90% of total timeline)
           setProgress(Math.round((i / totalFrames) * 90));
@@ -407,7 +443,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const outFile = format === 'mp4' ? 'output.mp4' : 'output.webm';
       const mimeType = format === 'mp4' ? 'video/mp4' : 'video/webm';
       const data = await ffmpeg.readFile(outFile);
-      const outputBlob = new Blob([(data as Uint8Array).buffer], { type: mimeType });
+      const outputBlob = new Blob([data as unknown as BlobPart], { type: mimeType });
 
       if (writableStream) {
         await writableStream.write(outputBlob);
@@ -444,5 +480,5 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
   const cancelExport = useCallback(() => { abortRef.current = true; }, []);
 
-  return { status, progress, downloadUrl, startExport, cancelExport };
+  return { status, progress, downloadUrl, startExport, cancelExport, errorMessage };
 }
