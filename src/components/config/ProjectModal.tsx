@@ -133,115 +133,115 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
 
   return (
     <>
-      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="w-full max-w-md bg-[#1a1a1a] border-white/10 rounded-xl shadow-2xl p-0 overflow-hidden flex flex-col" showCloseButton={false}>
-          <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-            <DialogTitle className="flex items-center gap-2 text-white text-base font-semibold">
-              {mode === 'save' ? <Save className="w-4 h-4 text-purple-400" /> : <FolderOpen className="w-4 h-4 text-blue-400" />}
-              <span>{mode === 'save' ? 'Save Project' : 'Load Project'}</span>
-            </DialogTitle>
-            <Button variant="ghost" size="sm" className="text-white/60 hover:text-white h-7 w-7 p-0" onClick={onClose}>
-              <X className="w-4 h-4" />
-            </Button>
-          </DialogHeader>
-
-          <div className="p-4 flex-1 overflow-hidden flex flex-col">
-          {mode === 'save' && (
-            <div className="mb-4 flex gap-2">
-              <input 
-                type="text" 
-                placeholder="Project Name..." 
-                className="flex-1 bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
-                value={saveName}
-                onChange={(e) => setSaveName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSave()}
-                autoFocus
-              />
-              <Button onClick={handleSave} disabled={!saveName.trim()} className="bg-purple-600 hover:bg-purple-500 text-white">
-                Save
-              </Button>
-            </div>
-          )}
-
-          <div className="flex flex-col flex-1 min-h-0">
-            <h3 className="text-xs text-white/40 uppercase tracking-wider mb-2 shrink-0">Saved Projects</h3>
-            <ScrollArea className="flex-1 -mx-2 px-2">
-              <div className="space-y-1 pb-2">
-                {projects.length === 0 ? (
-                  <p className="text-sm text-white/30 text-center py-8">No saved projects found.</p>
-                ) : (
-                  projects.map(p => (
-                    <div 
-                      key={p.id} 
-                      className="group flex items-center justify-between p-3 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent hover:border-white/10 transition-colors cursor-pointer"
-                      onClick={() => mode === 'load' ? handleLoad(p) : setSaveName(p.name)}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium text-sm text-white truncate">{p.name}</div>
-                        <div className="text-xs text-white/40">{new Date(p.updatedAt).toLocaleString()}</div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0 ml-3">
-                        {mode === 'load' && (
-                          <Button size="sm" variant="outline" className="h-7 text-xs border-blue-500/30 text-blue-400 hover:bg-blue-500/10 pointer-events-none">
-                            Load
-                          </Button>
-                        )}
-                         <Button 
-                          size="sm" 
-                          variant="ghost" 
-                          className="h-7 w-7 p-0 text-white/30 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={(e) => handleDeleteClick(e, p.id)}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </ScrollArea>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-
-    <Dialog open={deleteConfirmId !== null} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
-      <DialogContent className="bg-[#1a1a1a] border-white/10 text-white max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Delete Project?</DialogTitle>
-          <DialogDescription className="text-white/60 text-sm mt-1">
-            Are you sure you want to delete this project? This action cannot be undone.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex justify-end gap-2 mt-4">
-          <Button variant="outline" onClick={() => setDeleteConfirmId(null)} className="border-white/10 text-white hover:bg-white/5">
-            Cancel
-          </Button>
-          <Button onClick={triggerDelete} className="bg-red-600 hover:bg-red-500 text-white">
-            Delete
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-
-    <Dialog open={loadErrorMsg !== null} onOpenChange={(open) => !open && setLoadErrorMsg(null)}>
-      <DialogContent className="bg-[#1a1a1a] border-white/10 text-white max-w-sm">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-red-400">
-            <AlertCircle className="w-5 h-5" />
-            <span>Load Failed</span>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="w-full max-w-md bg-theme-card border-theme-card rounded-xl shadow-2xl p-0 overflow-hidden flex flex-col" showCloseButton={false}>
+        <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-theme-card shrink-0">
+          <DialogTitle className="flex items-center gap-2 text-theme text-base font-semibold">
+            {mode === 'save' ? <Save className="w-4 h-4 text-purple-400" /> : <FolderOpen className="w-4 h-4 text-blue-400" />}
+            <span>{mode === 'save' ? 'Save Project' : 'Load Project'}</span>
           </DialogTitle>
-          <DialogDescription className="text-white/70 text-sm mt-2">
-            {loadErrorMsg}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex justify-end mt-4">
-          <Button onClick={() => setLoadErrorMsg(null)} className="bg-purple-600 hover:bg-purple-500 text-white">
-            OK
+          <Button variant="ghost" size="sm" className="text-white/60 hover:text-white h-7 w-7 p-0" onClick={onClose}>
+            <X className="w-4 h-4" />
           </Button>
+        </DialogHeader>
+
+        <div className="p-4 flex-1 overflow-hidden flex flex-col">
+        {mode === 'save' && (
+          <div className="mb-4 flex gap-2">
+            <input 
+              type="text" 
+              placeholder="Project Name..." 
+              className="flex-1 bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
+              value={saveName}
+              onChange={(e) => setSaveName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+              autoFocus
+            />
+            <Button onClick={handleSave} disabled={!saveName.trim()} className="bg-purple-600 hover:bg-purple-500 text-white">
+              Save
+            </Button>
+          </div>
+        )}
+
+        <div className="flex flex-col flex-1 min-h-0">
+          <h3 className="text-xs text-white/40 uppercase tracking-wider mb-2 shrink-0">Saved Projects</h3>
+          <ScrollArea className="flex-1 -mx-2 px-2">
+            <div className="space-y-1 pb-2">
+              {projects.length === 0 ? (
+                <p className="text-sm text-white/30 text-center py-8">No saved projects found.</p>
+              ) : (
+                projects.map(p => (
+                  <div 
+                    key={p.id} 
+                    className="group flex items-center justify-between p-3 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent hover:border-white/10 transition-colors cursor-pointer"
+                    onClick={() => mode === 'load' ? handleLoad(p) : setSaveName(p.name)}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium text-sm text-white truncate">{p.name}</div>
+                      <div className="text-xs text-white/40">{new Date(p.updatedAt).toLocaleString()}</div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 ml-3">
+                      {mode === 'load' && (
+                        <Button size="sm" variant="outline" className="h-7 text-xs border-blue-500/30 text-blue-400 hover:bg-blue-500/10 pointer-events-none">
+                          Load
+                        </Button>
+                      )}
+                       <Button 
+                        size="sm" 
+                        variant="ghost" 
+                        className="h-7 w-7 p-0 text-white/30 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => handleDeleteClick(e, p.id)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </ScrollArea>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </DialogContent>
+  </Dialog>
+
+  <Dialog open={deleteConfirmId !== null} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
+    <DialogContent className="bg-theme-card border-theme-card text-theme max-w-sm">
+      <DialogHeader>
+        <DialogTitle>Delete Project?</DialogTitle>
+        <DialogDescription className="text-white/60 text-sm mt-1">
+          Are you sure you want to delete this project? This action cannot be undone.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex justify-end gap-2 mt-4">
+        <Button variant="outline" onClick={() => setDeleteConfirmId(null)} className="border-white/10 text-white hover:bg-white/5">
+          Cancel
+        </Button>
+        <Button onClick={triggerDelete} className="bg-red-600 hover:bg-red-500 text-white">
+          Delete
+        </Button>
+      </div>
+    </DialogContent>
+  </Dialog>
+
+  <Dialog open={loadErrorMsg !== null} onOpenChange={(open) => !open && setLoadErrorMsg(null)}>
+    <DialogContent className="bg-theme-card border-theme-card text-theme max-w-sm">
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-2 text-red-400">
+          <AlertCircle className="w-5 h-5" />
+          <span>Load Failed</span>
+        </DialogTitle>
+        <DialogDescription className="text-white/70 text-sm mt-2">
+          {loadErrorMsg}
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex justify-end mt-4">
+        <Button onClick={() => setLoadErrorMsg(null)} className="bg-purple-600 hover:bg-purple-500 text-white">
+          OK
+        </Button>
+      </div>
+    </DialogContent>
+  </Dialog>
   </>
   );
 }

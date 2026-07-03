@@ -95,7 +95,7 @@ export function Header() {
       />
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="bg-[#1a1a1a] border-white/10 text-white max-w-sm">
+        <DialogContent className="bg-theme-card border-theme-card text-theme max-w-sm">
           <DialogHeader>
             <DialogTitle>Start New Project?</DialogTitle>
             <DialogDescription className="text-white/60 text-sm mt-1">

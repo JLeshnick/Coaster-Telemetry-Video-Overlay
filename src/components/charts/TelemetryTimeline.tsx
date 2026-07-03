@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import {
-  ComposedChart, Line, XAxis, YAxis, ReferenceLine, ResponsiveContainer,
+  ComposedChart, Line, XAxis, YAxis, ReferenceLine, ReferenceDot, ResponsiveContainer,
   CartesianGrid, Tooltip,
 } from 'recharts';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
@@ -60,6 +60,7 @@ const HEIGHT_LABELS: Record<ChartHeight, string> = { sm: 'S', md: 'M', lg: 'L', 
 
 export function TelemetryTimeline() {
   const chartData = useTelemetryStore((s) => s.chartData);
+  const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
   const { currentTime, syncOffset, setCurrentTime } = usePlaybackStore();
   const { chartHeight, setChartHeight } = useUIStore();
   const [visible, setVisible] = useState<Set<MetricKey>>(new Set(DEFAULT_VISIBLE));
@@ -83,6 +84,7 @@ export function TelemetryTimeline() {
   }, [syncOffset, setCurrentTime]);
 
   const telemetryTime = Math.max(0, currentTime - syncOffset);
+  const currentFrame = getInterpolatedFrame(telemetryTime);
 
   const visibleMetrics = Array.from(visible);
   const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
@@ -161,6 +163,26 @@ export function TelemetryTimeline() {
                   dot={false}
                   connectNulls
                   isAnimationActive={false}
+                />
+              );
+            })}
+
+            {/* Glowing dots tracking the playhead position on each line */}
+            {currentFrame && visibleMetrics.map((metric) => {
+              const def = METRICS[metric];
+              const yId = YAXIS_MAP[metric] ?? 'speed';
+              const val = currentFrame[metric as keyof typeof currentFrame] as number | null;
+              if (val === null || isNaN(val)) return null;
+              return (
+                <ReferenceDot
+                  key={`dot-${metric}`}
+                  x={telemetryTime}
+                  y={val}
+                  yAxisId={yId}
+                  r={4}
+                  fill={def.defaultColor}
+                  stroke="#ffffff"
+                  strokeWidth={1.5}
                 />
               );
             })}

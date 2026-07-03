@@ -69,7 +69,7 @@ export function CanvasConfig() {
               <SelectTrigger className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-white/10 text-white">
+              <SelectContent className="bg-theme-card border-theme-card text-theme">
                 <SelectItem value="transparent">Transparent</SelectItem>
                 <SelectItem value="#000000">Solid Black</SelectItem>
                 <SelectItem value="#ffffff">Solid White</SelectItem>
