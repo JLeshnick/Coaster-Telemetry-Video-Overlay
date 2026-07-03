@@ -2,6 +2,14 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn, execSync } = require('child_process');
+// Use ffmpeg-static for a reliable bundled ffmpeg binary across platforms
+let ffmpegStaticPath = null;
+try {
+  ffmpegStaticPath = require('ffmpeg-static');
+} catch (e) {
+  // ffmpeg-static optional; will fallback to system ffmpeg later
+}
+
 const { autoUpdater } = require('electron-updater');
 
 let mainWindow = null;
@@ -68,6 +76,11 @@ function getFFmpegPath() {
   const isWin = process.platform === 'win32';
   const candidates = [];
 
+  // Prefer the ffmpeg-static binary when available
+  if (ffmpegStaticPath) {
+    candidates.push(ffmpegStaticPath);
+  }
+
   if (app.isPackaged) {
     candidates.push(path.join(process.resourcesPath, 'ffmpeg_bin', isWin ? 'ffmpeg.exe' : 'ffmpeg'));
   }
@@ -78,6 +91,7 @@ function getFFmpegPath() {
     path.join(process.cwd(), 'ffmpeg_bin', isWin ? 'ffmpeg.exe' : 'ffmpeg')
   );
 
+  // Finally fallback to system ffmpeg in PATH
   candidates.push('ffmpeg');
 
   for (const c of candidates) {
@@ -87,6 +101,7 @@ function getFFmpegPath() {
       return c;
     }
   }
+  // If nothing is found, return the string 'ffmpeg' to let exec fail with a clear message
   return 'ffmpeg';
 }
 
