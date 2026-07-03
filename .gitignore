@@ -10,3 +10,4 @@ coverage/
 # FFmpeg WASM binaries (large, generated from node_modules via `npm run copy-ffmpeg`)
 public/ffmpeg/
 .aider*
+release/
