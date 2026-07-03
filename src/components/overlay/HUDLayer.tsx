@@ -12,6 +12,8 @@ import { FrictionCircle } from './FrictionCircle';
 import { SpeedBar } from './SpeedBar';
 import { TrackOverlay } from './TrackOverlay';
 import { PlotOverlay } from './PlotOverlay';
+import { LabelCard } from './LabelCard';
+import { RideTimer } from './RideTimer';
 import { cn, getAutoMax, getWidgetDefaultSizes } from '@/lib/utils';
 import { useWidgetInteraction } from '@/hooks/useWidgetInteraction';
 
@@ -45,25 +47,19 @@ export function HUDLayer({ videoRef }: Props) {
   const [tick, setTick] = useState(0);
   const rafRef = useRef<number>(0);
   const lastTickRef = useRef<number>(0);
-
-  const [containerWidth, setContainerWidth] = useState(1920);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [previewScale, setPreviewScale] = useState(1.0);
 
   useEffect(() => {
-    const updateSize = () => {
-      if (containerRef.current) {
-        setContainerWidth(containerRef.current.clientWidth || 1920);
+    if (!containerRef.current) return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setPreviewScale(entry.contentRect.width / canvasWidth);
       }
-    };
-    updateSize();
-    window.addEventListener('resize', updateSize);
-    const timer = setTimeout(updateSize, 100);
-    return () => {
-      window.removeEventListener('resize', updateSize);
-      clearTimeout(timer);
-    };
-  }, []);
-
-  const sFactor = (layoutMode === 'freeform' || layoutMode === 'grid') ? (containerWidth / canvasWidth) : 1;
+    });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [canvasWidth]);
 
   useEffect(() => {
     if (!isPlaying) {
@@ -109,7 +105,6 @@ export function HUDLayer({ videoRef }: Props) {
       .map((f) => (f[metric as keyof TelemetryFrame] as number | null) ?? null);
   };
 
-  const containerRef = useRef<HTMLDivElement>(null);
   const {
     dragTarget, setDragTarget, resizeTarget, setResizeTarget, dragContextRef,
     handlePointerMove, handlePointerUp
@@ -151,10 +146,24 @@ export function HUDLayer({ videoRef }: Props) {
         child = <FrictionCircle latG={frame?.lateralG ?? null} lonG={frame?.longitudinalG ?? null} size={w.size} maxG={resolvedMax || 2.0} valueAnimation={valueAnimation} />;
       } else if (w.type === 'speed-bar') {
         child = <SpeedBar value={value} max={resolvedMax} label={def?.label} unit={def?.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
+      } else if (w.type === 'label-card') {
+        child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} />;
+      } else if (w.type === 'timer') {
+        child = <RideTimer color={w.color} size={w.size} direction={w.timerDirection ?? 'up'} />;
       }
       
       if (w.width) {
-        customScale = w.width / defaultDims.width;
+        // customScale scales the default dims to match the requested 1920-relative width, 
+        // AND then scales it down to the actual display preview size.
+        customScale = (w.width / defaultDims.width) * previewScale;
+      } else {
+        // If they just switched to freeform, it should remain proportional to the video as in docked mode.
+        // It renders at defaultDims.width. We want it to be scaled down by previewScale... 
+        // Wait, if w.width is NOT set, export uses widgetScale * w.width.
+        // So the "implicit" 1920-relative width is `defaultDims.width * widgetScale_of_docked`.
+        // We can just leave customScale = 1 for un-resized widgets, because they render at defaultDims.width 
+        // which matches the docked mode size on the preview!
+        customScale = 1;
       }
     }
 
@@ -172,8 +181,7 @@ export function HUDLayer({ videoRef }: Props) {
             top: `${topPct}%`, 
             width: wW,
             height: wH,
-            transform: `translate(-50%, -50%) scale(${sFactor})`, 
-            transformOrigin: 'center',
+            transform: 'translate(-50%, -50%)',
             pointerEvents: 'auto' 
           }}
         >

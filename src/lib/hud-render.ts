@@ -711,6 +711,89 @@ function drawTrackMapOverlay(
   ctx.restore();
 }
 
+// ─── LabelCard — matches LabelCard.tsx ────────────────────────────────────────
+
+function drawLabelCard(
+  ctx: CanvasRenderingContext2D,
+  bx: number, by: number, wW: number, wH: number,
+  text: string, subtext: string | undefined, color: string,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
+) {
+  drawCard(ctx, bx, by, wW, wH, 14, color, backgroundSource, canvasW, canvasH);
+
+  const scale  = wW / 240;
+  const mainPx = 18 * scale;
+  const subPx  = 11 * scale;
+  const cx     = bx + wW / 2;
+
+  ctx.save();
+  ctx.textAlign    = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Main text
+  ctx.font        = `bold ${mainPx}px sans-serif`;
+  ctx.fillStyle   = color;
+  ctx.shadowColor = `${color}60`;
+  ctx.shadowBlur  = 10 * scale;
+  const textY = subtext ? by + wH * 0.38 : by + wH * 0.5;
+  ctx.fillText(text || 'Label', cx, textY);
+  ctx.shadowBlur  = 0;
+
+  // Subtext
+  if (subtext) {
+    ctx.font      = `600 ${subPx}px sans-serif`;
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillText(subtext.toUpperCase(), cx, by + wH * 0.70);
+  }
+  ctx.restore();
+}
+
+// ─── RideTimer — matches RideTimer.tsx ────────────────────────────────────────
+
+function drawRideTimer(
+  ctx: CanvasRenderingContext2D,
+  bx: number, by: number, wW: number, wH: number,
+  telemetryTime: number, duration: number,
+  direction: 'up' | 'down', color: string,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
+) {
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
+
+  const scale = wW / 170;
+  const timePx  = 25 * scale;
+  const labPx   = 10 * scale;
+  const cx = bx + wW / 2;
+
+  const t = direction === 'up' ? telemetryTime : Math.max(0, duration - telemetryTime);
+  const m = Math.floor(t / 60);
+  const s = Math.floor(t % 60);
+  const tenths = Math.floor((t % 1) * 10);
+  const formatted = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${tenths}`;
+
+  ctx.save();
+  ctx.textAlign    = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Time value
+  ctx.font        = `bold ${timePx}px "JetBrains Mono", "Courier New", monospace`;
+  ctx.fillStyle   = color;
+  ctx.shadowColor = `${color}60`;
+  ctx.shadowBlur  = 8 * scale;
+  ctx.fillText(formatted, cx, by + wH * 0.40);
+  ctx.shadowBlur  = 0;
+
+  // Direction label
+  ctx.font      = `600 ${labPx}px sans-serif`;
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillText(direction === 'up' ? 'ELAPSED' : 'REMAINING', cx, by + wH * 0.72);
+
+  ctx.restore();
+}
+
 // ─── Main drawHUD export ──────────────────────────────────────────────────────
 
 export function drawHUD(
@@ -756,7 +839,7 @@ export function drawHUD(
       wW = layoutMode === 'docked' ? w.width * widgetScale : w.width;
       wH = layoutMode === 'docked' ? w.height * widgetScale : w.height;
     } else {
-      const sc = layoutMode === 'docked' ? widgetScale : 1;
+      const sc = widgetScale;
       if (w.type === 'track-map') {
         wW = (w.size === 'sm' ? 112 : w.size === 'lg' ? 240 : 160) * sc;
         wH = wW;
@@ -832,6 +915,10 @@ export function drawHUD(
         .slice(start, idx + 1)
         .map(f => (f[w.metric as keyof TelemetryFrame] as number | null) ?? null);
       drawMiniSparkline(ctx, bx, by, wW, wH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH);
+    } else if (w.type === 'label-card') {
+      drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH);
+    } else if (w.type === 'timer') {
+      drawRideTimer(ctx, bx, by, wW, wH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
     }
   }
 }

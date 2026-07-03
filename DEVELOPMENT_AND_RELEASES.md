@@ -136,3 +136,19 @@ graph TD
    GitHub Actions automatically uploads these built installer assets into a **Draft Release** under your tag on GitHub.
 4. **User Auto-Updates:**
    Once you publish the draft, any packaged client applications running on user computers will automatically detect the new update on their next startup. The app will download it in the background and notify the user to restart to apply it.
+
+---
+
+## 🤖 Part 4: Delegating Tasks to Antigravity (Your AI Assistant)
+
+You can ask me (Antigravity) to automate any of these steps for you in our chat window. Here is how I can help:
+
+### 1. "Build the app for local testing"
+* **What I will do:** I will run the Vite compilation and the `electron-builder` local package command (`npm run pack:electron`) for you.
+* **About the files generated:** This command will create around 276 temporary files containing compiled Javascript bundles and packaged binary files in the `dist/` and `release/` directories. **This is completely normal.** These directories are added to `.gitignore`, meaning they are untracked and **will not be committed or pushed** to GitHub.
+
+### 2. "Push my current changes"
+* **What I will do:** I will stage all modified files, write a detailed and descriptive commit message conforming to the project rules, and push the branch to GitHub.
+
+### 3. "Release version vX.Y.Z"
+* **What I will do:** I will bump the version in `package.json`, commit and push the bump to the `main` branch, create the git tag `vX.Y.Z`, and push the tag to GitHub. This will automatically trigger the GitHub Actions release workflow to build the installers and publish the draft release.
