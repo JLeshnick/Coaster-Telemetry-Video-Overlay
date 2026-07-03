@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   listProjects: () => ipcRenderer.invoke('projects:list'),
   openDirectory: (dirPath) => ipcRenderer.invoke('settings:open-dir', dirPath),
   readDirectoryCSVFiles: (dirPath) => ipcRenderer.invoke('settings:read-csv-dir', dirPath),
+  deleteProjectFile: (filePath) => ipcRenderer.invoke('projects:delete', filePath),
 
   checkForUpdates: () => ipcRenderer.invoke('app:check-updates'),
 

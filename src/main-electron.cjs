@@ -530,3 +530,16 @@ ipcMain.handle('settings:read-csv-dir', async (event, dirPath) => {
     return { success: false, error: err.message };
   }
 });
+
+ipcMain.handle('projects:delete', async (event, filePath) => {
+  try {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+      return { success: true };
+    }
+    return { success: false, error: 'File not found' };
+  } catch (err) {
+    console.error('Failed to delete project file:', err);
+    return { success: false, error: err.message };
+  }
+});
