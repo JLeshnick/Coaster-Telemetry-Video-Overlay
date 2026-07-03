@@ -92,6 +92,16 @@ export function getWidgetDefaultSizes(type: string, size?: 'sm' | 'md' | 'lg') {
       const h = s === 'lg' ? 100 : s === 'sm' ? 64 : 80;
       return { width: w, height: h };
     }
+    case 'label-card': {
+      const w = s === 'sm' ? 160 : s === 'lg' ? 340 : 240;
+      const h = s === 'sm' ? 52  : s === 'lg' ? 100 : 70;
+      return { width: w, height: h };
+    }
+    case 'timer': {
+      const w = s === 'sm' ? 120 : s === 'lg' ? 240 : 170;
+      const h = s === 'sm' ? 56  : s === 'lg' ? 100 : 72;
+      return { width: w, height: h };
+    }
     default: {
       const val = s === 'lg' ? 120 : s === 'sm' ? 80 : 100;
       return { width: val, height: val };

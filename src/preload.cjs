@@ -13,10 +13,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
   selectLocalCSV: () => ipcRenderer.invoke('dialog:select-csv'),
   checkFileExists: (filePath) => ipcRenderer.invoke('file:exists', filePath),
   readFile: (filePath) => ipcRenderer.invoke('file:read', filePath),
-  saveProjectFile: (name, content) => ipcRenderer.invoke('project:save', { name, content }),
+  saveProjectFile: (name, content, filePath, silent) => ipcRenderer.invoke('project:save', { name, content, filePath, silent }),
   loadProjectFile: () => ipcRenderer.invoke('project:load'),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  setSettings: (settings) => ipcRenderer.invoke('settings:set', settings),
+  selectDirectory: (title) => ipcRenderer.invoke('settings:select-dir', title),
+  listProjects: () => ipcRenderer.invoke('projects:list'),
+  openDirectory: (dirPath) => ipcRenderer.invoke('settings:open-dir', dirPath),
+  readDirectoryCSVFiles: (dirPath) => ipcRenderer.invoke('settings:read-csv-dir', dirPath),
+  deleteProjectFile: (filePath) => ipcRenderer.invoke('projects:delete', filePath),
 
   checkForUpdates: () => ipcRenderer.invoke('app:check-updates'),
+
+  probeVideo: (filePath) => ipcRenderer.invoke('video:probe', filePath),
+  revealFile: (filePath) => ipcRenderer.invoke('file:reveal', filePath),
+  statFile:   (filePath) => ipcRenderer.invoke('file:stat', filePath),
 
   onExportProgress: (callback) => {
     const listener = (event, data) => callback(data);

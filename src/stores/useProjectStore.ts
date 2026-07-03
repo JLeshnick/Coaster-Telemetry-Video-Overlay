@@ -1,42 +1,72 @@
 import { create } from 'zustand';
 import type { DetectedFile, SensorType } from '@/lib/types';
 
+export interface VideoMetadata {
+  width: number | null;
+  height: number | null;
+  fps: number | null;
+  codec: string | null;
+  audioCodec: string | null;
+  duration: number | null;
+  fileSizeBytes: number | null;
+  cameraMake: string | null;
+  cameraModel: string | null;
+  recordDate: string | null;
+  location: string | null;
+  software: string | null;
+  allTags?: Array<{ key: string; value: string }>;
+}
+
 interface ProjectState {
   projectName: string | null;
+  projectId: string | null;
+  lastSaved: number | null;
   videoFile: File | null;
   videoUrl: string;
   videoHandle?: any;
-  videoFilePath?: string | null; // Store path separately for serialization
+  videoFilePath?: string | null;
+  projectFilePath?: string | null;
   dataDirHandle?: any;
   detectedFiles: DetectedFile[];
   isProcessing: boolean;
   processingProgress: number;
   error: string | null;
+  videoMetadata: VideoMetadata | null;
 
   setProjectName: (name: string | null) => void;
+  setProjectId: (id: string | null) => void;
+  setLastSaved: (time: number | null) => void;
   setVideoFile: (file: File) => void;
   setVideoHandle: (handle: any) => void;
   setVideoFilePath: (path: string) => void;
+  setProjectFilePath: (path: string | null) => void;
   setDataDirHandle: (handle: any) => void;
   setDetectedFiles: (files: DetectedFile[]) => void;
   setProcessing: (processing: boolean, progress?: number) => void;
   setError: (error: string | null) => void;
+  setVideoMetadata: (meta: VideoMetadata | null) => void;
   reset: () => void;
   getFile: (sensor: SensorType) => File | undefined;
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
   projectName: null,
+  projectId: null,
+  lastSaved: null,
   videoFile: null,
   videoUrl: '',
   videoHandle: null,
+  projectFilePath: null,
   dataDirHandle: null,
   detectedFiles: [],
   isProcessing: false,
   processingProgress: 0,
   error: null,
+  videoMetadata: null,
 
   setProjectName: (name: string | null) => set({ projectName: name }),
+  setProjectId: (id: string | null) => set({ projectId: id }),
+  setLastSaved: (lastSaved) => set({ lastSaved }),
   setVideoFile: (file: File) => {
     const prev = get().videoUrl;
     if (prev) URL.revokeObjectURL(prev);
@@ -46,8 +76,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   setVideoHandle: (handle: any) => set({ videoHandle: handle }),
   setVideoFilePath: (path: string) => set({ videoFilePath: path }),
+  setProjectFilePath: (path: string | null) => set({ projectFilePath: path }),
   setDataDirHandle: (handle: any) => set({ dataDirHandle: handle }),
   setDetectedFiles: (files: DetectedFile[]) => set({ detectedFiles: files }),
+  setVideoMetadata: (videoMetadata: VideoMetadata | null) => set({ videoMetadata }),
 
   setProcessing: (isProcessing: boolean, processingProgress = 0) =>
     set({ isProcessing, processingProgress }),
@@ -58,15 +90,20 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const { videoUrl } = get();
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     set({
+      projectName: null,
+      projectId: null,
+      lastSaved: null,
       videoFile: null,
       videoUrl: '',
       videoHandle: null,
       videoFilePath: null,
+      projectFilePath: null,
       dataDirHandle: null,
       detectedFiles: [],
       isProcessing: false,
       processingProgress: 0,
       error: null,
+      videoMetadata: null,
     });
   },
 

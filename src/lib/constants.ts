@@ -128,7 +128,23 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     defaultMax: 1,
     defaultColor: '#ffffff',
     defaultWidgetType: 'track-map',
-  }
+  },
+  label: {
+    key: 'label',
+    label: 'Text Label',
+    unit: '',
+    defaultMax: 1,
+    defaultColor: '#ffffff',
+    defaultWidgetType: 'label-card',
+  },
+  timer: {
+    key: 'timer',
+    label: 'Ride Timer',
+    unit: '',
+    defaultMax: 1,
+    defaultColor: '#facc15',
+    defaultWidgetType: 'timer',
+  },
 };
 
 export const ANCHOR_POSITIONS: Record<WidgetAnchor, string> = {

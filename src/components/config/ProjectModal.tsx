@@ -52,10 +52,13 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       sensorCoverage: telemetryStore.sensorCoverage || {}
     } : null;
     
+    const id = pStore.projectId || generateId();
+    const saveTime = Date.now();
+    
     await saveProject({
-      id: generateId(),
+      id,
       name: saveName.trim(),
-      updatedAt: Date.now(),
+      updatedAt: saveTime,
       hudState,
       playbackState,
       videoHandle: pStore.videoHandle,
@@ -64,6 +67,10 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       detectedFilePaths,
       telemetryData
     });
+    
+    pStore.setProjectId(id);
+    pStore.setProjectName(saveName.trim());
+    pStore.setLastSaved(saveTime);
     
     onClose();
   };
@@ -172,7 +179,9 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
         }
       }
 
+      pStore.setProjectId(p.id);
       pStore.setProjectName(p.name);
+      pStore.setLastSaved(p.updatedAt);
       localStorage.setItem('hud-storage', p.hudState);
       localStorage.setItem('playback-storage', p.playbackState);
       
@@ -185,7 +194,9 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       console.error(e);
       setLoadErrorMsg('Failed to load project files. They may have been moved or deleted. Please re-upload them in the load screen.');
       // Still load HUD state even if files fail
+      pStore.setProjectId(p.id);
       pStore.setProjectName(p.name);
+      pStore.setLastSaved(p.updatedAt);
       localStorage.setItem('hud-storage', p.hudState);
       localStorage.setItem('playback-storage', p.playbackState);
       useHUDStore.persist.rehydrate();

@@ -35,6 +35,12 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
+    
+    
+    mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
+      console.log(`[Renderer] ${message} (${sourceId}:${line})`);
+    });
+
     // Check for updates automatically on startup in production
     if (app.isPackaged) {
       autoUpdater.checkForUpdatesAndNotify().catch((err) => {
@@ -52,7 +58,46 @@ function createWindow() {
   }
 }
 
+let appSettings = {
+  projectsDir: '',
+  defaultOpenDir: '',
+  defaultExportDir: ''
+};
+
+const settingsFilePath = path.join(app.getPath('userData'), 'settings.json');
+
+function ensureDirExists(dirPath) {
+  if (!dirPath) return;
+  try {
+    if (!fs.existsSync(dirPath)) {
+      fs.mkdirSync(dirPath, { recursive: true });
+    }
+  } catch (err) {
+    console.error('Failed to create directory:', dirPath, err);
+  }
+}
+
+function initSettings() {
+  const downloads = app.getPath('downloads');
+  appSettings.projectsDir = path.join(downloads, 'CoasterPOVProjects');
+  appSettings.defaultOpenDir = downloads;
+  appSettings.defaultExportDir = downloads;
+
+  try {
+    if (fs.existsSync(settingsFilePath)) {
+      const data = fs.readFileSync(settingsFilePath, 'utf8');
+      appSettings = { ...appSettings, ...JSON.parse(data) };
+    } else {
+      fs.writeFileSync(settingsFilePath, JSON.stringify(appSettings, null, 2), 'utf8');
+    }
+  } catch (err) {
+    console.error('Failed to load/save settings:', err);
+  }
+  ensureDirExists(appSettings.projectsDir);
+}
+
 app.whenReady().then(() => {
+  initSettings();
   createWindow();
 
   app.on('activate', () => {
@@ -82,8 +127,8 @@ function getFFmpegPath() {
   const isWin = process.platform === 'win32';
   const candidates = [];
 
-  // Prefer the ffmpeg-static binary when available
-  if (ffmpegStaticPath) {
+  // Prefer the ffmpeg-static binary when running in development
+  if (!app.isPackaged && ffmpegStaticPath) {
     candidates.push(ffmpegStaticPath);
   }
 
@@ -133,7 +178,7 @@ function getDefaultDownloadDir() {
 ipcMain.handle('dialog:select-video', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Select Ride POV Video',
-    defaultPath: getDefaultDownloadDir(),
+    defaultPath: appSettings.defaultOpenDir,
     filters: [
       { name: 'Videos', extensions: ['mp4', 'mov', 'mkv', 'webm', 'avi'] }
     ],
@@ -167,7 +212,7 @@ ipcMain.handle('file:read', async (event, filePath) => {
 ipcMain.handle('dialog:select-csv', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Select Telemetry CSV',
-    defaultPath: getDefaultDownloadDir(),
+    defaultPath: appSettings.defaultOpenDir,
     filters: [
       { name: 'CSV Files', extensions: ['csv'] }
     ],
@@ -177,26 +222,39 @@ ipcMain.handle('dialog:select-csv', async () => {
   return result.filePaths[0];
 });
 
-ipcMain.handle('project:save', async (event, { name, content }) => {
-  const downloadDir = getDefaultDownloadDir();
-  const defaultPathStr = downloadDir 
-    ? path.join(downloadDir, `${name || 'project'}.json`)
-    : `${name || 'project'}.json`;
+ipcMain.handle('project:save', async (event, { name, content, filePath, silent }) => {
+  let targetPath = filePath;
+  if (!targetPath) {
+    ensureDirExists(appSettings.projectsDir);
+    const defaultPathStr = path.join(appSettings.projectsDir, `${name || 'project'}.json`);
 
-  const result = await dialog.showSaveDialog(mainWindow, {
-    title: 'Save Project File',
-    defaultPath: defaultPathStr,
-    filters: [{ name: 'Project Files', extensions: ['json'] }]
-  });
-  if (result.canceled || !result.filePath) return { success: false };
-  fs.writeFileSync(result.filePath, JSON.stringify(content, null, 2), 'utf8');
-  return { success: true, filePath: result.filePath, name: path.basename(result.filePath, '.json') };
+    if (silent) {
+      targetPath = defaultPathStr;
+    } else {
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: 'Save Project File',
+        defaultPath: defaultPathStr,
+        filters: [{ name: 'Project Files', extensions: ['json'] }]
+      });
+      if (result.canceled || !result.filePath) return { success: false };
+      targetPath = result.filePath;
+    }
+  }
+
+  try {
+    fs.writeFileSync(targetPath, JSON.stringify(content, null, 2), 'utf8');
+    return { success: true, filePath: targetPath, name: path.basename(targetPath, '.json') };
+  } catch (err) {
+    console.error('[project:save] failed:', err);
+    return { success: false, error: err.message };
+  }
 });
 
 ipcMain.handle('project:load', async () => {
+  ensureDirExists(appSettings.projectsDir);
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Load Project File',
-    defaultPath: getDefaultDownloadDir(),
+    defaultPath: appSettings.projectsDir,
     filters: [{ name: 'Project Files', extensions: ['json'] }],
     properties: ['openFile']
   });
@@ -235,9 +293,8 @@ ipcMain.handle('export:start', async (event, options) => {
     quality
   } = options;
 
-  const downloadDir = getDefaultDownloadDir();
-  const defaultPathStr = downloadDir 
-    ? path.join(downloadDir, `coaster-hud-overlay.${format}`)
+  const defaultPathStr = appSettings.defaultExportDir
+    ? path.join(appSettings.defaultExportDir, `coaster-hud-overlay.${format}`)
     : `coaster-hud-overlay.${format}`;
 
   const saveResult = await dialog.showSaveDialog(mainWindow, {
@@ -380,3 +437,285 @@ ipcMain.on('export:cancel', (event, exportId) => {
     delete activeExports[exportId];
   }
 });
+
+// Settings & Project Management IPC handlers
+ipcMain.handle('settings:get', () => {
+  return appSettings;
+});
+
+ipcMain.handle('settings:set', (event, newSettings) => {
+  appSettings = { ...appSettings, ...newSettings };
+  ensureDirExists(appSettings.projectsDir);
+  try {
+    fs.writeFileSync(settingsFilePath, JSON.stringify(appSettings, null, 2), 'utf8');
+  } catch (err) {
+    console.error('Failed to save settings:', err);
+  }
+  return appSettings;
+});
+
+ipcMain.handle('settings:select-dir', async (event, title) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: title || 'Select Directory',
+    properties: ['openDirectory']
+  });
+  if (result.canceled || !result.filePaths.length) return null;
+  return result.filePaths[0];
+});
+
+ipcMain.handle('projects:list', async () => {
+  ensureDirExists(appSettings.projectsDir);
+  try {
+    const files = fs.readdirSync(appSettings.projectsDir);
+    const projects = [];
+    for (const file of files) {
+      if (file.endsWith('.json')) {
+        const filePath = path.join(appSettings.projectsDir, file);
+        try {
+          const stats = fs.statSync(filePath);
+          const raw = fs.readFileSync(filePath, 'utf8');
+          const data = JSON.parse(raw);
+          if (data && data.id && data.name) {
+            projects.push({
+              id: data.id,
+              name: data.name,
+              filePath,
+              updatedAt: data.updatedAt || stats.mtimeMs,
+              videoFilePath: data.videoFilePath || ''
+            });
+          }
+        } catch (e) {
+          // Ignore invalid json
+        }
+      }
+    }
+    return projects.sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch (err) {
+    console.error('Failed to list projects:', err);
+    return [];
+  }
+});
+
+ipcMain.handle('settings:open-dir', async (event, dirPath) => {
+  const { shell } = require('electron');
+  try {
+    await shell.openPath(dirPath);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('settings:read-csv-dir', async (event, dirPath) => {
+  try {
+    const files = fs.readdirSync(dirPath);
+    const results = [];
+    for (const file of files) {
+      if (file.endsWith('.csv')) {
+        const filePath = path.join(dirPath, file);
+        const stats = fs.statSync(filePath);
+        if (stats.isFile()) {
+          const buffer = fs.readFileSync(filePath);
+          results.push({
+            name: file,
+            path: filePath,
+            buffer: new Uint8Array(buffer)
+          });
+        }
+      }
+    }
+    return { success: true, files: results };
+  } catch (err) {
+    console.error('Failed to read CSV directory:', err);
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('projects:delete', async (event, filePath) => {
+  try {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+      return { success: true };
+    }
+    return { success: false, error: 'File not found' };
+  } catch (err) {
+    console.error('Failed to delete project file:', err);
+    return { success: false, error: err.message };
+  }
+});
+
+// ─── Video probing with ffprobe ───────────────────────────────────────────────
+ipcMain.handle('video:probe', async (event, videoFilePath) => {
+  if (!videoFilePath) return { success: false, error: 'No path provided' };
+  try {
+    const ffmpeg = getFFmpegPath();
+    const isWin = process.platform === 'win32';
+    const ffprobeName = isWin ? 'ffprobe.exe' : 'ffprobe';
+
+    // Try to find ffprobe:
+    // 1) Sibling to the resolved ffmpeg binary
+    // 2) Same directory as the ffmpeg-static package
+    // 3) System PATH
+    const candidates = [];
+    if (ffmpeg !== 'ffmpeg') {
+      candidates.push(ffmpeg.replace(isWin ? 'ffmpeg.exe' : 'ffmpeg', ffprobeName));
+      candidates.push(path.join(path.dirname(ffmpeg), ffprobeName));
+    }
+    // Try ffprobe-static
+    try {
+      const ffprobeStatic = require('ffprobe-static');
+      if (ffprobeStatic && fs.existsSync(ffprobeStatic)) candidates.push(ffprobeStatic);
+    } catch (_) {}
+    // Fallback to system
+    candidates.push('ffprobe');
+
+    let ffprobePath = 'ffprobe';
+    for (const c of candidates) {
+      if (c === 'ffprobe') { ffprobePath = 'ffprobe'; break; }
+      if (fs.existsSync(c)) { ffprobePath = c; break; }
+    }
+
+    const quotedProbe = ffprobePath === 'ffprobe' ? 'ffprobe' : `"${ffprobePath}"`;
+    const quotedInput = `"${videoFilePath}"`;
+    // -show_private_data exposes GoPro GPMF and other private stream data
+    const cmd = `${quotedProbe} -v quiet -print_format json -show_streams -show_format -show_private_data ${quotedInput}`;
+    const output = execSync(cmd, { timeout: 15000, maxBuffer: 8 * 1024 * 1024 }).toString();
+    const probe = JSON.parse(output);
+
+    const videoStream = (probe.streams || []).find(s => s.codec_type === 'video');
+    const audioStream = (probe.streams || []).find(s => s.codec_type === 'audio');
+    const fmt = probe.format || {};
+
+    // Merge all tags from format + video stream + audio stream (lowercased keys for normalisation)
+    const rawTagsObj = {
+      ...(fmt.tags || {}),
+      ...(audioStream?.tags || {}),
+      ...(videoStream?.tags || {}),
+    };
+    // Also build a lowercase-key version for case-insensitive lookup
+    const tags = {};
+    for (const [k, v] of Object.entries(rawTagsObj)) {
+      tags[k] = v;
+      tags[k.toLowerCase()] = v;
+    }
+
+    // Helper: pick first truthy value from a list of tag keys
+    const pick = (...keys) => keys.map(k => tags[k] || tags[k.toLowerCase()]).find(v => v && String(v).trim()) || null;
+
+    // FPS resolution
+    let fps = null;
+    const fpsStr = videoStream?.r_frame_rate || videoStream?.avg_frame_rate;
+    if (fpsStr && fpsStr.includes('/')) {
+      const [num, den] = fpsStr.split('/').map(Number);
+      if (den > 0) fps = Math.round((num / den) * 100) / 100;
+    }
+
+    // File size
+    let fileSizeBytes = null;
+    try { fileSizeBytes = fs.statSync(videoFilePath).size; } catch (_) {}
+
+    // --- Camera Make ---
+    // Apple QuickTime, Android (Meta/Samsung/etc), GoPro, DJI, generic
+    const cameraMake = pick(
+      'com.apple.quicktime.make',           // iPhone / Apple devices
+      'make', 'Make',                        // generic EXIF-style
+      'com.android.manufacturer',            // Android (Meta Ray-Ban, Samsung, etc.)
+      'android.manufacturer',
+      'artist',                              // some encoders write manufacturer here
+      'com.meta.manufacturer',               // Meta-specific
+    );
+
+    // --- Camera Model ---
+    const cameraModel = pick(
+      'com.apple.quicktime.model',           // iPhone
+      'model', 'Model',
+      'com.android.model',                   // Android generic
+      'android.model',
+      'com.meta.model',
+      'com.gopro.model',
+      'device_model',
+    );
+
+    // If model is still null, try to infer from software/encoder string
+    let resolvedModel = cameraModel;
+    if (!resolvedModel) {
+      const enc = pick('encoder', 'software', 'com.apple.quicktime.software', 'com.android.version');
+      if (enc && /meta|ray.ban|quest|facebook/i.test(enc)) resolvedModel = 'Meta Glasses';
+      else if (enc && /gopro/i.test(enc)) resolvedModel = 'GoPro';
+      else if (enc && /dji/i.test(enc)) resolvedModel = 'DJI';
+    }
+
+    // --- Record Date ---
+    const recordDate = pick(
+      'com.apple.quicktime.creationdate',
+      'creation_time',                       // standard ffprobe
+      'date', 'Date',
+      'com.android.version',                 // sometimes used; skip if it looks like a version number
+      'media_create_time',
+    );
+    // Filter out obvious non-dates like "10" (Android OS version number)
+    const cleanDate = recordDate && /\d{4}/.test(recordDate) ? recordDate : null;
+
+    // --- Software ---
+    const software = pick(
+      'com.apple.quicktime.software',
+      'software', 'Software',
+      'encoder', 'Encoder',
+      'com.android.version',
+    );
+
+    // --- Location ---
+    const location = pick(
+      'com.apple.quicktime.location.ISO6709',
+      'location', 'Location',
+      'com.android.capture.fps',             // not location but nearby tag
+    ) || null;
+
+    // Collect ALL raw tags for debugging / display
+    const allTags = Object.entries(rawTagsObj).map(([key, value]) => ({ key, value: String(value) }));
+
+    const metadata = {
+      width:         videoStream?.width || null,
+      height:        videoStream?.height || null,
+      fps,
+      codec:         videoStream?.codec_name?.toUpperCase() || null,
+      audioCodec:    audioStream?.codec_name?.toUpperCase() || null,
+      duration:      parseFloat(fmt.duration) || null,
+      fileSizeBytes,
+      cameraMake,
+      cameraModel:   resolvedModel,
+      recordDate:    cleanDate,
+      location,
+      software,
+      allTags,      // full dump for the UI to show "raw metadata" if desired
+    };
+
+    return { success: true, metadata };
+  } catch (err) {
+    console.error('[video:probe] failed:', err.message);
+    return { success: false, error: err.message };
+  }
+});
+
+// Open a file in Finder/Explorer (reveal in folder)
+ipcMain.handle('file:reveal', async (event, filePath) => {
+  const { shell } = require('electron');
+  try {
+    shell.showItemInFolder(filePath);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+// Get basic file stat (size, mtime)
+ipcMain.handle('file:stat', async (event, filePath) => {
+  try {
+    if (!fs.existsSync(filePath)) return { success: false, error: 'Not found' };
+    const s = fs.statSync(filePath);
+    return { success: true, size: s.size, mtime: s.mtimeMs };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
