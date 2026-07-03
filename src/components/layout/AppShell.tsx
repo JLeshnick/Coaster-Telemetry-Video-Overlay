@@ -38,8 +38,8 @@ export function AppShell() {
   return (
     <TooltipProvider>
       <div
-        className="flex flex-col h-screen text-white overflow-hidden"
-        style={{ background: 'var(--t-bg)' }}
+        className="flex flex-col h-screen overflow-hidden"
+        style={{ background: 'var(--t-bg)', color: 'var(--t-text)' }}
       >
         {step !== 'start' && <Header />}
 
