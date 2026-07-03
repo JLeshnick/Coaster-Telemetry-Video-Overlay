@@ -197,14 +197,12 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportH = (allowOutsideBounds && (layoutMode === 'freeform' || layoutMode === 'grid')) ? canvasHeight : (video.videoHeight || 1080);
 
       let widgetScale = 1.0;
-      if (layoutMode === 'docked') {
-        const rect = video.getBoundingClientRect();
-        const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
-        if (displayW > 0) {
-          widgetScale = exportW / displayW;
-        } else {
-          widgetScale = exportW / 800;
-        }
+      const rect = video.getBoundingClientRect();
+      const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
+      if (displayW > 0) {
+        widgetScale = exportW / displayW;
+      } else {
+        widgetScale = exportW / 800;
       }
 
       const offscreen = document.createElement('canvas');
@@ -412,14 +410,12 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportH = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasHeight : (video.videoHeight || 1080);
 
       let widgetScale = 1.0;
-      if (layoutMode === 'docked') {
-        const rect = video.getBoundingClientRect();
-        const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
-        if (displayW > 0) {
-          widgetScale = exportW / displayW;
-        } else {
-          widgetScale = exportW / 800;
-        }
+      const rect = video.getBoundingClientRect();
+      const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
+      if (displayW > 0) {
+        widgetScale = exportW / displayW;
+      } else {
+        widgetScale = exportW / 800;
       }
 
       const offscreen = document.createElement('canvas');

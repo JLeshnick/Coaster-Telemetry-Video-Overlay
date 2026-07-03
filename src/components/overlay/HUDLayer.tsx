@@ -45,8 +45,19 @@ export function HUDLayer({ videoRef }: Props) {
   const [tick, setTick] = useState(0);
   const rafRef = useRef<number>(0);
   const lastTickRef = useRef<number>(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [previewScale, setPreviewScale] = useState(1.0);
 
-
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setPreviewScale(entry.contentRect.width / canvasWidth);
+      }
+    });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [canvasWidth]);
 
   useEffect(() => {
     if (!isPlaying) {
@@ -92,7 +103,6 @@ export function HUDLayer({ videoRef }: Props) {
       .map((f) => (f[metric as keyof TelemetryFrame] as number | null) ?? null);
   };
 
-  const containerRef = useRef<HTMLDivElement>(null);
   const {
     dragTarget, setDragTarget, resizeTarget, setResizeTarget, dragContextRef,
     handlePointerMove, handlePointerUp
@@ -137,7 +147,17 @@ export function HUDLayer({ videoRef }: Props) {
       }
       
       if (w.width) {
-        customScale = w.width / defaultDims.width;
+        // customScale scales the default dims to match the requested 1920-relative width, 
+        // AND then scales it down to the actual display preview size.
+        customScale = (w.width / defaultDims.width) * previewScale;
+      } else {
+        // If they just switched to freeform, it should remain proportional to the video as in docked mode.
+        // It renders at defaultDims.width. We want it to be scaled down by previewScale... 
+        // Wait, if w.width is NOT set, export uses widgetScale * w.width.
+        // So the "implicit" 1920-relative width is `defaultDims.width * widgetScale_of_docked`.
+        // We can just leave customScale = 1 for un-resized widgets, because they render at defaultDims.width 
+        // which matches the docked mode size on the preview!
+        customScale = 1;
       }
     }
 

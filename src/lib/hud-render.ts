@@ -756,7 +756,7 @@ export function drawHUD(
       wW = layoutMode === 'docked' ? w.width * widgetScale : w.width;
       wH = layoutMode === 'docked' ? w.height * widgetScale : w.height;
     } else {
-      const sc = layoutMode === 'docked' ? widgetScale : 1;
+      const sc = widgetScale;
       if (w.type === 'track-map') {
         wW = (w.size === 'sm' ? 112 : w.size === 'lg' ? 240 : 160) * sc;
         wH = wW;
