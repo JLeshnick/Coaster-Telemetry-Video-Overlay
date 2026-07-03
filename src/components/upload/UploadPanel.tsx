@@ -162,7 +162,14 @@ export function UploadPanel() {
           : videoHandleToSave,
         dataDirHandle: dataDirHandleToSave,
         videoFilePath: pStore.videoFilePath,
-        detectedFilePaths
+        detectedFilePaths,
+        telemetryData: {
+          timeline: data.timeline,
+          chartData: data.chartData,
+          trackPoints: data.trackPoints,
+          duration: data.duration,
+          sensorCoverage: data.sensorCoverage
+        }
       });
 
       setProcessing(false, 100);

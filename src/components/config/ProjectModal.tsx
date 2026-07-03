@@ -42,6 +42,15 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       path: (d.file as any).path || '',
       name: d.file.name
     }));
+
+    const telemetryStore = useTelemetryStore.getState();
+    const telemetryData = telemetryStore.timeline.length > 0 ? {
+      timeline: telemetryStore.timeline,
+      chartData: telemetryStore.chartData,
+      trackPoints: telemetryStore.trackPoints,
+      duration: telemetryStore.duration || 0,
+      sensorCoverage: telemetryStore.sensorCoverage || {}
+    } : null;
     
     await saveProject({
       id: generateId(),
@@ -52,7 +61,8 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       videoHandle: pStore.videoHandle,
       dataDirHandle: pStore.dataDirHandle,
       videoFilePath: pStore.videoFilePath,
-      detectedFilePaths
+      detectedFilePaths,
+      telemetryData
     });
     
     onClose();
@@ -98,7 +108,21 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
         usePlaybackStore.getState().setDuration(videoDuration);
       }
       
-      if (electronAPI && p.detectedFilePaths && p.detectedFilePaths.length > 0) {
+      if (p.telemetryData) {
+        useTelemetryStore.getState().setData(p.telemetryData as any);
+        if (p.detectedFilePaths) {
+          const files = p.detectedFilePaths.map(df => {
+            const file = new File([], df.name, { type: 'text/csv' });
+            try {
+              Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true });
+            } catch (e) {
+              (file as any).path = df.path;
+            }
+            return { sensor: df.sensor as any, file };
+          });
+          pStore.setDetectedFiles(files);
+        }
+      } else if (electronAPI && p.detectedFilePaths && p.detectedFilePaths.length > 0) {
         // Load CSV files in Electron
         const files: File[] = [];
         for (const df of p.detectedFilePaths) {

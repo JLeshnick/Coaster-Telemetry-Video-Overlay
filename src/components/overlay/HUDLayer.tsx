@@ -250,7 +250,7 @@ export function HUDLayer({ videoRef }: Props) {
   return (
     <div 
       ref={containerRef}
-      className="absolute inset-0 pointer-events-none overflow-hidden"
+      className="absolute inset-0 z-20 pointer-events-none overflow-hidden"
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
