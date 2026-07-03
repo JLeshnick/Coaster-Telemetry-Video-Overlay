@@ -543,3 +543,179 @@ ipcMain.handle('projects:delete', async (event, filePath) => {
     return { success: false, error: err.message };
   }
 });
+
+// ─── Video probing with ffprobe ───────────────────────────────────────────────
+ipcMain.handle('video:probe', async (event, videoFilePath) => {
+  if (!videoFilePath) return { success: false, error: 'No path provided' };
+  try {
+    const ffmpeg = getFFmpegPath();
+    const isWin = process.platform === 'win32';
+    const ffprobeName = isWin ? 'ffprobe.exe' : 'ffprobe';
+
+    // Try to find ffprobe:
+    // 1) Sibling to the resolved ffmpeg binary
+    // 2) Same directory as the ffmpeg-static package
+    // 3) System PATH
+    const candidates = [];
+    if (ffmpeg !== 'ffmpeg') {
+      candidates.push(ffmpeg.replace(isWin ? 'ffmpeg.exe' : 'ffmpeg', ffprobeName));
+      candidates.push(path.join(path.dirname(ffmpeg), ffprobeName));
+    }
+    // Try ffprobe-static
+    try {
+      const ffprobeStatic = require('ffprobe-static');
+      if (ffprobeStatic && fs.existsSync(ffprobeStatic)) candidates.push(ffprobeStatic);
+    } catch (_) {}
+    // Fallback to system
+    candidates.push('ffprobe');
+
+    let ffprobePath = 'ffprobe';
+    for (const c of candidates) {
+      if (c === 'ffprobe') { ffprobePath = 'ffprobe'; break; }
+      if (fs.existsSync(c)) { ffprobePath = c; break; }
+    }
+
+    const quotedProbe = ffprobePath === 'ffprobe' ? 'ffprobe' : `"${ffprobePath}"`;
+    const quotedInput = `"${videoFilePath}"`;
+    // -show_private_data exposes GoPro GPMF and other private stream data
+    const cmd = `${quotedProbe} -v quiet -print_format json -show_streams -show_format -show_private_data ${quotedInput}`;
+    const output = execSync(cmd, { timeout: 15000, maxBuffer: 8 * 1024 * 1024 }).toString();
+    const probe = JSON.parse(output);
+
+    const videoStream = (probe.streams || []).find(s => s.codec_type === 'video');
+    const audioStream = (probe.streams || []).find(s => s.codec_type === 'audio');
+    const fmt = probe.format || {};
+
+    // Merge all tags from format + video stream + audio stream (lowercased keys for normalisation)
+    const rawTagsObj = {
+      ...(fmt.tags || {}),
+      ...(audioStream?.tags || {}),
+      ...(videoStream?.tags || {}),
+    };
+    // Also build a lowercase-key version for case-insensitive lookup
+    const tags = {};
+    for (const [k, v] of Object.entries(rawTagsObj)) {
+      tags[k] = v;
+      tags[k.toLowerCase()] = v;
+    }
+
+    // Helper: pick first truthy value from a list of tag keys
+    const pick = (...keys) => keys.map(k => tags[k] || tags[k.toLowerCase()]).find(v => v && String(v).trim()) || null;
+
+    // FPS resolution
+    let fps = null;
+    const fpsStr = videoStream?.r_frame_rate || videoStream?.avg_frame_rate;
+    if (fpsStr && fpsStr.includes('/')) {
+      const [num, den] = fpsStr.split('/').map(Number);
+      if (den > 0) fps = Math.round((num / den) * 100) / 100;
+    }
+
+    // File size
+    let fileSizeBytes = null;
+    try { fileSizeBytes = fs.statSync(videoFilePath).size; } catch (_) {}
+
+    // --- Camera Make ---
+    // Apple QuickTime, Android (Meta/Samsung/etc), GoPro, DJI, generic
+    const cameraMake = pick(
+      'com.apple.quicktime.make',           // iPhone / Apple devices
+      'make', 'Make',                        // generic EXIF-style
+      'com.android.manufacturer',            // Android (Meta Ray-Ban, Samsung, etc.)
+      'android.manufacturer',
+      'artist',                              // some encoders write manufacturer here
+      'com.meta.manufacturer',               // Meta-specific
+    );
+
+    // --- Camera Model ---
+    const cameraModel = pick(
+      'com.apple.quicktime.model',           // iPhone
+      'model', 'Model',
+      'com.android.model',                   // Android generic
+      'android.model',
+      'com.meta.model',
+      'com.gopro.model',
+      'device_model',
+    );
+
+    // If model is still null, try to infer from software/encoder string
+    let resolvedModel = cameraModel;
+    if (!resolvedModel) {
+      const enc = pick('encoder', 'software', 'com.apple.quicktime.software', 'com.android.version');
+      if (enc && /meta|ray.ban|quest|facebook/i.test(enc)) resolvedModel = 'Meta Glasses';
+      else if (enc && /gopro/i.test(enc)) resolvedModel = 'GoPro';
+      else if (enc && /dji/i.test(enc)) resolvedModel = 'DJI';
+    }
+
+    // --- Record Date ---
+    const recordDate = pick(
+      'com.apple.quicktime.creationdate',
+      'creation_time',                       // standard ffprobe
+      'date', 'Date',
+      'com.android.version',                 // sometimes used; skip if it looks like a version number
+      'media_create_time',
+    );
+    // Filter out obvious non-dates like "10" (Android OS version number)
+    const cleanDate = recordDate && /\d{4}/.test(recordDate) ? recordDate : null;
+
+    // --- Software ---
+    const software = pick(
+      'com.apple.quicktime.software',
+      'software', 'Software',
+      'encoder', 'Encoder',
+      'com.android.version',
+    );
+
+    // --- Location ---
+    const location = pick(
+      'com.apple.quicktime.location.ISO6709',
+      'location', 'Location',
+      'com.android.capture.fps',             // not location but nearby tag
+    ) || null;
+
+    // Collect ALL raw tags for debugging / display
+    const allTags = Object.entries(rawTagsObj).map(([key, value]) => ({ key, value: String(value) }));
+
+    const metadata = {
+      width:         videoStream?.width || null,
+      height:        videoStream?.height || null,
+      fps,
+      codec:         videoStream?.codec_name?.toUpperCase() || null,
+      audioCodec:    audioStream?.codec_name?.toUpperCase() || null,
+      duration:      parseFloat(fmt.duration) || null,
+      fileSizeBytes,
+      cameraMake,
+      cameraModel:   resolvedModel,
+      recordDate:    cleanDate,
+      location,
+      software,
+      allTags,      // full dump for the UI to show "raw metadata" if desired
+    };
+
+    return { success: true, metadata };
+  } catch (err) {
+    console.error('[video:probe] failed:', err.message);
+    return { success: false, error: err.message };
+  }
+});
+
+// Open a file in Finder/Explorer (reveal in folder)
+ipcMain.handle('file:reveal', async (event, filePath) => {
+  const { shell } = require('electron');
+  try {
+    shell.showItemInFolder(filePath);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+// Get basic file stat (size, mtime)
+ipcMain.handle('file:stat', async (event, filePath) => {
+  try {
+    if (!fs.existsSync(filePath)) return { success: false, error: 'Not found' };
+    const s = fs.statSync(filePath);
+    return { success: true, size: s.size, mtime: s.mtimeMs };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+

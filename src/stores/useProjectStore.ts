@@ -1,6 +1,22 @@
 import { create } from 'zustand';
 import type { DetectedFile, SensorType } from '@/lib/types';
 
+export interface VideoMetadata {
+  width: number | null;
+  height: number | null;
+  fps: number | null;
+  codec: string | null;
+  audioCodec: string | null;
+  duration: number | null;
+  fileSizeBytes: number | null;
+  cameraMake: string | null;
+  cameraModel: string | null;
+  recordDate: string | null;
+  location: string | null;
+  software: string | null;
+  allTags?: Array<{ key: string; value: string }>;
+}
+
 interface ProjectState {
   projectName: string | null;
   projectId: string | null;
@@ -8,13 +24,14 @@ interface ProjectState {
   videoFile: File | null;
   videoUrl: string;
   videoHandle?: any;
-  videoFilePath?: string | null; // Store path separately for serialization
-  projectFilePath?: string | null; // Store project file path
+  videoFilePath?: string | null;
+  projectFilePath?: string | null;
   dataDirHandle?: any;
   detectedFiles: DetectedFile[];
   isProcessing: boolean;
   processingProgress: number;
   error: string | null;
+  videoMetadata: VideoMetadata | null;
 
   setProjectName: (name: string | null) => void;
   setProjectId: (id: string | null) => void;
@@ -27,6 +44,7 @@ interface ProjectState {
   setDetectedFiles: (files: DetectedFile[]) => void;
   setProcessing: (processing: boolean, progress?: number) => void;
   setError: (error: string | null) => void;
+  setVideoMetadata: (meta: VideoMetadata | null) => void;
   reset: () => void;
   getFile: (sensor: SensorType) => File | undefined;
 }
@@ -44,6 +62,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   isProcessing: false,
   processingProgress: 0,
   error: null,
+  videoMetadata: null,
 
   setProjectName: (name: string | null) => set({ projectName: name }),
   setProjectId: (id: string | null) => set({ projectId: id }),
@@ -60,6 +79,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   setProjectFilePath: (path: string | null) => set({ projectFilePath: path }),
   setDataDirHandle: (handle: any) => set({ dataDirHandle: handle }),
   setDetectedFiles: (files: DetectedFile[]) => set({ detectedFiles: files }),
+  setVideoMetadata: (videoMetadata: VideoMetadata | null) => set({ videoMetadata }),
 
   setProcessing: (isProcessing: boolean, processingProgress = 0) =>
     set({ isProcessing, processingProgress }),
@@ -83,6 +103,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       isProcessing: false,
       processingProgress: 0,
       error: null,
+      videoMetadata: null,
     });
   },
 

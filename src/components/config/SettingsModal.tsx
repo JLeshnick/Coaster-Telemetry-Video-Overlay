@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { 
   Settings, Folder, ExternalLink, FileJson, Loader2, Play, 
   Trash2, HardDrive, Cpu, AlertTriangle, RefreshCw, Palette,
-  Keyboard, Eye, EyeOff, ChevronDown, ChevronUp
+  Keyboard, Eye, EyeOff, ChevronDown, ChevronUp, Film, Database, FolderOpen
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -220,6 +220,11 @@ export function SettingsModal({ isOpen, onClose }: Props) {
           });
           pStore.setDetectedFiles(files);
         }
+      }
+
+      // Restore video metadata from project file
+      if (rawData.videoMetadata) {
+        pStore.setVideoMetadata(rawData.videoMetadata);
       }
 
       pStore.setProjectId(rawData.id);
@@ -539,7 +544,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                         )}
 
                         {/* Metadata Stat Cards */}
-                        <div className="grid grid-cols-4 gap-2.5 shrink-0">
+                        <div className="grid grid-cols-3 gap-2.5 shrink-0">
                           <div className="bg-white/4 border border-white/6 rounded-xl p-3 flex flex-col text-left">
                             <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Duration</span>
                             <span className="text-lg font-bold font-mono text-white/95 mt-1 leading-none">
@@ -553,21 +558,137 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                             </span>
                           </div>
                           <div className="bg-white/4 border border-white/6 rounded-xl p-3 flex flex-col text-left">
-                            <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Sensors</span>
+                            <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Sensors Active</span>
                             <span className="text-lg font-bold font-mono text-white/95 mt-1 leading-none">
                               {availableChartMetrics.length}
                             </span>
                           </div>
-                          <div className="bg-white/4 border border-white/6 rounded-xl p-3 flex flex-col text-left">
-                            <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Linked Video</span>
-                            <span className="text-xs font-bold text-white/90 mt-1 truncate block" title={previewContent.videoFilePath || 'No video file linked'}>
-                              {previewContent.videoFilePath ? previewContent.videoFilePath.split('/').pop() : 'None'}
-                            </span>
-                          </div>
                         </div>
 
+                        {/* Linked Video Card */}
+                        {previewContent.videoFilePath && (
+                          <div className="bg-white/3 border border-white/8 rounded-xl p-4 shrink-0">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Film className="w-3.5 h-3.5 text-[var(--t-secondary)]" />
+                              <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Linked Video</span>
+                            </div>
+                            {/* Full filename */}
+                            <p className="text-sm font-bold text-white mb-0.5">{previewContent.videoFilePath.split('/').pop()}</p>
+                            {/* Full path */}
+                            <p className="text-[10px] text-white/40 font-mono break-all leading-relaxed">{previewContent.videoFilePath}</p>
+                            {/* Video metadata if available */}
+                            {previewContent.videoMetadata && (
+                              <div className="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-white/6">
+                                {previewContent.videoMetadata.width && previewContent.videoMetadata.height && (
+                                  <div>
+                                    <p className="text-[9px] text-white/30 uppercase tracking-wide">Resolution</p>
+                                    <p className="text-xs font-mono font-bold text-white/80">{previewContent.videoMetadata.width}×{previewContent.videoMetadata.height}</p>
+                                  </div>
+                                )}
+                                {previewContent.videoMetadata.fps && (
+                                  <div>
+                                    <p className="text-[9px] text-white/30 uppercase tracking-wide">FPS</p>
+                                    <p className="text-xs font-mono font-bold text-white/80">{previewContent.videoMetadata.fps}</p>
+                                  </div>
+                                )}
+                                {previewContent.videoMetadata.codec && (
+                                  <div>
+                                    <p className="text-[9px] text-white/30 uppercase tracking-wide">Codec</p>
+                                    <p className="text-xs font-mono font-bold text-white/80">{previewContent.videoMetadata.codec}</p>
+                                  </div>
+                                )}
+                                {previewContent.videoMetadata.fileSizeBytes && (
+                                  <div>
+                                    <p className="text-[9px] text-white/30 uppercase tracking-wide">Size</p>
+                                    <p className="text-xs font-mono font-bold text-white/80">
+                                      {(previewContent.videoMetadata.fileSizeBytes / (1024 * 1024)).toFixed(0)} MB
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {/* Camera info */}
+                            {previewContent.videoMetadata && (previewContent.videoMetadata.cameraModel || previewContent.videoMetadata.cameraMake) && (
+                              <div className="flex items-center gap-2 mt-2 pt-2 border-t border-white/5">
+                                <Cpu className="w-3 h-3 text-white/30" />
+                                <span className="text-[10px] text-white/50">
+                                  {[previewContent.videoMetadata.cameraMake, previewContent.videoMetadata.cameraModel].filter(Boolean).join(' ')}
+                                </span>
+                                {previewContent.videoMetadata.recordDate && (
+                                  <span className="text-[10px] text-white/30 ml-auto">
+                                    {new Date(previewContent.videoMetadata.recordDate).toLocaleDateString()}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {/* Reveal button */}
+                            {electronAPI?.revealFile && (
+                              <button
+                                onClick={() => electronAPI.revealFile(previewContent.videoFilePath)}
+                                className="mt-3 flex items-center gap-1.5 text-[10px] text-white/35 hover:text-[var(--t-primary)] transition-colors group"
+                              >
+                                <FolderOpen className="w-3.5 h-3.5" />
+                                <span>Show in Finder</span>
+                                <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                              </button>
+                            )}
+                            {/* Raw metadata tags — visible when camera model not detected */}
+                            {previewContent.videoMetadata?.allTags && previewContent.videoMetadata.allTags.length > 0 && (
+                              <details className="mt-3 pt-3 border-t border-white/5 group/details">
+                                <summary className="cursor-pointer flex items-center gap-1.5 text-[10px] text-white/30 hover:text-white/60 transition-colors list-none">
+                                  <span className="text-[10px]">▶</span>
+                                  <span>All Metadata Tags ({previewContent.videoMetadata.allTags.length})</span>
+                                </summary>
+                                <div className="mt-2 space-y-0.5 max-h-40 overflow-y-auto pr-1">
+                                  {previewContent.videoMetadata.allTags.map((t: { key: string; value: string }, i: number) => (
+                                    <div key={i} className="flex gap-2 items-baseline">
+                                      <span className="text-[9px] font-mono text-[var(--t-primary)]/60 shrink-0 w-44 truncate" title={t.key}>{t.key}</span>
+                                      <span className="text-[9px] text-white/45 font-mono break-all">{t.value}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </details>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Raw Telemetry Files Card */}
+                        {previewContent.detectedFilePaths && previewContent.detectedFilePaths.length > 0 && (
+                          <div className="bg-white/3 border border-white/8 rounded-xl p-4 shrink-0">
+                            <div className="flex items-center gap-2 mb-3">
+                              <Database className="w-3.5 h-3.5 text-[var(--t-tertiary)]" />
+                              <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Raw Telemetry Files</span>
+                              <span className="ml-auto text-[9px] text-white/25 font-mono">{previewContent.detectedFilePaths.length} file{previewContent.detectedFilePaths.length !== 1 ? 's' : ''}</span>
+                            </div>
+                            <div className="space-y-2">
+                              {previewContent.detectedFilePaths.map((df: any, idx: number) => (
+                                <div key={idx} className="flex items-start justify-between gap-3 p-2.5 bg-white/3 border border-white/5 rounded-lg group">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-bold text-white/80 truncate">{df.name}</p>
+                                    <p className="text-[9px] text-white/35 font-mono break-all leading-relaxed mt-0.5">{df.path}</p>
+                                    {df.sensor && (
+                                      <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--t-tertiary)]/10 text-[var(--t-tertiary)] border border-[var(--t-tertiary)]/20">
+                                        {df.sensor}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {electronAPI?.revealFile && df.path && (
+                                    <button
+                                      onClick={() => electronAPI.revealFile(df.path)}
+                                      className="shrink-0 text-white/20 hover:text-[var(--t-tertiary)] transition-colors mt-0.5"
+                                      title="Show in Finder"
+                                    >
+                                      <FolderOpen className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         {/* Telemetry Chart Preview */}
-                        <div className="flex-1 flex flex-col min-h-0 border border-white/8 rounded-xl bg-white/2 overflow-hidden" style={{ minHeight: '280px' }}>
+                        <div className="flex flex-col border border-white/8 rounded-xl bg-white/2 overflow-hidden" style={{ height: '480px', minHeight: '420px' }}>
                           {/* Chart Header with metric toggles */}
                           <div className="flex items-start justify-between gap-3 p-3.5 border-b border-white/6 shrink-0">
                             <div className="flex items-center gap-2">
