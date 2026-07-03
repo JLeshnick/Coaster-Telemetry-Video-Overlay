@@ -4,19 +4,75 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { Button } from '@/components/ui/button';
 import { ThemePicker } from '@/components/config/ThemePicker';
 import { ProjectModal } from '@/components/config/ProjectModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { generateId } from '@/lib/utils';
 
 export function Header() {
   const setShowKeyboardHelp = useUIStore((s) => s.setShowKeyboardHelp);
   const setStep = useUIStore((s) => s.setStep);
   const projectName = useProjectStore((s) => s.projectName);
+  const { projectId, lastSaved } = useProjectStore();
   const [modalMode, setModalMode] = useState<'save' | 'load' | null>(null);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const handleSaveClick = async () => {
+    if (projectName) {
+      const hudState = localStorage.getItem('hud-storage') || '{}';
+      const playbackState = localStorage.getItem('playback-storage') || '{}';
+      const pStore = useProjectStore.getState();
+      
+      const detectedFilePaths = pStore.detectedFiles.map(d => ({
+        sensor: d.sensor,
+        path: (d.file as any).path || '',
+        name: d.file.name
+      }));
+
+      const telemetryStore = useTelemetryStore.getState();
+      const telemetryData = telemetryStore.timeline.length > 0 ? {
+        timeline: telemetryStore.timeline,
+        chartData: telemetryStore.chartData,
+        trackPoints: telemetryStore.trackPoints,
+        duration: telemetryStore.duration || 0,
+        sensorCoverage: telemetryStore.sensorCoverage || {}
+      } : null;
+
+      const saveTime = Date.now();
+      const id = projectId || generateId();
+      
+      const { saveProject } = await import('@/lib/db');
+      await saveProject({
+        id,
+        name: projectName,
+        updatedAt: saveTime,
+        hudState,
+        playbackState,
+        videoHandle: pStore.videoHandle,
+        dataDirHandle: pStore.dataDirHandle,
+        videoFilePath: pStore.videoFilePath,
+        detectedFilePaths,
+        telemetryData
+      });
+
+      if (!projectId) {
+        pStore.setProjectId(id);
+      }
+      pStore.setLastSaved(saveTime);
+    } else {
+      setModalMode('save');
+    }
+  };
+
+  const formatLastSaved = (ts: number | null) => {
+    if (!ts) return null;
+    const date = new Date(ts);
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  };
 
   const handleNewProject = () => {
     setConfirmOpen(true);
@@ -63,11 +119,16 @@ export function Header() {
             <FolderOpen className="w-3.5 h-3.5" />
             <span className="text-xs">Load Project</span>
           </Button>
+          {lastSaved && (
+            <span className="text-xs text-white/40 mr-1 select-none">
+              Last saved at {formatLastSaved(lastSaved)}
+            </span>
+          )}
           <Button
             variant="outline"
             size="sm"
             className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3"
-            onClick={() => setModalMode('save')}
+            onClick={handleSaveClick}
           >
             <Save className="w-3.5 h-3.5" />
             <span className="text-xs">Save Project</span>

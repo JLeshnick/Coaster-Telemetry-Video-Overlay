@@ -3,6 +3,8 @@ import type { DetectedFile, SensorType } from '@/lib/types';
 
 interface ProjectState {
   projectName: string | null;
+  projectId: string | null;
+  lastSaved: number | null;
   videoFile: File | null;
   videoUrl: string;
   videoHandle?: any;
@@ -14,6 +16,8 @@ interface ProjectState {
   error: string | null;
 
   setProjectName: (name: string | null) => void;
+  setProjectId: (id: string | null) => void;
+  setLastSaved: (time: number | null) => void;
   setVideoFile: (file: File) => void;
   setVideoHandle: (handle: any) => void;
   setVideoFilePath: (path: string) => void;
@@ -27,6 +31,8 @@ interface ProjectState {
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
   projectName: null,
+  projectId: null,
+  lastSaved: null,
   videoFile: null,
   videoUrl: '',
   videoHandle: null,
@@ -37,6 +43,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   error: null,
 
   setProjectName: (name: string | null) => set({ projectName: name }),
+  setProjectId: (id: string | null) => set({ projectId: id }),
+  setLastSaved: (lastSaved) => set({ lastSaved }),
   setVideoFile: (file: File) => {
     const prev = get().videoUrl;
     if (prev) URL.revokeObjectURL(prev);
@@ -58,6 +66,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const { videoUrl } = get();
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     set({
+      projectName: null,
+      projectId: null,
+      lastSaved: null,
       videoFile: null,
       videoUrl: '',
       videoHandle: null,

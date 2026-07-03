@@ -151,10 +151,13 @@ export function UploadPanel() {
         name: d.file.name
       }));
 
+      const id = generateId();
+      const saveTime = Date.now();
+
       await saveProject({
-        id: generateId(),
+        id,
         name: projectName.trim(),
-        updatedAt: Date.now(),
+        updatedAt: saveTime,
         hudState,
         playbackState,
         videoHandle: typeof videoHandleToSave === 'object' && videoHandleToSave !== null && typeof videoHandleToSave.getPath === 'function' 
@@ -171,6 +174,9 @@ export function UploadPanel() {
           sensorCoverage: data.sensorCoverage
         }
       });
+
+      pStore.setProjectId(id);
+      pStore.setLastSaved(saveTime);
 
       setProcessing(false, 100);
       setStep('sync');

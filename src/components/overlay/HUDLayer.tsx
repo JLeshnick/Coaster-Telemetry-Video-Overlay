@@ -46,24 +46,7 @@ export function HUDLayer({ videoRef }: Props) {
   const rafRef = useRef<number>(0);
   const lastTickRef = useRef<number>(0);
 
-  const [containerWidth, setContainerWidth] = useState(1920);
 
-  useEffect(() => {
-    const updateSize = () => {
-      if (containerRef.current) {
-        setContainerWidth(containerRef.current.clientWidth || 1920);
-      }
-    };
-    updateSize();
-    window.addEventListener('resize', updateSize);
-    const timer = setTimeout(updateSize, 100);
-    return () => {
-      window.removeEventListener('resize', updateSize);
-      clearTimeout(timer);
-    };
-  }, []);
-
-  const sFactor = (layoutMode === 'freeform' || layoutMode === 'grid') ? (containerWidth / canvasWidth) : 1;
 
   useEffect(() => {
     if (!isPlaying) {
@@ -172,8 +155,7 @@ export function HUDLayer({ videoRef }: Props) {
             top: `${topPct}%`, 
             width: wW,
             height: wH,
-            transform: `translate(-50%, -50%) scale(${sFactor})`, 
-            transformOrigin: 'center',
+            transform: 'translate(-50%, -50%)',
             pointerEvents: 'auto' 
           }}
         >
