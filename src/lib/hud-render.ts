@@ -26,9 +26,24 @@ function drawCard(
   ctx: CanvasRenderingContext2D,
   x: number, y: number, w: number, h: number,
   radius: number,
-  color = 'transparent'
+  color = 'transparent',
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
 ) {
   ctx.save();
+
+  // Glassmorphism blur & saturation
+  if (backgroundSource && canvasW && canvasH) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.clip();
+    ctx.filter = 'blur(16px) saturate(180%)';
+    ctx.drawImage(backgroundSource, 0, 0, canvasW, canvasH);
+    ctx.restore();
+  }
+
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, radius);
 
@@ -55,14 +70,6 @@ function drawCard(
 }
 
 // ─── CircularGauge — matches CircularGauge.tsx exactly ───────────────────────
-//
-// SIZES from CircularGauge.tsx:
-//   sm: { r: 34, sw: 5,  outer: 80,  fontSize: '1.1rem', labelSize: '0.6rem' }
-//   md: { r: 44, sw: 6,  outer: 104, fontSize: '1.4rem', labelSize: '0.65rem' }
-//   lg: { r: 58, sw: 8,  outer: 136, fontSize: '1.8rem', labelSize: '0.75rem' }
-//
-// ARC_START=135, ARC_SWEEP=270 (degrees, top=0, clockwise).
-// polarToXY: angle from top, clockwise → (angleDeg-90)*π/180 in standard math.
 
 function polarToXY(cx: number, cy: number, r: number, angleDeg: number) {
   const rad = (angleDeg - 90) * (Math.PI / 180);
@@ -85,7 +92,6 @@ function drawGaugeArc(
 }
 
 // Pixel values that match rem sizes assuming 16px base:
-// 1.1rem=17.6, 1.4rem=22.4, 1.8rem=28.8, 0.6rem=9.6, 0.65rem=10.4, 0.75rem=12
 const GAUGE_SIZES: Record<string, { r: number; sw: number; outer: number; valPx: number; labelPx: number }> = {
   sm: { r: 34, sw: 5, outer: 80,  valPx: 17, labelPx: 9  },
   md: { r: 44, sw: 6, outer: 104, valPx: 22, labelPx: 10 },
@@ -96,13 +102,14 @@ function drawCircularGauge(
   ctx: CanvasRenderingContext2D,
   bx: number, by: number, wW: number, wH: number,
   value: number | null, label: string, unit: string,
-  max: number, color: string, precision: number
+  max: number, color: string, precision: number,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
 ) {
-  // Pick size bucket closest to actual rendered width
   const bucket = wW <= 88 ? 'sm' : wW <= 118 ? 'md' : 'lg';
   const { r: baseR, sw: baseSw, outer: baseOuter, valPx: baseVal, labelPx: baseLabel } = GAUGE_SIZES[bucket];
 
-  // Scale internal geometry to the allocated rect
   const scale  = wW / baseOuter;
   const r      = baseR  * scale;
   const sw     = baseSw * scale;
@@ -112,7 +119,7 @@ function drawCircularGauge(
   const cx = bx + wW / 2;
   const cy = by + wH / 2;
 
-  drawCard(ctx, bx, by, wW, wH, 16 * scale, color);
+  drawCard(ctx, bx, by, wW, wH, 16 * scale, color, backgroundSource, canvasW, canvasH);
 
   ctx.save();
   ctx.lineCap = 'round';
@@ -161,14 +168,6 @@ function drawCircularGauge(
 }
 
 // ─── NumericReadout — matches NumericReadout.tsx ──────────────────────────────
-//
-// SIZES from NumericReadout.tsx:
-//   sm: { val: '1.2rem', label: '0.6rem' }  → 19.2, 9.6
-//   md: { val: '1.6rem', label: '0.7rem' }  → 25.6, 11.2
-//   lg: { val: '2.2rem', label: '0.8rem' }  → 35.2, 12.8
-//
-// Component: glass rounded-xl px-4 py-3, flex col, items-center, gap-1.
-// min-w-[5rem] = 80px. No fixed height — content-sized.
 
 const READOUT_SIZES: Record<string, { valPx: number; labPx: number; outer: number }> = {
   sm: { valPx: 19, labPx: 9,  outer: 80  },
@@ -180,7 +179,10 @@ function drawNumericReadout(
   ctx: CanvasRenderingContext2D,
   bx: number, by: number, wW: number, wH: number,
   value: number | null, label: string, unit: string,
-  color: string, precision: number
+  color: string, precision: number,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
 ) {
   const bucket = wW <= 88 ? 'sm' : wW <= 108 ? 'md' : 'lg';
   const { valPx: baseVal, labPx: baseLab, outer } = READOUT_SIZES[bucket];
@@ -188,7 +190,7 @@ function drawNumericReadout(
   const valPx  = baseVal * scale;
   const labPx  = baseLab * scale;
 
-  drawCard(ctx, bx, by, wW, wH, 12 * scale, color);
+  drawCard(ctx, bx, by, wW, wH, 12 * scale, color, backgroundSource, canvasW, canvasH);
 
   const cx      = bx + wW / 2;
   const displayVal = value !== null ? value.toFixed(precision) : '--';
@@ -197,7 +199,7 @@ function drawNumericReadout(
   ctx.textAlign    = 'center';
   ctx.textBaseline = 'middle';
 
-  // Value — uses color as text color (matches style={{ color }} in TSX)
+  // Value
   ctx.fillStyle   = color;
   ctx.font        = `bold ${valPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.shadowColor = `${color}80`;
@@ -205,12 +207,12 @@ function drawNumericReadout(
   ctx.fillText(displayVal, cx, by + wH * 0.35);
   ctx.shadowBlur  = 0;
 
-  // Unit — text-white/70 uppercase font-semibold
+  // Unit
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
   ctx.font      = `600 ${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(unit.toUpperCase(), cx, by + wH * 0.60);
 
-  // Label — text-white/40 uppercase tracking-widest
+  // Label
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
   ctx.font      = `500 ${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(label.toUpperCase(), cx, by + wH * 0.80);
@@ -219,20 +221,18 @@ function drawNumericReadout(
 }
 
 // ─── SpeedBar — matches SpeedBar.tsx ─────────────────────────────────────────
-//
-// Component: glass rounded-xl p-3, flex col, gap-2, min-w-[12rem]=192px.
-// Row: label (text-[0.65rem] tracking-widest) + value (text-xl=20px bold) + unit (text-xs)
-// Bar: h-3 (12px), bg-black/40, rounded-full, overflow-hidden.
 
 function drawSpeedBar(
   ctx: CanvasRenderingContext2D,
   bx: number, by: number, wW: number, wH: number,
   value: number | null, label: string, unit: string,
-  color: string, max: number, precision: number
+  color: string, max: number, precision: number,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
 ) {
-  drawCard(ctx, bx, by, wW, wH, 12, color);
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
 
-  // Scale font sizes from component rem values, relative to a 192px base width
   const s       = wW / 192;
   const valPx   = 20 * s;   // text-xl
   const labPx   = 10 * s;   // text-[0.65rem]
@@ -242,14 +242,14 @@ function drawSpeedBar(
 
   ctx.save();
 
-  // label — top-left, text-white/50 uppercase tracking-widest
+  // label
   ctx.fillStyle    = 'rgba(255,255,255,0.5)';
   ctx.font         = `500 ${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(label.toUpperCase(), bx + pad, by + wH * 0.28);
 
-  // value — top-right, text-xl bold, color glow
+  // value
   ctx.textAlign   = 'right';
   ctx.fillStyle   = '#ffffff';
   ctx.font        = `bold ${valPx}px "JetBrains Mono", "Courier New", monospace`;
@@ -263,7 +263,7 @@ function drawSpeedBar(
   ctx.font      = `600 ${unitPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(unit, bx + wW - pad, by + wH * 0.30);
 
-  // Progress bar — h-3=12px, bg-black/40, rounded-full
+  // Progress bar
   const barX = bx + pad;
   const barY = by + wH * 0.58;
   const barW = wW - pad * 2;
@@ -292,28 +292,26 @@ function drawSpeedBar(
 }
 
 // ─── FrictionCircle — matches FrictionCircle.tsx exactly ─────────────────────
-//
-// SIZES from FrictionCircle.tsx: { sm: 80, md: 120, lg: 160 }
-// G-dot is orange (#f97316) not the widget color! (fixed)
 
 function drawFrictionCircle(
   ctx: CanvasRenderingContext2D,
   bx: number, by: number, wW: number,
   latG: number | null, lonG: number | null,
-  maxG: number
+  maxG: number,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
 ) {
-  // Sizes match FrictionCircle.tsx: cx=s/2, cy=s/2, r=(s/2)-10
   const s  = wW;
   const cx = bx + s / 2;
   const cy = by + s / 2;
-  const r  = s / 2 - (10 * s / 120); // scaled 10px from 120px base
+  const r  = s / 2 - (10 * s / 120);
 
-  // glass rounded-full — use a circular clip for the whole widget
-  drawCard(ctx, bx, by, s, s, s / 2);
+  drawCard(ctx, bx, by, s, s, s / 2, 'transparent', backgroundSource, canvasW, canvasH);
 
   ctx.save();
 
-  // Inner background circle (matches: fill rgba(0,0,0,0.4) stroke rgba(255,255,255,0.15))
+  // Inner background circle
   ctx.fillStyle   = 'rgba(0,0,0,0.4)';
   ctx.strokeStyle = 'rgba(255,255,255,0.15)';
   ctx.lineWidth   = 1;
@@ -322,7 +320,7 @@ function drawFrictionCircle(
   ctx.fill();
   ctx.stroke();
 
-  // Inner ring dashed (matches: r*0.5, strokeDasharray="3 3")
+  // Inner ring dashed
   ctx.strokeStyle = 'rgba(255,255,255,0.1)';
   ctx.setLineDash([3, 3]);
   ctx.beginPath();
@@ -330,7 +328,7 @@ function drawFrictionCircle(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Crosshairs (rgba(255,255,255,0.2))
+  // Crosshairs
   ctx.strokeStyle = 'rgba(255,255,255,0.2)';
   ctx.lineWidth   = 1;
   ctx.beginPath();
@@ -338,7 +336,7 @@ function drawFrictionCircle(
   ctx.moveTo(cx - r, cy);     ctx.lineTo(cx + r, cy);
   ctx.stroke();
 
-  // ACC / BRK labels (fontSize=8, fill rgba(255,255,255,0.4), textAnchor=middle)
+  // ACC / BRK labels
   const labelPx = Math.max(6, 8 * (s / 120));
   ctx.fillStyle    = 'rgba(255,255,255,0.4)';
   ctx.font         = `${labelPx}px sans-serif`;
@@ -348,7 +346,7 @@ function drawFrictionCircle(
   ctx.textBaseline = 'top';
   ctx.fillText('BRK', cx, cy + r + 2);
 
-  // G-dot — ORANGE (#f97316) with drop-shadow, r=5 (matches <circle r={5} fill="#f97316">)
+  // G-dot
   if (latG !== null && lonG !== null) {
     const dotR    = Math.max(3, 5 * (s / 120));
     const clampLat = Math.max(-maxG, Math.min(maxG, latG));
@@ -369,40 +367,36 @@ function drawFrictionCircle(
 }
 
 // ─── OrientationIndicator — matches OrientationIndicator.tsx ─────────────────
-//
-// SIZES from OrientationIndicator.tsx: { sm: 72, md: 100, lg: 128 }
-// Uses SVG clipPath in TSX — replicated with canvas clip region.
-// Horizon line NOT clipped on the circle border in canvas — approximate by
-// clipping before drawing the line.
 
 function drawOrientationIndicator(
   ctx: CanvasRenderingContext2D,
   bx: number, by: number, wW: number,
-  roll: number | null, pitch: number | null
+  roll: number | null, pitch: number | null,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
 ) {
   const s  = wW;
   const cx = bx + s / 2;
   const cy = by + s / 2;
-  // r = s/2 - 6 (matches OrientationIndicator.tsx: r = s/2 - 6)
   const r  = s / 2 - (6 * s / 100);
 
-  // glass rounded-2xl
-  drawCard(ctx, bx, by, s, s, 16 * (s / 100));
+  drawCard(ctx, bx, by, s, s, 16 * (s / 100), 'transparent', backgroundSource, canvasW, canvasH);
 
   ctx.save();
 
-  // Clip to inner circle (matches <clipPath id="circle-clip"><circle /></clipPath>)
+  // Clip to inner circle
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.clip();
 
-  // Background circle fill (rgba(0,0,0,0.6))
+  // Background circle fill
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // Horizon line (roll + pitch)
+  // Horizon line
   const rollDeg   = roll ?? 0;
   const pitchOff  = ((pitch ?? 0) / 90) * (r * 0.7);
   const rollRad   = rollDeg * (Math.PI / 180);
@@ -412,7 +406,6 @@ function drawOrientationIndicator(
   const hx2 = cx + Math.cos(rollRad) * len;
   const hy2 = cy + Math.sin(rollRad) * len + pitchOff;
 
-  // Horizon line: stroke="rgba(255,255,255,0.9)" strokeWidth=2, filter drop-shadow
   ctx.strokeStyle = 'rgba(255,255,255,0.9)';
   ctx.lineWidth   = 2 * (s / 100);
   ctx.shadowColor = 'rgba(255,255,255,0.6)';
@@ -422,7 +415,7 @@ function drawOrientationIndicator(
   ctx.stroke();
   ctx.shadowBlur  = 0;
 
-  // Center crosshair lines (orange, x1=cx-12 etc, strokeWidth=2.5)
+  // Center crosshair lines
   const arm = 12 * (s / 100);
   const gap = 4  * (s / 100);
   ctx.strokeStyle = '#f97316';
@@ -434,7 +427,7 @@ function drawOrientationIndicator(
   ctx.moveTo(cx + gap, cy); ctx.lineTo(cx + arm, cy);
   ctx.stroke();
 
-  // Center dot (r=3, fill #f97316)
+  // Center dot
   const dotR = 3 * (s / 100);
   ctx.fillStyle = '#f97316';
   ctx.beginPath();
@@ -442,9 +435,9 @@ function drawOrientationIndicator(
   ctx.fill();
   ctx.shadowBlur  = 0;
 
-  ctx.restore(); // releases clip
+  ctx.restore();
 
-  // Border circle: stroke rgba(255,255,255,0.2), strokeWidth=2
+  // Border circle
   ctx.save();
   ctx.strokeStyle = 'rgba(255,255,255,0.2)';
   ctx.lineWidth   = 2 * (s / 100);
@@ -452,8 +445,7 @@ function drawOrientationIndicator(
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Roll label: fontSize=11, fontWeight=bold, fontFamily=monospace
-  // Positioned at <text y={s-10}> → y = by + s - 10 * (s/100)
+  // Roll label
   const textY   = by + s - (10 * s / 100);
   const fontPx  = Math.max(7, 11 * (s / 100));
   ctx.fillStyle    = 'rgba(255,255,255,0.8)';
@@ -466,22 +458,20 @@ function drawOrientationIndicator(
 }
 
 // ─── MiniSparkline — matches MiniSparkline.tsx ───────────────────────────────
-//
-// Component: glass rounded-xl p-3, flex col gap-1.5, min-w-[7rem]=112px.
-// Value: text-xl (20px) bold font-mono + unit text-xs.
-// Canvas: width=100 height=36 (from <canvas width={100} height={36}>).
-// Label: text-[0.65rem] white/50 uppercase.
 
 function drawMiniSparkline(
   ctx: CanvasRenderingContext2D,
   bx: number, by: number, wW: number, wH: number,
   sparkData: Array<number | null>,
   color: string, label: string, unit: string,
-  currentValue: number | null, precision: number
+  currentValue: number | null, precision: number,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
 ) {
-  drawCard(ctx, bx, by, wW, wH, 12, color);
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
 
-  const s      = wW / 120;  // scale relative to 120px base (7.5rem)
+  const s      = wW / 120;
   const valPx  = 20 * s;
   const labPx  = 10 * s;
   const unitPx = 12 * s;
@@ -492,7 +482,7 @@ function drawMiniSparkline(
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'middle';
 
-  // Value + unit row (top area)
+  // Value + unit row
   ctx.fillStyle   = '#ffffff';
   ctx.font        = `bold ${valPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.shadowColor = `${color}80`;
@@ -505,8 +495,7 @@ function drawMiniSparkline(
   ctx.font      = `600 ${unitPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(unit, bx + pad + valW + 4, by + wH * 0.26);
 
-  // Sparkline canvas area (matches <canvas width=100 height=36 style={{width:'100%', height:36}}>)
-  // The canvas element has width=100 height=36 but CSS width=100%, so it scales.
+  // Sparkline canvas area
   const cX = bx + pad;
   const cY = by + wH * 0.40;
   const cW = wW - pad * 2;
@@ -518,7 +507,6 @@ function drawMiniSparkline(
     const maxV  = Math.max(...valid);
     const range = maxV - minV || 1;
 
-    // Matches MiniSparkline.tsx: lineWidth=2, shadowBlur=6, same y formula
     ctx.strokeStyle = color;
     ctx.lineWidth   = 2 * s;
     ctx.shadowColor = color;
@@ -529,7 +517,6 @@ function drawMiniSparkline(
     sparkData.forEach((v, i) => {
       if (v === null) return;
       const x = cX + (i / (sparkData.length - 1)) * cW;
-      // Same formula as MiniSparkline.tsx: y = height - ((v-min)/range)*(height*0.8) - height*0.1
       const y = cY + cH - ((v - minV) / range) * (cH * 0.8) - cH * 0.1;
       if (first) { ctx.moveTo(x, y); first = false; }
       else ctx.lineTo(x, y);
@@ -539,7 +526,7 @@ function drawMiniSparkline(
     ctx.shadowBlur = 0;
   }
 
-  // Label (text-[0.65rem] white/50 uppercase tracking-widest)
+  // Label
   ctx.fillStyle    = 'rgba(255,255,255,0.5)';
   ctx.font         = `500 ${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.textBaseline = 'bottom';
@@ -558,16 +545,19 @@ function drawPlotOverlay(
   duration: number,
   PX: number, PY: number, PW: number, PH: number,
   tStart: number, tEnd: number,
-  metricsToDraw: MetricKey[]
+  metricsToDraw: MetricKey[],
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
 ) {
   if (chartData.length === 0) return;
 
   const tRange = Math.max(0.1, tEnd - tStart);
-  drawCard(ctx, PX, PY, PW, PH, 12);
+  drawCard(ctx, PX, PY, PW, PH, 12, 'transparent', backgroundSource, canvasW, canvasH);
 
   ctx.save();
 
-  // Grid (4 lines)
+  // Grid
   ctx.strokeStyle = 'rgba(255,255,255,0.05)';
   ctx.lineWidth   = 1;
   for (let i = 1; i < 4; i++) {
@@ -648,11 +638,14 @@ function drawTrackMapOverlay(
   ctx: CanvasRenderingContext2D,
   trackPoints: TrackPoint[],
   telemetryTime: number,
-  MX: number, MY: number, MS: number
+  MX: number, MY: number, MS: number,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
 ) {
   if (trackPoints.length === 0) return;
 
-  drawCard(ctx, MX, MY, MS, MS, 12);
+  drawCard(ctx, MX, MY, MS, MS, 12, 'transparent', backgroundSource, canvasW, canvasH);
 
   let minX = Infinity, maxX = -Infinity;
   let minY = Infinity, maxY = -Infinity;
@@ -735,6 +728,7 @@ export function drawHUD(
   syncOffset: number,
   timeline: TelemetryFrame[],
   widgetScale = 1.0,           // export scale: canvasDisplayPx / editorDisplayPx
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
 ) {
   if (!frame) return;
 
@@ -755,23 +749,13 @@ export function drawHUD(
     const def = METRICS[w.metric];
     if (!def) continue;
 
-    // ── Resolve widget base dimensions (matches HUDLayer.tsx renderWidget) ──
-    // In docked mode, CSS pixel sizes from component SIZES tables are used.
-    // We apply widgetScale so they fill the same proportion of the export frame.
-    // In freeform/grid mode, w.width/w.height are in canvas-space coords
-    // (stored by useWidgetInteraction via xPct * canvasWidth), so no extra scale.
     let wW: number;
     let wH: number;
 
     if (w.width && w.height) {
-      // User has explicitly resized this widget.
-      // freeform/grid: stored in canvas-coord pixels → use as-is.
-      // docked: stored from a CSS-pixel drag (shouldn't happen, but apply scale).
       wW = layoutMode === 'docked' ? w.width * widgetScale : w.width;
       wH = layoutMode === 'docked' ? w.height * widgetScale : w.height;
     } else {
-      // Default sizes: CSS pixel values from component SIZES tables.
-      // Apply widgetScale for docked mode.
       const sc = layoutMode === 'docked' ? widgetScale : 1;
       if (w.type === 'track-map') {
         wW = (w.size === 'sm' ? 112 : w.size === 'lg' ? 240 : 160) * sc;
@@ -780,18 +764,15 @@ export function drawHUD(
         wW = (w.size === 'sm' ? 600 : w.size === 'lg' ? 1400 : 900) * sc;
         wH = (w.size === 'sm' ? 100 : w.size === 'lg' ? 200  : 140) * sc;
       } else if (w.type === 'gauge') {
-        // SIZES.outer from CircularGauge.tsx: sm=80, md=104, lg=136
         wW = (w.size === 'sm' ? 80 : w.size === 'lg' ? 136 : 104) * sc;
         wH = wW;
       } else if (w.type === 'readout') {
         wW = (w.size === 'lg' ? 120 : w.size === 'sm' ? 80 : 100) * sc;
         wH = wW;
       } else if (w.type === 'friction-circle') {
-        // SIZES from FrictionCircle.tsx: sm=80, md=120, lg=160
         wW = (w.size === 'sm' ? 80 : w.size === 'lg' ? 160 : 120) * sc;
         wH = wW;
       } else if (w.type === 'orientation') {
-        // SIZES from OrientationIndicator.tsx: sm=72, md=100, lg=128
         wW = (w.size === 'sm' ? 72 : w.size === 'lg' ? 128 : 100) * sc;
         wH = wW;
       } else if (w.type === 'speed-bar') {
@@ -815,7 +796,6 @@ export function drawHUD(
       bx = hPos === 'right' ? baseX - wW : hPos === 'center' ? baseX - wW / 2 : baseX;
       by = vPos === 'bottom' ? baseY - wH : vPos === 'mid'    ? baseY - wH / 2 : baseY;
     } else {
-      // freeform/grid: w.x/w.y = center of widget in canvas coords
       bx = (w.x ?? 0) - wW / 2;
       by = (w.y ?? 0) - wH / 2;
     }
@@ -829,19 +809,19 @@ export function drawHUD(
       const tStart        = Math.max(0, -syncOffset);
       const tEnd          = Math.min(duration, videoDuration - syncOffset);
       const metricsToDraw = (w.plotMetrics as MetricKey[]) || ['speed', 'gForce', 'altitude'];
-      drawPlotOverlay(ctx, chartData, telemetryTime, frame, duration, bx, by, wW, wH, tStart, tEnd, metricsToDraw);
+      drawPlotOverlay(ctx, chartData, telemetryTime, frame, duration, bx, by, wW, wH, tStart, tEnd, metricsToDraw, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'track-map') {
-      drawTrackMapOverlay(ctx, trackPoints, telemetryTime, bx, by, wW);
+      drawTrackMapOverlay(ctx, trackPoints, telemetryTime, bx, by, wW, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'gauge') {
-      drawCircularGauge(ctx, bx, by, wW, wH, value, def.label, def.unit, resolvedMax, w.color, precision);
+      drawCircularGauge(ctx, bx, by, wW, wH, value, def.label, def.unit, resolvedMax, w.color, precision, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'readout') {
-      drawNumericReadout(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, precision);
+      drawNumericReadout(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, precision, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'speed-bar') {
-      drawSpeedBar(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, resolvedMax, precision);
+      drawSpeedBar(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, resolvedMax, precision, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'friction-circle') {
-      drawFrictionCircle(ctx, bx, by, wW, frame.lateralG ?? null, frame.longitudinalG ?? null, resolvedMax || 2.0);
+      drawFrictionCircle(ctx, bx, by, wW, frame.lateralG ?? null, frame.longitudinalG ?? null, resolvedMax || 2.0, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'orientation') {
-      drawOrientationIndicator(ctx, bx, by, wW, frame.roll ?? null, frame.pitch ?? null);
+      drawOrientationIndicator(ctx, bx, by, wW, frame.roll ?? null, frame.pitch ?? null, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'sparkline') {
       const idx          = Math.floor(frame.t * TIMELINE_HZ);
       const windowFrames = SPARKLINE_WINDOW_S * TIMELINE_HZ;
@@ -849,7 +829,7 @@ export function drawHUD(
       const sparkData    = timeline
         .slice(start, idx + 1)
         .map(f => (f[w.metric as keyof TelemetryFrame] as number | null) ?? null);
-      drawMiniSparkline(ctx, bx, by, wW, wH, sparkData, w.color, def.label, def.unit, value, precision);
+      drawMiniSparkline(ctx, bx, by, wW, wH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH);
     }
   }
 }

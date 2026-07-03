@@ -105,12 +105,19 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       ctx.drawImage(video, 0, 0, width, height);
     }
 
+    // Capture background for glassmorphism
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = width;
+    bgCanvas.height = height;
+    const bgCtx = bgCanvas.getContext('2d')!;
+    bgCtx.drawImage(ctx.canvas, 0, 0);
+
     // HUD overlay
     const telemetryTime = Math.max(0, time - _syncOffset);
     const frame = getFrame(telemetryTime);
     drawHUD(ctx, frame, widgets, width, height, layoutMode as any,
       chartData, trackPoints, telemetryTime, duration, videoDuration,
-      _syncOffset, timeline, widgetScale);
+      _syncOffset, timeline, widgetScale, bgCanvas);
   };
 
   // ── Main export ──────────────────────────────────────────────────────────────
@@ -258,18 +265,38 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
           const time = exportStart + i / fps;
           
-          // Draw ONLY the HUD onto a transparent canvas (no video overlay)
+          // Seek video frame
+          await seekVideo(video, time);
+          
+          // Draw video background
           ctx.clearRect(0, 0, exportW, exportH);
           if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor && canvasBgColor !== 'transparent') {
             ctx.fillStyle = canvasBgColor;
             ctx.fillRect(0, 0, exportW, exportH);
           }
 
+          if (layoutMode === 'freeform' || layoutMode === 'grid') {
+            const vW = video.videoWidth, vH = video.videoHeight;
+            if (vW && vH) {
+              const scale = Math.min(exportW / vW, exportH / vH);
+              ctx.drawImage(video, (exportW - vW * scale) / 2, (exportH - vH * scale) / 2, vW * scale, vH * scale);
+            }
+          } else {
+            ctx.drawImage(video, 0, 0, exportW, exportH);
+          }
+
+          // Capture background for glassmorphism
+          const bgCanvas = document.createElement('canvas');
+          bgCanvas.width = exportW;
+          bgCanvas.height = exportH;
+          const bgCtx = bgCanvas.getContext('2d')!;
+          bgCtx.drawImage(offscreen, 0, 0);
+
           const telemetryTime = Math.max(0, time - syncOffset);
           const frame = getFrame(telemetryTime);
           drawHUD(ctx, frame, widgets, exportW, exportH, layoutMode as any,
             chartData, trackPoints, telemetryTime, duration, videoDuration,
-            syncOffset, timeline, widgetScale);
+            syncOffset, timeline, widgetScale, bgCanvas);
 
           const imgData = ctx.getImageData(0, 0, exportW, exportH).data;
           

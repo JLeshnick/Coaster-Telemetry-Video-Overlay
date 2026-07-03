@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type ThemeId = 'cyber' | 'neon' | 'racing' | 'ice' | 'void' | 'amber' | 'light';
+export type ThemeId = 'cyber' | 'neon' | 'racing' | 'ice' | 'void' | 'amber' | 'light' | 'synthwave' | 'dracula' | 'forest' | 'midnight';
 
 export interface Theme {
   id: ThemeId;
@@ -51,6 +51,30 @@ export const THEMES: Theme[] = [
     name: 'Light',
     description: 'Clean light mode with blue accents',
     preview: '#0ea5e9',
+  },
+  {
+    id: 'synthwave',
+    name: 'Synthwave',
+    description: 'Retro neon pink and violet',
+    preview: '#ff007f',
+  },
+  {
+    id: 'dracula',
+    name: 'Dracula',
+    description: 'Dracula purple, green and cyan',
+    preview: '#bd93f9',
+  },
+  {
+    id: 'forest',
+    name: 'Forest',
+    description: 'Emerald and lime forest colors',
+    preview: '#10b981',
+  },
+  {
+    id: 'midnight',
+    name: 'Midnight',
+    description: 'Deep royal blue on midnight black',
+    preview: '#3b82f6',
   },
 ];
 

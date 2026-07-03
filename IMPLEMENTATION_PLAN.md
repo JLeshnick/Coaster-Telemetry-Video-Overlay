@@ -147,10 +147,31 @@ byte-match a sample ride's `timeline` before/after decomposition.
   `SyncPanel`) with divergent side effects. Pick one source of truth each.
 
 ---
-
 ## Deployment (optional — decide later)
 
 - [ ] Static deploy (`dist/`) to GitHub Pages / Vercel / Netlify + CI
   (`npm ci && npm run lint && npm run build`).
 - [ ] Responsive layout (fixed `w-[400px]`/`w-[420px]` panels are desktop-only) and
   PWA/offline — only if hosting for others.
+
+---
+
+## Phase 6 — Widget Sizing, Export Glassmorphism, & Themes 
+
+Improve telemetry plot resizing logic, layout spacing, export visual fidelity, and customization options.
+
+- [x] **Fix Plot & Widget natural sizing wrapper** — Replace the hardcoded `100x100` fallback in the wrapper div of `HUDLayer.tsx` with the widget's actual layout-dependent default size (e.g. 600x100 for plot, 104x104 for gauge, etc.) so that the resize handle sits precisely on the corner.
+- [x] **Smooth widget resizing & aspect lock** — Update aspect ratio tracking in `useWidgetInteraction.ts` so aspect ratio constraints are initialized correctly on pointerdown, preventing wild aspect distortion and jumpiness.
+- [x] **Exact export glassmorphism** — Upgrade `drawCard` in `src/lib/hud-render.ts` to draw a blurred/saturated sub-rectangle of the video background beneath the card before overlaying the glass gradient, mimicking `backdrop-filter: blur()`.
+- [x] **Pass background reference** — Update the frame-export and real-time canvas export loops to feed the background frame/video source into the renderer's `drawHUD` call.
+- [x] **New Aesthetic Themes** — Add `synthwave`, `dracula`, `forest`, and `midnight` theme color variables to `src/index.css` and register them in the settings panel theme picker.
+
+---
+
+## Phase 7 — Standalone Packaging & Release Automation
+
+Construct a zero-terminal standalone production pipeline for macOS and Windows.
+
+- [x] **CI release builder** — Create `.github/workflows/release.yml` using `electron-builder` to compile macOS dmg/zip and Windows exe files.
+- [x] **Tag-triggered releases** — Automatically push built binaries as assets to GitHub Releases upon git tag push.
+- [x] **Verify updates** — Confirm that the `autoUpdater` in `main-electron.cjs` is ready to query github releases for the new build versions.
