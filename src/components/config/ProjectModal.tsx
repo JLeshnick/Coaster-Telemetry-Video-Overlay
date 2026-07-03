@@ -66,9 +66,9 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
 
       if (electronAPI && p.videoFilePath) {
         // Load video file in Electron
-        const response = await fetch('file://' + p.videoFilePath);
-        const blob = await response.blob();
-        const file = new File([blob], p.videoFilePath.split('/').pop() || 'video.mp4', { type: blob.type });
+        const result = await electronAPI.readFile(p.videoFilePath);
+        if (!result.success) throw new Error(result.error);
+        const file = new File([result.buffer], p.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
         pStore.setVideoFile(file);
         pStore.setVideoFilePath(p.videoFilePath);
 
@@ -104,11 +104,18 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
         for (const df of p.detectedFilePaths) {
           if (df.path) {
             try {
-              const response = await fetch('file://' + df.path);
-              const blob = await response.blob();
-              const file = new File([blob], df.name, { type: blob.type });
-              Object.defineProperty(file, 'path', { value: df.path, writable: true });
-              files.push(file);
+              const result = await electronAPI.readFile(df.path);
+              if (result.success) {
+                const file = new File([result.buffer], df.name, { type: 'text/csv' });
+                try {
+                  Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true });
+                } catch (e) {
+                  (file as any).path = df.path;
+                }
+                files.push(file);
+              } else {
+                console.warn(`Failed to read CSV file: ${df.path}`, result.error);
+              }
             } catch (err) {
               console.warn(`Failed to load file at path: ${df.path}`, err);
             }

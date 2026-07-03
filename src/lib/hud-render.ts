@@ -796,8 +796,10 @@ export function drawHUD(
       bx = hPos === 'right' ? baseX - wW : hPos === 'center' ? baseX - wW / 2 : baseX;
       by = vPos === 'bottom' ? baseY - wH : vPos === 'mid'    ? baseY - wH / 2 : baseY;
     } else {
-      bx = (w.x ?? 0) - wW / 2;
-      by = (w.y ?? 0) - wH / 2;
+      const editorCanvasW = useHUDStore.getState().canvasWidth || 1920;
+      const editorCanvasH = useHUDStore.getState().canvasHeight || 1080;
+      bx = ((w.x ?? 0) / editorCanvasW) * canvasW - wW / 2;
+      by = ((w.y ?? 0) / editorCanvasH) * canvasH - wH / 2;
     }
 
     const value       = frame[w.metric as keyof TelemetryFrame] as number | null;

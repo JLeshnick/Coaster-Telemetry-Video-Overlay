@@ -191,10 +191,10 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       }
 
       const { getFrame, chartData, trackPoints, duration, timeline } = useTelemetryStore.getState();
-      const { widgets, layoutMode, canvasWidth, canvasHeight, canvasBgColor } = useHUDStore.getState();
+      const { widgets, layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds } = useHUDStore.getState();
 
-      const exportW = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasWidth  : (video.videoWidth  || 1920);
-      const exportH = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasHeight : (video.videoHeight || 1080);
+      const exportW = (allowOutsideBounds && (layoutMode === 'freeform' || layoutMode === 'grid')) ? canvasWidth  : (video.videoWidth  || 1920);
+      const exportH = (allowOutsideBounds && (layoutMode === 'freeform' || layoutMode === 'grid')) ? canvasHeight : (video.videoHeight || 1080);
 
       let widgetScale = 1.0;
       if (layoutMode === 'docked') {

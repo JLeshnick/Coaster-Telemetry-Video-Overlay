@@ -154,6 +154,16 @@ ipcMain.handle('file:exists', async (event, filePath) => {
   }
 });
 
+ipcMain.handle('file:read', async (event, filePath) => {
+  try {
+    const buffer = fs.readFileSync(filePath);
+    return { success: true, buffer: new Uint8Array(buffer) };
+  } catch (err) {
+    console.error('[IPC] file:read error:', err);
+    return { success: false, error: err.message };
+  }
+});
+
 ipcMain.handle('dialog:select-csv', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Select Telemetry CSV',
