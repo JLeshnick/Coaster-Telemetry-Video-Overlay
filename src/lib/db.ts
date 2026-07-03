@@ -8,6 +8,13 @@ export interface ProjectData {
   dataDirHandle?: any;
   videoFilePath?: string | null;
   detectedFilePaths?: { sensor: string; path: string; name: string }[] | null;
+  telemetryData?: {
+    timeline: any[];
+    chartData: any[];
+    trackPoints: any[];
+    duration: number;
+    sensorCoverage: any;
+  } | null;
 }
 
 const DB_NAME = 'coaster-hud-db';
