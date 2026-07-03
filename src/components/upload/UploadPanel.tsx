@@ -143,6 +143,12 @@ export function UploadPanel() {
       const videoHandleToSave = pStore.videoHandle;
       const dataDirHandleToSave = pStore.dataDirHandle;
       
+      const detectedFilePaths = detectedFiles.map(d => ({
+        sensor: d.sensor,
+        path: (d.file as any).path || '',
+        name: d.file.name
+      }));
+
       await saveProject({
         id: generateId(),
         name: projectName.trim(),
@@ -152,7 +158,9 @@ export function UploadPanel() {
         videoHandle: typeof videoHandleToSave === 'object' && videoHandleToSave !== null && typeof videoHandleToSave.getPath === 'function' 
           ? { isVideoHandle: true } 
           : videoHandleToSave,
-        dataDirHandle: dataDirHandleToSave
+        dataDirHandle: dataDirHandleToSave,
+        videoFilePath: pStore.videoFilePath,
+        detectedFilePaths
       });
 
       setProcessing(false, 100);

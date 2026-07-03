@@ -37,6 +37,11 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     const hudState = localStorage.getItem('hud-storage') || '{}';
     const playbackState = localStorage.getItem('playback-storage') || '{}';
     const pStore = useProjectStore.getState();
+    const detectedFilePaths = pStore.detectedFiles.map(d => ({
+      sensor: d.sensor,
+      path: (d.file as any).path || '',
+      name: d.file.name
+    }));
     
     await saveProject({
       id: generateId(),
@@ -45,7 +50,9 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       hudState,
       playbackState,
       videoHandle: pStore.videoHandle,
-      dataDirHandle: pStore.dataDirHandle
+      dataDirHandle: pStore.dataDirHandle,
+      videoFilePath: pStore.videoFilePath,
+      detectedFilePaths
     });
     
     onClose();
@@ -53,10 +60,27 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
 
   const handleLoad = async (p: ProjectData) => {
     const pStore = useProjectStore.getState();
+    const electronAPI = (window as any).electronAPI;
     try {
       let videoDuration = 300;
 
-      if (p.videoHandle) {
+      if (electronAPI && p.videoFilePath) {
+        // Load video file in Electron
+        const response = await fetch('file://' + p.videoFilePath);
+        const blob = await response.blob();
+        const file = new File([blob], p.videoFilePath.split('/').pop() || 'video.mp4', { type: blob.type });
+        pStore.setVideoFile(file);
+        pStore.setVideoFilePath(p.videoFilePath);
+
+        const videoUrl = URL.createObjectURL(file);
+        videoDuration = await new Promise<number>((resolve) => {
+          const v = document.createElement('video');
+          v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
+          v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
+          v.src = videoUrl;
+        });
+        usePlaybackStore.getState().setDuration(videoDuration);
+      } else if (p.videoHandle) {
         if ((await p.videoHandle.queryPermission({ mode: 'read' })) !== 'granted') {
            await p.videoHandle.requestPermission({ mode: 'read' });
         }
@@ -74,7 +98,30 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
         usePlaybackStore.getState().setDuration(videoDuration);
       }
       
-      if (p.dataDirHandle) {
+      if (electronAPI && p.detectedFilePaths && p.detectedFilePaths.length > 0) {
+        // Load CSV files in Electron
+        const files: File[] = [];
+        for (const df of p.detectedFilePaths) {
+          if (df.path) {
+            try {
+              const response = await fetch('file://' + df.path);
+              const blob = await response.blob();
+              const file = new File([blob], df.name, { type: blob.type });
+              Object.defineProperty(file, 'path', { value: df.path, writable: true });
+              files.push(file);
+            } catch (err) {
+              console.warn(`Failed to load file at path: ${df.path}`, err);
+            }
+          }
+        }
+        const detected = detectFiles(files);
+        pStore.setDetectedFiles(detected);
+        
+        if (detected.length > 0) {
+          const data = await runPipeline(detected, videoDuration, () => {});
+          useTelemetryStore.getState().setData(data);
+        }
+      } else if (p.dataDirHandle) {
         if ((await p.dataDirHandle.queryPermission({ mode: 'read' })) !== 'granted') {
            await p.dataDirHandle.requestPermission({ mode: 'read' });
         }
