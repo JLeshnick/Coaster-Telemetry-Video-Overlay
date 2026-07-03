@@ -28,12 +28,14 @@ export function UploadPanel() {
       // In Electron, use native dialog to get actual file path
       if (electronAPI?.selectLocalVideo) {
         const filePath = await electronAPI.selectLocalVideo();
-        if (!filePath) return; // User cancelled
-        
-        // Create a File object from the path
-        const response = await fetch('file://' + filePath);
-        const blob = await response.blob();
-        const file = new File([blob], filePath.split('/').pop() || 'video.mp4', { type: blob.type });
+        if (!filePath) return;
+
+        const result = await electronAPI.readFile(filePath);
+        if (!result.success) {
+          setError(`Failed to read video file: ${result.error}`);
+          return;
+        }
+        const file = new File([result.buffer], filePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
         
         setVideoFile(file);
         // Store the actual path for export

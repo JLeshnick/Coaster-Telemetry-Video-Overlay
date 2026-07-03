@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { HUDWidget, MetricKey, WidgetAnchor, WidgetType } from '@/lib/types';
 import { METRICS, DEFAULT_HUD_WIDGETS } from '@/lib/constants';
-import { generateId } from '@/lib/utils';
+import { generateId, getWidgetDefaultSizes } from '@/lib/utils';
 
 interface HUDState {
   widgets: HUDWidget[];
@@ -67,6 +67,21 @@ function makeWidget(
   };
 }
 
+function clampWidgetPosition(
+  w: HUDWidget,
+  canvasWidth: number,
+  canvasHeight: number,
+  allowOutsideBounds: boolean
+): HUDWidget {
+  if (allowOutsideBounds) return w;
+  const defaultDims = getWidgetDefaultSizes(w.type, w.size);
+  const wW = w.width ?? defaultDims.width;
+  const wH = w.height ?? defaultDims.height;
+  const x = Math.max(wW / 2, Math.min(canvasWidth - wW / 2, w.x ?? 0));
+  const y = Math.max(wH / 2, Math.min(canvasHeight - wH / 2, w.y ?? 0));
+  return { ...w, x, y };
+}
+
 const PRESETS: Record<string, Array<{ metric: MetricKey; anchor: WidgetAnchor }>> = {
   minimal: [
     { metric: 'speed', anchor: 'top-left' },
@@ -104,16 +119,22 @@ export const useHUDStore = create<HUDState>()(
       marginFillMode: 'color',
 
       addWidget: (metric, type, anchor) =>
-        set((s) => ({
-          widgets: [...s.widgets, makeWidget(metric, type, anchor ?? 'top-left', s.canvasWidth, s.canvasHeight)],
-        })),
+        set((s) => {
+          const w = makeWidget(metric, type, anchor ?? 'top-left', s.canvasWidth, s.canvasHeight);
+          const clamped = clampWidgetPosition(w, s.canvasWidth, s.canvasHeight, s.allowOutsideBounds);
+          return { widgets: [...s.widgets, clamped] };
+        }),
 
       removeWidget: (id) =>
         set((s) => ({ widgets: s.widgets.filter((w) => w.id !== id) })),
 
       updateWidget: (id, partial) =>
         set((s) => ({
-          widgets: s.widgets.map((w) => (w.id === id ? { ...w, ...partial } : w)),
+          widgets: s.widgets.map((w) => {
+            if (w.id !== id) return w;
+            const updated = { ...w, ...partial };
+            return clampWidgetPosition(updated, s.canvasWidth, s.canvasHeight, s.allowOutsideBounds);
+          }),
         })),
 
       toggleWidget: (id) =>
@@ -125,22 +146,40 @@ export const useHUDStore = create<HUDState>()(
 
       setPreset: (preset) => {
         const defs = PRESETS[preset] ?? [];
-        set((s) => ({ widgets: defs.map((d) => makeWidget(d.metric, undefined, d.anchor, s.canvasWidth, s.canvasHeight)) }));
+        set((s) => {
+          const newWidgets = defs.map((d) => {
+            const w = makeWidget(d.metric, undefined, d.anchor, s.canvasWidth, s.canvasHeight);
+            return clampWidgetPosition(w, s.canvasWidth, s.canvasHeight, s.allowOutsideBounds);
+          });
+          return { widgets: newWidgets };
+        });
       },
 
       setWatermark: (watermarkText) => set({ watermarkText }),
       setValueAnimation: (valueAnimation) => set({ valueAnimation }),
       setLayoutMode: (layoutMode) => set({ layoutMode }),
       setCanvasConfig: (config) =>
-        set((s) => ({
-          canvasWidth: config.width ?? s.canvasWidth,
-          canvasHeight: config.height ?? s.canvasHeight,
-          canvasBgColor: config.bgColor ?? s.canvasBgColor,
-          allowOutsideBounds: config.allowOutsideBounds ?? s.allowOutsideBounds,
-          marginFillMode: config.marginFillMode ?? s.marginFillMode,
-        })),
+        set((s) => {
+          const newAllowOutside = config.allowOutsideBounds ?? s.allowOutsideBounds;
+          const canvasW = config.width ?? s.canvasWidth;
+          const canvasH = config.height ?? s.canvasHeight;
+          const newWidgets = s.widgets.map(w => 
+            clampWidgetPosition(w, canvasW, canvasH, newAllowOutside)
+          );
+          return {
+            canvasWidth: canvasW,
+            canvasHeight: canvasH,
+            canvasBgColor: config.bgColor ?? s.canvasBgColor,
+            allowOutsideBounds: newAllowOutside,
+            marginFillMode: config.marginFillMode ?? s.marginFillMode,
+            widgets: newWidgets
+          };
+        }),
       reset: () => set({
-        widgets: DEFAULT_HUD_WIDGETS.map((w) => makeWidget(w.metric, undefined, w.anchor)),
+        widgets: DEFAULT_HUD_WIDGETS.map((w) => {
+          const widget = makeWidget(w.metric, undefined, w.anchor);
+          return clampWidgetPosition(widget, 1920, 1080, false);
+        }),
         watermarkText: '',
         valueAnimation: 'smooth',
         layoutMode: 'docked',
