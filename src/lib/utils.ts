@@ -47,9 +47,55 @@ export function getAutoMax(metric: MetricKey, defaultMax: number): number {
   
   if (maxVal === -Infinity) return defaultMax;
   
-  // Nice rounding
+// Nice rounding
   if (metric === 'gForce' || metric === 'lateralG' || metric === 'longitudinalG' || metric === 'verticalG') {
     return Math.max(1, Math.round(maxVal * 10) / 10);
   }
   return Math.max(10, Math.ceil(maxVal));
 }
+
+export function getWidgetDefaultSizes(type: string, size?: 'sm' | 'md' | 'lg') {
+  const s = size || 'md';
+  switch (type) {
+    case 'track-map': {
+      const val = s === 'sm' ? 112 : s === 'lg' ? 240 : 160;
+      return { width: val, height: val };
+    }
+    case 'plot': {
+      const w = s === 'sm' ? 600 : s === 'lg' ? 1400 : 900;
+      const h = s === 'sm' ? 100 : s === 'lg' ? 200 : 140;
+      return { width: w, height: h };
+    }
+    case 'gauge': {
+      const val = s === 'sm' ? 80 : s === 'lg' ? 136 : 104;
+      return { width: val, height: val };
+    }
+    case 'readout': {
+      const val = s === 'sm' ? 80 : s === 'lg' ? 120 : 100;
+      return { width: val, height: val };
+    }
+    case 'speed-bar': {
+      const w = s === 'lg' ? 240 : s === 'sm' ? 160 : 192;
+      const h = s === 'lg' ? 80 : s === 'sm' ? 52 : 64;
+      return { width: w, height: h };
+    }
+    case 'friction-circle': {
+      const val = s === 'sm' ? 80 : s === 'lg' ? 160 : 120;
+      return { width: val, height: val };
+    }
+    case 'orientation': {
+      const val = s === 'sm' ? 72 : s === 'lg' ? 128 : 100;
+      return { width: val, height: val };
+    }
+    case 'sparkline': {
+      const w = s === 'lg' ? 160 : s === 'sm' ? 100 : 120;
+      const h = s === 'lg' ? 100 : s === 'sm' ? 64 : 80;
+      return { width: w, height: h };
+    }
+    default: {
+      const val = s === 'lg' ? 120 : s === 'sm' ? 80 : 100;
+      return { width: val, height: val };
+    }
+  }
+}
+

@@ -35,6 +35,12 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
+    // Check for updates automatically on startup in production
+    if (app.isPackaged) {
+      autoUpdater.checkForUpdatesAndNotify().catch((err) => {
+        console.error('[AutoUpdate] Check failed:', err);
+      });
+    }
   });
 
   mainWindow.setMenuBarVisibility(false);

@@ -12,7 +12,7 @@ import { FrictionCircle } from './FrictionCircle';
 import { SpeedBar } from './SpeedBar';
 import { TrackOverlay } from './TrackOverlay';
 import { PlotOverlay } from './PlotOverlay';
-import { cn, getAutoMax } from '@/lib/utils';
+import { cn, getAutoMax, getWidgetDefaultSizes } from '@/lib/utils';
 import { useWidgetInteraction } from '@/hooks/useWidgetInteraction';
 
 function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number | null {
@@ -96,16 +96,16 @@ export function HUDLayer({ videoRef }: Props) {
     let child = null;
     let customScale = 1;
 
+    const defaultDims = getWidgetDefaultSizes(w.type, w.size);
+    const wW = w.width ?? defaultDims.width;
+    const wH = w.height ?? defaultDims.height;
+
     if (w.type === 'track-map') {
-      const mapW = w.width ?? (w.size === 'sm' ? 112 : w.size === 'lg' ? 240 : 160);
-      const mapH = w.height ?? (w.size === 'sm' ? 112 : w.size === 'lg' ? 240 : 160);
-      child = <TrackOverlay width={mapW} height={mapH} />;
+      child = <TrackOverlay width={wW} height={wH} />;
     } else if (w.type === 'plot') {
-      const plotW = w.width ?? (w.size === 'sm' ? 600 : w.size === 'lg' ? 1400 : 900);
-      const plotH = w.height ?? (w.size === 'sm' ? 100 : w.size === 'lg' ? 200 : 140);
       child = (
-        <div style={{ width: plotW, height: plotH }}>
-          <PlotOverlay canvasW={plotW} canvasH={plotH} metricsToDraw={w.plotMetrics} />
+        <div style={{ width: wW, height: wH }}>
+          <PlotOverlay canvasW={wW} canvasH={wH} metricsToDraw={w.plotMetrics} />
         </div>
       );
     } else {
@@ -124,8 +124,7 @@ export function HUDLayer({ videoRef }: Props) {
       }
       
       if (w.width) {
-        const baseW = w.size === 'lg' ? 120 : w.size === 'sm' ? 80 : 100;
-        customScale = w.width / baseW;
+        customScale = w.width / defaultDims.width;
       }
     }
 
@@ -141,8 +140,8 @@ export function HUDLayer({ videoRef }: Props) {
           style={{ 
             left: `${leftPct}%`, 
             top: `${topPct}%`, 
-            width: w.width ?? 100,
-            height: w.height ?? 100,
+            width: wW,
+            height: wH,
             transform: 'translate(-50%, -50%)', 
             pointerEvents: 'auto' 
           }}
@@ -160,8 +159,8 @@ export function HUDLayer({ videoRef }: Props) {
               dragContextRef.current = {
                  offsetX: (w.x ?? 0) - mouseX,
                  offsetY: (w.y ?? 0) - mouseY,
-                 startW: w.width ?? 100,
-                 startH: w.height ?? 100,
+                 startW: wW,
+                 startH: wH,
                  aspect: 1
               };
               setDragTarget(w.id);
@@ -185,17 +184,15 @@ export function HUDLayer({ videoRef }: Props) {
               const mouseY = ((e.clientY - rect.top) / rect.height) * canvasHeight;
               const widgetX = w.x ?? 0;
               const widgetY = w.y ?? 0;
-              const startW = w.width ?? 100;
-              const startH = w.height ?? 100;
               // To make resize not jump, calculate the offset from where they clicked relative to the natural edge
-              const currentEdgeX = widgetX + startW / 2;
-              const currentEdgeY = widgetY + startH / 2;
+              const currentEdgeX = widgetX + wW / 2;
+              const currentEdgeY = widgetY + wH / 2;
               dragContextRef.current = {
                  offsetX: currentEdgeX - mouseX,
                  offsetY: currentEdgeY - mouseY,
-                 startW,
-                 startH,
-                 aspect: startH / startW
+                 startW: wW,
+                 startH: wH,
+                 aspect: wH / wW
               };
               setResizeTarget(w.id);
             }}
@@ -209,6 +206,7 @@ export function HUDLayer({ videoRef }: Props) {
         </div>
       );
     }
+
     return <div key={w.id} className="pointer-events-auto">{child}</div>;
   };
 
