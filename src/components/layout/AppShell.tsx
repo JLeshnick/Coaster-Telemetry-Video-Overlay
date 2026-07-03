@@ -87,7 +87,7 @@ export function AppShell() {
                     )}
 
                     {/* Center: scrollable column — video, chart, track */}
-                    <div className="flex-1 overflow-y-auto min-w-0 bg-[#0a0a0a]">
+                    <div className="flex-1 overflow-y-auto min-w-0" style={{ background: 'var(--t-bg)' }}>
                       <div className="flex flex-col">
                         {/* Video + controls */}
                         <div className="p-3">

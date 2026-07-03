@@ -25,6 +25,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   checkForUpdates: () => ipcRenderer.invoke('app:check-updates'),
 
+  probeVideo: (filePath) => ipcRenderer.invoke('video:probe', filePath),
+  revealFile: (filePath) => ipcRenderer.invoke('file:reveal', filePath),
+  statFile:   (filePath) => ipcRenderer.invoke('file:stat', filePath),
+
   onExportProgress: (callback) => {
     const listener = (event, data) => callback(data);
     ipcRenderer.on('export:progress', listener);

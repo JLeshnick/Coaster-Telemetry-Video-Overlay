@@ -1,4 +1,4 @@
-import { Activity, Keyboard, Save, FolderOpen, Plus, Settings } from 'lucide-react';
+import { Activity, Keyboard, Save, FolderOpen, Plus, Settings, Info } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -6,10 +6,10 @@ import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { Button } from '@/components/ui/button';
-
 import { ProjectModal } from '@/components/config/ProjectModal';
 import { SettingsModal } from '@/components/config/SettingsModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
+import { ProjectInfoPopover } from '@/components/layout/ProjectInfoPopover';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { generateId } from '@/lib/utils';
 
@@ -67,6 +67,19 @@ export function Header() {
       
       const projectFilePath = pStore.projectFilePath;
 
+      // Probe video metadata if we have a video path and no metadata yet
+      let videoMetadata = pStore.videoMetadata;
+      if (!videoMetadata && pStore.videoFilePath) {
+        const electronAPI = (window as any).electronAPI;
+        if (electronAPI?.probeVideo) {
+          const probeResult = await electronAPI.probeVideo(pStore.videoFilePath);
+          if (probeResult.success) {
+            videoMetadata = probeResult.metadata;
+            pStore.setVideoMetadata(videoMetadata);
+          }
+        }
+      }
+
       const projectData = {
         id,
         name: projectName,
@@ -75,7 +88,8 @@ export function Header() {
         playbackState,
         videoFilePath: pStore.videoFilePath,
         detectedFilePaths,
-        telemetryData
+        telemetryData,
+        videoMetadata,
       };
 
       const electronAPI = (window as any).electronAPI;
@@ -234,6 +248,9 @@ export function Header() {
           </Button>
           
           <div className="w-px h-4 bg-white/20 mx-1" />
+          
+          {/* Project info popover */}
+          <ProjectInfoPopover />
           <Button
             variant="ghost"
             size="sm"
