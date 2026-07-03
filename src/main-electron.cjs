@@ -219,14 +219,16 @@ ipcMain.handle('export:start', async (event, options) => {
       '-pixel_format', 'rgba',
       '-video_size', `${exportW}x${exportH}`,
       '-framerate', `${fps}`,
-      '-i', '-', // stdin
-      '-filter_complex', `[0:v]scale=${exportW}:${exportH}[base];[base][1:v]overlay=0:0`,
+      '-i', 'pipe:0', // stdin (explicit pipe:0 to avoid ambiguity)
+      // Label the overlay output [out] so -map [out] selects the composited result,
+      // NOT the raw HUD input (which -map 1:v would incorrectly select).
+      '-filter_complex', `[0:v]scale=${exportW}:${exportH}[base];[base][1:v]overlay=0:0[out]`,
+      '-map', '[out]',  // composited video (video + HUD overlay)
+      '-map', '0:a?',  // audio from original video (optional)
       '-c:v', 'libx264',
       '-preset', 'fast',
       '-crf', `${quality || 18}`,
       '-pix_fmt', 'yuv420p',
-      '-map', '0:a?',
-      '-map', '1:v',
       '-c:a', 'aac',
       outputVideoPath
     ];
@@ -241,14 +243,14 @@ ipcMain.handle('export:start', async (event, options) => {
       '-pixel_format', 'rgba',
       '-video_size', `${exportW}x${exportH}`,
       '-framerate', `${fps}`,
-      '-i', '-',
-      '-filter_complex', `[0:v]scale=${exportW}:${exportH}[base];[base][1:v]overlay=0:0`,
+      '-i', 'pipe:0',
+      '-filter_complex', `[0:v]scale=${exportW}:${exportH}[base];[base][1:v]overlay=0:0[out]`,
+      '-map', '[out]',
+      '-map', '0:a?',
       '-c:v', 'libvpx-vp9',
       '-b:v', '0',
       '-crf', `${vp9Crf}`,
       '-pix_fmt', 'yuv420p',
-      '-map', '0:a?',
-      '-map', '1:v',
       outputVideoPath
     ];
   }
@@ -288,11 +290,20 @@ ipcMain.handle('export:start', async (event, options) => {
   return { status: 'started', outputVideoPath };
 });
 
-ipcMain.on('export:frame', (event, { exportId, buffer }) => {
+// Use handle (invoke/reply) instead of on/send so the renderer can await
+// each frame write. This eliminates the race condition where finishExport
+// (which calls stdin.end) could arrive before all frame buffers were flushed.
+ipcMain.handle('export:frame', async (event, { exportId, buffer }) => {
   const proc = activeExports[exportId];
-  if (proc && proc.stdin.writable) {
-    proc.stdin.write(Buffer.from(buffer));
+  if (!proc || !proc.stdin.writable) return { ok: false };
+
+  // Respect backpressure: if stdin.write() returns false, wait for 'drain'
+  // before signalling the renderer to send the next frame.
+  const canContinue = proc.stdin.write(Buffer.from(buffer));
+  if (!canContinue) {
+    await new Promise((resolve) => proc.stdin.once('drain', resolve));
   }
+  return { ok: true };
 });
 
 ipcMain.on('export:finish', (event, exportId) => {

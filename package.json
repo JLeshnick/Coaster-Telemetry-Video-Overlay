@@ -5,13 +5,14 @@
   "type": "module",
   "main": "src/main-electron.cjs",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
+    "dev:web": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run",
     "copy-ffmpeg": "node -e \"const fs=require('fs');fs.mkdirSync('public/ffmpeg',{recursive:true});['ffmpeg-core-mt.js:@ffmpeg/core-mt/dist/umd/ffmpeg-core.js','ffmpeg-core-mt.wasm:@ffmpeg/core-mt/dist/umd/ffmpeg-core.wasm','ffmpeg-core-mt.worker.js:@ffmpeg/core-mt/dist/umd/ffmpeg-core.worker.js','ffmpeg-core.js:@ffmpeg/core/dist/umd/ffmpeg-core.js','ffmpeg-core.wasm:@ffmpeg/core/dist/umd/ffmpeg-core.wasm'].forEach(p=>{const[d,s]=p.split(':');fs.copyFileSync('node_modules/'+s,'public/ffmpeg/'+d);console.log('Copied '+d)});\"",
     "postinstall": "node -e \"const fs=require('fs');const path=require('path');const src=require('ffmpeg-static');const dest=path.join('ffmpeg_bin', path.basename(src));fs.mkdirSync('ffmpeg_bin',{recursive:true});fs.copyFileSync(src,dest);console.log('Copied ffmpeg binary to',dest);\"",
+    "dev": "concurrently -k \"vite --port=3000 --host=0.0.0.0\" \"electron src/main-electron.cjs\"",
     "dev:electron": "concurrently -k \"vite --port=3000 --host=0.0.0.0\" \"electron src/main-electron.cjs\"",
     "build:electron": "tsc && vite build && electron-builder",
     "pack:electron": "tsc && vite build && electron-builder --dir"

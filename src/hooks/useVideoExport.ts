@@ -237,16 +237,14 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
           const imgData = ctx.getImageData(0, 0, exportW, exportH).data;
           
-          // Send frame buffer directly to Electron main process
-          electronAPI.sendFrameChunk(exportId, imgData.buffer);
+          // Await the frame write — sendFrameChunk now uses ipcRenderer.invoke,
+          // which waits for the main-process to confirm the frame was written to
+          // FFmpeg stdin (with backpressure). This prevents finishExport from
+          // being sent before all frames have been flushed.
+          await electronAPI.sendFrameChunk(exportId, imgData.buffer);
 
           // Update rendering progress (representing 0% to 90% of total timeline)
           setProgress(Math.round((i / totalFrames) * 90));
-
-          // Throttle slightly to keep the browser thread responsive
-          if (i % 5 === 0) {
-            await new Promise(r => setTimeout(r, 0));
-          }
         }
 
         if (abortRef.current) {
