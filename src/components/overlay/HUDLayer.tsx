@@ -27,6 +27,17 @@ interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
 }
 
+const resizeHandles = [
+  { name: 'tl', dirX: -1, dirY: -1, className: '-top-1.5 -left-1.5 cursor-nwse-resize' },
+  { name: 'tc', dirX: 0,  dirY: -1, className: '-top-1.5 left-[50%] -translate-x-[50%] cursor-ns-resize' },
+  { name: 'tr', dirX: 1,  dirY: -1, className: '-top-1.5 -right-1.5 cursor-nesw-resize' },
+  { name: 'ml', dirX: -1, dirY: 0,  className: 'top-[50%] -left-1.5 -translate-y-[50%] cursor-ew-resize' },
+  { name: 'mr', dirX: 1,  dirY: 0,  className: 'top-[50%] -right-1.5 -translate-y-[50%] cursor-ew-resize' },
+  { name: 'bl', dirX: -1, dirY: 1,  className: '-bottom-1.5 -left-1.5 cursor-nesw-resize' },
+  { name: 'bc', dirX: 0,  dirY: 1,  className: '-bottom-1.5 left-[50%] -translate-x-[50%] cursor-ns-resize' },
+  { name: 'br', dirX: 1,  dirY: 1,  className: '-bottom-1.5 -right-1.5 cursor-nwse-resize' }
+];
+
 export function HUDLayer({ videoRef }: Props) {
   const { widgets, valueAnimation, layoutMode, canvasWidth, canvasHeight } = useHUDStore();
   const { getFrame, getInterpolatedFrame, timeline } = useTelemetryStore();
@@ -161,7 +172,9 @@ export function HUDLayer({ videoRef }: Props) {
                  offsetY: (w.y ?? 0) - mouseY,
                  startW: wW,
                  startH: wH,
-                 aspect: 1
+                 aspect: 1,
+                 dirX: 0,
+                 dirY: 0
               };
               setDragTarget(w.id);
             }}
@@ -172,37 +185,41 @@ export function HUDLayer({ videoRef }: Props) {
           >
             {child}
           </div>
-          {/* Resize handle */}
-          <div 
-            className="absolute -bottom-3 -right-3 w-5 h-5 bg-[var(--t-primary)]/80 border border-white rounded-full cursor-nwse-resize opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-50"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              e.currentTarget.setPointerCapture(e.pointerId);
-              const rect = containerRef.current!.getBoundingClientRect();
-              const mouseX = ((e.clientX - rect.left) / rect.width) * canvasWidth;
-              const mouseY = ((e.clientY - rect.top) / rect.height) * canvasHeight;
-              const widgetX = w.x ?? 0;
-              const widgetY = w.y ?? 0;
-              // To make resize not jump, calculate the offset from where they clicked relative to the natural edge
-              const currentEdgeX = widgetX + wW / 2;
-              const currentEdgeY = widgetY + wH / 2;
-              dragContextRef.current = {
-                 offsetX: currentEdgeX - mouseX,
-                 offsetY: currentEdgeY - mouseY,
-                 startW: wW,
-                 startH: wH,
-                 aspect: wH / wW
-              };
-              setResizeTarget(w.id);
-            }}
-            onPointerUp={(e) => {
-              e.currentTarget.releasePointerCapture(e.pointerId);
-              setResizeTarget(null);
-            }}
-          >
-            <div className="w-1.5 h-1.5 bg-white rounded-full pointer-events-none" />
-          </div>
+          {/* Resize handles */}
+          {resizeHandles.map((h) => (
+            <div 
+              key={h.name}
+              className={cn(
+                "absolute w-3 h-3 bg-white border border-[var(--t-primary)] rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-50",
+                h.className
+              )}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const rect = containerRef.current!.getBoundingClientRect();
+                const mouseX = ((e.clientX - rect.left) / rect.width) * canvasWidth;
+                const mouseY = ((e.clientY - rect.top) / rect.height) * canvasHeight;
+                const widgetX = w.x ?? 0;
+                const widgetY = w.y ?? 0;
+                
+                dragContextRef.current = {
+                   offsetX: (wW / 2) - h.dirX * (mouseX - widgetX),
+                   offsetY: (wH / 2) - h.dirY * (mouseY - widgetY),
+                   startW: wW,
+                   startH: wH,
+                   aspect: wH / wW,
+                   dirX: h.dirX,
+                   dirY: h.dirY
+                };
+                setResizeTarget(w.id);
+              }}
+              onPointerUp={(e) => {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+                setResizeTarget(null);
+              }}
+            />
+          ))}
         </div>
       );
     }
