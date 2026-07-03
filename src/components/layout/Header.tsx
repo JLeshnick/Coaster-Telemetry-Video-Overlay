@@ -1,5 +1,5 @@
-import { Activity, Keyboard, Save, FolderOpen, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { Activity, Keyboard, Save, FolderOpen, Plus, Settings } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useHUDStore } from '@/stores/useHUDStore';
@@ -8,6 +8,7 @@ import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { Button } from '@/components/ui/button';
 import { ThemePicker } from '@/components/config/ThemePicker';
 import { ProjectModal } from '@/components/config/ProjectModal';
+import { SettingsModal } from '@/components/config/SettingsModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { generateId } from '@/lib/utils';
@@ -16,10 +17,29 @@ export function Header() {
   const setShowKeyboardHelp = useUIStore((s) => s.setShowKeyboardHelp);
   const setStep = useUIStore((s) => s.setStep);
   const projectName = useProjectStore((s) => s.projectName);
-  const { projectId, lastSaved } = useProjectStore();
+  const { projectId, lastSaved, projectFilePath } = useProjectStore();
   const [modalMode, setModalMode] = useState<'save' | 'load' | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [projectPath, setProjectPath] = useState<string | null>(null);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    if (projectFilePath) {
+      setProjectPath(projectFilePath);
+    } else {
+      const electronAPI = (window as any).electronAPI;
+      if (electronAPI) {
+        electronAPI.getSettings().then((s: any) => {
+          if (s && s.projectsDir && projectName) {
+            setProjectPath(`${s.projectsDir}/${projectName}.json`);
+          } else {
+            setProjectPath(null);
+          }
+        });
+      }
+    }
+  }, [projectFilePath, projectName]);
 
   const handleSaveClick = async () => {
     if (projectName) {
@@ -45,6 +65,8 @@ export function Header() {
       const saveTime = Date.now();
       const id = projectId || generateId();
       
+      const projectFilePath = pStore.projectFilePath;
+
       const projectData = {
         id,
         name: projectName,
@@ -58,10 +80,14 @@ export function Header() {
 
       const electronAPI = (window as any).electronAPI;
       if (electronAPI && electronAPI.saveProjectFile) {
-        const result = await electronAPI.saveProjectFile(projectName, projectData);
+        const result = await electronAPI.saveProjectFile(projectName, projectData, projectFilePath);
         if (result.success) {
           if (!projectId) pStore.setProjectId(id);
           pStore.setLastSaved(saveTime);
+          if (result.filePath) {
+            pStore.setProjectFilePath(result.filePath);
+            pStore.setProjectName(result.name);
+          }
         }
       } else {
         const { saveProject } = await import('@/lib/db');
@@ -168,6 +194,7 @@ export function Header() {
 
                     pStore.setProjectId(p.id);
                     pStore.setProjectName(p.name);
+                    pStore.setProjectFilePath(result.filePath);
                     pStore.setLastSaved(p.updatedAt);
                     localStorage.setItem('hud-storage', p.hudState);
                     localStorage.setItem('playback-storage', p.playbackState);
@@ -189,7 +216,10 @@ export function Header() {
             <span className="text-xs">Load Project</span>
           </Button>
           {lastSaved && (
-            <span className="text-xs text-white/40 mr-1 select-none">
+            <span 
+              className="text-xs text-white/40 mr-1 select-none cursor-help hover:text-white/60 transition-colors"
+              title={projectPath ? `Saved to: ${projectPath}` : 'Saved locally'}
+            >
               Last saved at {formatLastSaved(lastSaved)}
             </span>
           )}
@@ -210,6 +240,15 @@ export function Header() {
             variant="ghost"
             size="sm"
             className="text-white/40 hover:text-white gap-1.5 h-8 px-2"
+            onClick={() => setShowSettings(true)}
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span className="text-xs hidden sm:inline">Settings</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-white/40 hover:text-white gap-1.5 h-8 px-2"
             onClick={() => setShowKeyboardHelp(true)}
           >
             <Keyboard className="w-3.5 h-3.5" />
@@ -222,6 +261,11 @@ export function Header() {
         isOpen={modalMode !== null}
         mode={modalMode || 'save'}
         onClose={() => setModalMode(null)}
+      />
+
+      <SettingsModal
+        isOpen={showSettings}
+        onClose={() => setShowSettings(false)}
       />
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>

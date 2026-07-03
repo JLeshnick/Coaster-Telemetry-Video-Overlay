@@ -60,7 +60,28 @@ export function UploadPanel() {
 
   const handleDataChange = useCallback(async () => {
     try {
-      if ('showDirectoryPicker' in window) {
+      const electronAPI = (window as any).electronAPI;
+      if (electronAPI) {
+        const dirPath = await electronAPI.selectDirectory('Select Telemetry CSV Folder');
+        if (!dirPath) return;
+
+        const res = await electronAPI.readDirectoryCSVFiles(dirPath);
+        if (res.success && res.files) {
+          const files = res.files.map((f: any) => {
+            const file = new File([f.buffer], f.name, { type: 'text/csv' });
+            try { Object.defineProperty(file, 'path', { value: f.path, writable: true, configurable: true }); }
+            // eslint-disable-next-line no-empty
+            catch { (file as any).path = f.path; }
+            return file;
+          });
+          const detected = detectFiles(files);
+          setDetectedFiles(detected);
+          useProjectStore.getState().setDataDirHandle(dirPath);
+          setError(null);
+        } else {
+          setError(`Failed to read telemetry folder: ${res.error}`);
+        }
+      } else if ('showDirectoryPicker' in window) {
         const handle = await (window as any).showDirectoryPicker();
         const files = [];
         for await (const entry of handle.values()) {
@@ -77,7 +98,7 @@ export function UploadPanel() {
     } catch (e) {
       // User cancelled
     }
-  }, [setDetectedFiles]);
+  }, [setDetectedFiles, setError]);
 
   const handleFallbackVideoChange = useCallback((files: FileList | null) => {
     if (!files?.length) return;
@@ -154,16 +175,12 @@ export function UploadPanel() {
       const id = generateId();
       const saveTime = Date.now();
 
-      await saveProject({
+      const projectData = {
         id,
         name: projectName.trim(),
         updatedAt: saveTime,
         hudState,
         playbackState,
-        videoHandle: typeof videoHandleToSave === 'object' && videoHandleToSave !== null && typeof videoHandleToSave.getPath === 'function' 
-          ? { isVideoHandle: true } 
-          : videoHandleToSave,
-        dataDirHandle: dataDirHandleToSave,
         videoFilePath: pStore.videoFilePath,
         detectedFilePaths,
         telemetryData: {
@@ -173,7 +190,24 @@ export function UploadPanel() {
           duration: data.duration,
           sensorCoverage: data.sensorCoverage
         }
-      });
+      };
+
+      const electronAPI = (window as any).electronAPI;
+      if (electronAPI && electronAPI.saveProjectFile) {
+        const result = await electronAPI.saveProjectFile(projectName.trim(), projectData, null, true);
+        if (result.success && result.filePath) {
+          pStore.setProjectFilePath(result.filePath);
+          pStore.setProjectName(result.name);
+        }
+      } else {
+        await saveProject({
+          ...projectData,
+          videoHandle: typeof videoHandleToSave === 'object' && videoHandleToSave !== null && typeof videoHandleToSave.getPath === 'function' 
+            ? { isVideoHandle: true } 
+            : videoHandleToSave,
+          dataDirHandle: dataDirHandleToSave
+        });
+      }
 
       pStore.setProjectId(id);
       pStore.setLastSaved(saveTime);
