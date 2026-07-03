@@ -1,10 +1,10 @@
-
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useProjectStore } from '@/stores/useProjectStore';
 import { drawHUD } from '@/lib/hud-render';
 
 export type ExportStatus = 'idle' | 'exporting' | 'done' | 'error';
@@ -16,12 +16,13 @@ interface Options {
 }
 
 export function useVideoExport({ videoRef, syncOffset }: Options) {
-  const [status, setStatus] = useState<ExportStatus>('idle');
-  const [progress, setProgress] = useState(0);
+  const [status, setStatus]           = useState<ExportStatus>('idle');
+  const [progress, setProgress]       = useState(0);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
-  const abortRef = useRef(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const abortRef       = useRef(false);
   const downloadUrlRef = useRef<string | null>(null);
-  const ffmpegRef = useRef<FFmpeg | null>(null);
+  const ffmpegRef      = useRef<FFmpeg | null>(null);
 
   useEffect(() => {
     return () => {
@@ -32,40 +33,305 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     };
   }, []);
 
+  // ── FFmpeg loader (WASM Fallback) ─────────────────────────────────────────────
   const loadFFmpeg = async () => {
     if (ffmpegRef.current) return ffmpegRef.current;
     const ffmpeg = new FFmpeg();
-    await ffmpeg.load();
+    ffmpeg.on('log', ({ message }) => console.log('[ffmpeg]', message));
+
+    const hasSharedArrayBuffer = typeof SharedArrayBuffer !== 'undefined';
+    if (hasSharedArrayBuffer) {
+      await ffmpeg.load({
+        coreURL:   '/ffmpeg/ffmpeg-core-mt.js',
+        wasmURL:   '/ffmpeg/ffmpeg-core-mt.wasm',
+        workerURL: '/ffmpeg/ffmpeg-core-mt.worker.js',
+      });
+    } else {
+      console.warn('[ffmpeg] SharedArrayBuffer not available — using single-threaded core.');
+      await ffmpeg.load({
+        coreURL: '/ffmpeg/ffmpeg-core.js',
+        wasmURL: '/ffmpeg/ffmpeg-core.wasm',
+      });
+    }
+
     ffmpegRef.current = ffmpeg;
     return ffmpeg;
   };
 
+  // ── Reliable seek: waits for seeked event (WASM Fallback) ─────────────────────
+  const seekVideo = (video: HTMLVideoElement, time: number) =>
+    new Promise<void>((resolve) => {
+      if (Math.abs(video.currentTime - time) < 0.001) { resolve(); return; }
+      const done = () => { video.removeEventListener('seeked', done); resolve(); };
+      video.addEventListener('seeked', done);
+      video.currentTime = time;
+    });
+
+  // ── Shared per-frame compositor (WASM Fallback) ───────────────────────────────
+  const renderFrame = (
+    ctx: CanvasRenderingContext2D,
+    video: HTMLVideoElement,
+    width: number,
+    height: number,
+    layoutMode: string,
+    canvasBgColor: string,
+    time: number,
+    widgetScale: number,
+    getFrame: ReturnType<typeof useTelemetryStore.getState>['getFrame'],
+    widgets: ReturnType<typeof useHUDStore.getState>['widgets'],
+    chartData: ReturnType<typeof useTelemetryStore.getState>['chartData'],
+    trackPoints: ReturnType<typeof useTelemetryStore.getState>['trackPoints'],
+    duration: number,
+    videoDuration: number,
+    _syncOffset: number,
+    timeline: ReturnType<typeof useTelemetryStore.getState>['timeline'],
+  ) => {
+    // Background
+    if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor && canvasBgColor !== 'transparent') {
+      ctx.fillStyle = canvasBgColor;
+      ctx.fillRect(0, 0, width, height);
+    } else {
+      ctx.clearRect(0, 0, width, height);
+    }
+
+    // Video frame
+    if (layoutMode === 'freeform' || layoutMode === 'grid') {
+      const vW = video.videoWidth, vH = video.videoHeight;
+      if (vW && vH) {
+        const scale = Math.min(width / vW, height / vH);
+        ctx.drawImage(video, (width - vW * scale) / 2, (height - vH * scale) / 2, vW * scale, vH * scale);
+      }
+    } else {
+      ctx.drawImage(video, 0, 0, width, height);
+    }
+
+    // HUD overlay
+    const telemetryTime = Math.max(0, time - _syncOffset);
+    const frame = getFrame(telemetryTime);
+    drawHUD(ctx, frame, widgets, width, height, layoutMode as any,
+      chartData, trackPoints, telemetryTime, duration, videoDuration,
+      _syncOffset, timeline, widgetScale);
+  };
+
+  // ── Main export ──────────────────────────────────────────────────────────────
   const startExport = useCallback(async (fps = 30, format: ExportFormat = 'mp4', quality = 12) => {
     const video = videoRef.current;
     if (!video) return;
 
+    const electronAPI = (window as any).electronAPI;
+
+    // =========================================================================
+    // 1. ELECTRON NATIVE EXPORT PIPELINE
+    // =========================================================================
+    if (electronAPI) {
+      const videoFile = useProjectStore.getState().videoFile;
+      const videoFilePath = useProjectStore.getState().videoFilePath;
+      
+      // Resolve the actual filesystem path for the video file
+      // We store the path separately to avoid IndexedDB serialization issues
+      let inputVideoPath = videoFilePath || '';
+      
+      console.log('[export] Debug - videoFilePath:', videoFilePath);
+      console.log('[export] Debug - videoFilePath:', videoFilePath);
+      console.log('[export] Debug - videoFile?.path:', (videoFile as any)?.path);
+      
+      // Fallback to File object path (for traditional file inputs)
+      if (!inputVideoPath && videoFile) {
+        inputVideoPath = (videoFile as any)?.path || '';
+        console.log('[export] Using fallback video path:', inputVideoPath);
+      }
+      
+      console.log('[export] Final inputVideoPath:', inputVideoPath);
+      
+      if (!inputVideoPath) {
+        setStatus('error');
+        setErrorMessage('Cannot resolve video file path. Please re-select your video file using the file picker (click the video upload area).');
+        console.error('[export] Cannot resolve absolute video file path for native export.');
+        return;
+      }
+      
+      // Verify the file exists (macOS specific check)
+      console.log('[export] Checking if file exists at path:', inputVideoPath);
+      
+      // Check if file exists using Electron's IPC
+      const fileExists = await electronAPI.checkFileExists?.(inputVideoPath);
+      console.log('[export] File exists:', fileExists);
+      
+      if (fileExists === false) {
+        setStatus('error');
+        setErrorMessage(`Video file not found at: ${inputVideoPath}. Please re-select your video file.`);
+        console.error('[export] Video file not found at path:', inputVideoPath);
+        return;
+      }
+
+      const { getFrame, chartData, trackPoints, duration, timeline } = useTelemetryStore.getState();
+      const { widgets, layoutMode, canvasWidth, canvasHeight, canvasBgColor } = useHUDStore.getState();
+
+      const exportW = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasWidth  : (video.videoWidth  || 1920);
+      const exportH = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasHeight : (video.videoHeight || 1080);
+
+      let widgetScale = 1.0;
+      if (layoutMode === 'docked') {
+        const rect = video.getBoundingClientRect();
+        const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
+        if (displayW > 0) {
+          widgetScale = exportW / displayW;
+        } else {
+          widgetScale = exportW / 800;
+        }
+      }
+
+      const offscreen = document.createElement('canvas');
+      offscreen.width  = exportW;
+      offscreen.height = exportH;
+      const ctx = offscreen.getContext('2d')!;
+
+      const videoDuration = video.duration;
+      const { trimStart, trimEnd } = usePlaybackStore.getState();
+      const exportStart  = trimStart ?? 0;
+      const exportEnd    = trimEnd ?? videoDuration;
+      const clipDuration = exportEnd - exportStart;
+      const totalFrames  = Math.max(1, Math.floor(clipDuration * fps));
+
+      const exportId = Math.random().toString(36).substring(7);
+      abortRef.current = false;
+
+      // Quality values are CRF for libx264 (lower is better, e.g. 18).
+      // Quality input from select defaults to strings: "18", "23", "28".
+      const numQuality = Number(quality);
+
+      const startResult = await electronAPI.startExport({
+        exportId,
+        inputVideoPath,
+        exportW,
+        exportH,
+        trimStart: exportStart,
+        trimEnd: exportEnd,
+        fps,
+        format,
+        quality: numQuality
+      });
+
+      if (startResult.status === 'cancelled') {
+        setStatus('idle');
+        return;
+      }
+
+      setStatus('exporting');
+      setProgress(0);
+
+      let cleanUpProgress: any = null;
+      let cleanUpDone: any = null;
+      let cleanUpError: any = null;
+
+      const exportPromise = new Promise<void>((resolve, reject) => {
+        cleanUpProgress = electronAPI.onExportProgress((data: any) => {
+          if (data.exportId === exportId) {
+            // Native encoding represents 90%-100% of final export progress
+            setProgress(90 + Math.round(data.progress * 0.1));
+          }
+        });
+
+        cleanUpDone = electronAPI.onExportDone((data: any) => {
+          if (data.exportId === exportId) resolve();
+        });
+
+        cleanUpError = electronAPI.onExportError((data: any) => {
+          if (data.exportId === exportId) {
+            const errorMsg = data.error || `FFmpeg failed with code ${data.code}`;
+            console.error('[export] FFmpeg error:', errorMsg);
+            setErrorMessage(errorMsg);
+            reject(new Error(errorMsg));
+          }
+        });
+      });
+
+      const wasPlaying = !video.paused;
+      video.pause();
+
+      try {
+        for (let i = 0; i < totalFrames; i++) {
+          if (abortRef.current) {
+            electronAPI.cancelExport(exportId);
+            throw new Error('cancelled');
+          }
+
+          const time = exportStart + i / fps;
+          
+          // Draw ONLY the HUD onto a transparent canvas (no video overlay)
+          ctx.clearRect(0, 0, exportW, exportH);
+          if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor && canvasBgColor !== 'transparent') {
+            ctx.fillStyle = canvasBgColor;
+            ctx.fillRect(0, 0, exportW, exportH);
+          }
+
+          const telemetryTime = Math.max(0, time - syncOffset);
+          const frame = getFrame(telemetryTime);
+          drawHUD(ctx, frame, widgets, exportW, exportH, layoutMode as any,
+            chartData, trackPoints, telemetryTime, duration, videoDuration,
+            syncOffset, timeline, widgetScale);
+
+          const imgData = ctx.getImageData(0, 0, exportW, exportH).data;
+          
+          // Await the frame write — sendFrameChunk now uses ipcRenderer.invoke,
+          // which waits for the main-process to confirm the frame was written to
+          // FFmpeg stdin (with backpressure). This prevents finishExport from
+          // being sent before all frames have been flushed.
+          await electronAPI.sendFrameChunk(exportId, new Uint8Array(imgData.buffer).buffer);
+
+          // Update rendering progress (representing 0% to 90% of total timeline)
+          setProgress(Math.round((i / totalFrames) * 90));
+        }
+
+        if (abortRef.current) {
+          electronAPI.cancelExport(exportId);
+          throw new Error('cancelled');
+        }
+
+        // Signal EOF to FFmpeg stdin to start final encode pass
+        electronAPI.finishExport(exportId);
+
+        // Wait for native completion
+        await exportPromise;
+
+        setStatus('done');
+        setProgress(100);
+      } catch (err) {
+        console.error('[export] Native export failed:', err);
+        if (err instanceof Error && err.message === 'cancelled') {
+          setStatus('idle');
+          setProgress(0);
+        } else {
+          setStatus('error');
+        }
+      } finally {
+        if (cleanUpProgress) cleanUpProgress();
+        if (cleanUpDone) cleanUpDone();
+        if (cleanUpError) cleanUpError();
+        if (wasPlaying) video.play().catch(() => {});
+      }
+      return;
+    }
+
+    // =========================================================================
+    // 2. BROWSER WASM FALLBACK EXPORT PIPELINE
+    // =========================================================================
     if (downloadUrlRef.current) {
       URL.revokeObjectURL(downloadUrlRef.current);
       downloadUrlRef.current = null;
     }
     setDownloadUrl(null);
 
-    let fileHandle: any = null;
     let writableStream: any = null;
-    
     if ('showSaveFilePicker' in window) {
       try {
-        fileHandle = await (window as any).showSaveFilePicker({
+        const fh = await (window as any).showSaveFilePicker({
           suggestedName: `coaster-overlay.${format}`,
-          types: [{
-            description: 'Video',
-            accept: { [`video/${format}`]: [`.${format}`] },
-          }],
+          types: [{ description: 'Video', accept: { [`video/${format}`]: [`.${format}`] } }],
         });
-        writableStream = await fileHandle.createWritable();
-      } catch (err) {
-        console.warn('Save file picker cancelled or failed', err);
-        return;
+        writableStream = await fh.createWritable();
+      } catch {
+        return; // User cancelled
       }
     }
 
@@ -73,108 +339,80 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     setProgress(0);
     abortRef.current = false;
 
+    const wasPlaying = !video.paused;
+    video.pause();
+
     try {
       const { getFrame, chartData, trackPoints, duration, timeline } = useTelemetryStore.getState();
-      const widgets = useHUDStore.getState().widgets;
-      const layoutMode = useHUDStore.getState().layoutMode;
-      const canvasWidth = useHUDStore.getState().canvasWidth;
-      const canvasHeight = useHUDStore.getState().canvasHeight;
-      const canvasBgColor = useHUDStore.getState().canvasBgColor;
+      const { widgets, layoutMode, canvasWidth, canvasHeight, canvasBgColor } = useHUDStore.getState();
 
-      const width = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasWidth : (video.videoWidth || 1920);
-      const height = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasHeight : (video.videoHeight || 1080);
+      const exportW = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasWidth  : (video.videoWidth  || 1920);
+      const exportH = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasHeight : (video.videoHeight || 1080);
 
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d')!;
+      let widgetScale = 1.0;
+      if (layoutMode === 'docked') {
+        const rect = video.getBoundingClientRect();
+        const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
+        if (displayW > 0) {
+          widgetScale = exportW / displayW;
+        } else {
+          widgetScale = exportW / 800;
+        }
+      }
+
+      const offscreen = document.createElement('canvas');
+      offscreen.width  = exportW;
+      offscreen.height = exportH;
+      const ctx = offscreen.getContext('2d')!;
 
       const videoDuration = video.duration;
       const { trimStart, trimEnd } = usePlaybackStore.getState();
-      const exportStart = trimStart || 0;
-      const exportEnd = trimEnd || videoDuration;
-      const totalFrames = Math.floor((exportEnd - exportStart) * fps);
+      const exportStart  = trimStart ?? 0;
+      const exportEnd    = trimEnd ?? videoDuration;
+      const clipDuration = exportEnd - exportStart;
+      const totalFrames  = Math.max(1, Math.floor(clipDuration * fps));
 
-      // Deterministic wait for seek
-      const seekVideo = (time: number) => {
-        return new Promise<void>((resolve) => {
-          video.currentTime = time;
-          video.onseeked = () => resolve();
-        });
-      };
+      const ffmpeg = await loadFFmpeg();
+      if (abortRef.current) throw new Error('cancelled');
+
+      console.log('[export] Loading source video for audio…');
+      setProgress(2);
+      await ffmpeg.writeFile('input.video', await fetchFile(video.src));
+      if (abortRef.current) throw new Error('cancelled');
+      setProgress(5);
+
+      // Render frames → JPEG files
+      for (let i = 0; i < totalFrames; i++) {
+        if (abortRef.current) break;
+
+        const time = exportStart + i / fps;
+        await seekVideo(video, time);
+        if (abortRef.current) break;
+
+        renderFrame(ctx, video, exportW, exportH, layoutMode, canvasBgColor,
+          time, widgetScale, getFrame, widgets, chartData, trackPoints,
+          duration, videoDuration, syncOffset, timeline);
+
+        const blob = await new Promise<Blob | null>(r => offscreen.toBlob(r, 'image/jpeg', 0.93));
+        if (blob) {
+          await ffmpeg.writeFile(`frame_${String(i).padStart(6, '0')}.jpg`, new Uint8Array(await blob.arrayBuffer()));
+        }
+
+        setProgress(5 + Math.round(((i + 1) / totalFrames) * 55));
+      }
+
+      if (abortRef.current) throw new Error('cancelled');
+      setProgress(60);
+
+      const encodingProgress = ({ progress: p }: { progress: number }) => setProgress(60 + Math.round(p * 40));
+      ffmpeg.on('progress', encodingProgress);
 
       if (format === 'mp4') {
-        const ffmpeg = await loadFFmpeg();
-        // create a video src file
-        await ffmpeg.writeFile('input.mov', await fetchFile(video.src));
-        
-        // Write raw frames to ffmpeg
-        // For OOM prevention, we should pipe images, but ffmpeg.wasm uses a virtual file system.
-        // We'll process in chunks of 30 frames to avoid OOM, or just stream to a pipe if possible.
-        // Actually ffmpeg image2pipe is better.
-        // Wait, standard ffmpeg.wasm doesn't easily support stdin streaming in JS without careful chunking.
-        // Let's write frames as %d.jpg
-        
-        ffmpeg.on('progress', ({ progress: p }) => {
-           // We'll manage progress manually for frame extraction, this is for encoding
-        });
-
-        for (let i = 0; i < totalFrames; i++) {
-          if (abortRef.current) break;
-          const time = exportStart + i / fps;
-          await seekVideo(time);
-
-          if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor) {
-            ctx.fillStyle = canvasBgColor;
-            ctx.fillRect(0, 0, width, height);
-          } else {
-            ctx.clearRect(0, 0, width, height);
-          }
-          
-          if (layoutMode === 'freeform' || layoutMode === 'grid') {
-            const vW = video.videoWidth;
-            const vH = video.videoHeight;
-            const scale = Math.min(width / vW, height / vH);
-            const sW = vW * scale;
-            const sH = vH * scale;
-            const x = (width - sW) / 2;
-            const y = (height - sH) / 2;
-            ctx.drawImage(video, x, y, sW, sH);
-          } else {
-            ctx.drawImage(video, 0, 0, width, height);
-          }
-          
-          const telemetryTime = Math.max(0, time - syncOffset);
-          const frame = getFrame(telemetryTime);
-          
-          drawHUD(
-            ctx, frame, widgets, width, height, layoutMode, 
-            chartData, trackPoints, telemetryTime, duration, videoDuration, syncOffset, timeline
-          );
-
-          const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.9));
-          if (blob) {
-            const buffer = await blob.arrayBuffer();
-            await ffmpeg.writeFile(`frame_${i}.jpg`, new Uint8Array(buffer));
-          }
-          
-          setProgress(Math.round(((i + 1) / totalFrames) * 50)); // 50% for rendering frames
-        }
-
-        if (abortRef.current) {
-          throw new Error('Export cancelled');
-        }
-
-        setProgress(50);
-
-        // Run ffmpeg
-        // audio from original video
         await ffmpeg.exec([
           '-framerate', `${fps}`,
-          '-i', 'frame_%d.jpg',
-          '-ss', `${exportStart}`,
-          '-t', `${exportEnd - exportStart}`,
-          '-i', 'input.mov',
+          '-i', 'frame_%06d.jpg',
+          '-itsoffset', `${exportStart}`,
+          '-i', 'input.video',
           '-c:v', 'libx264',
           '-preset', 'fast',
           '-crf', `${quality}`,
@@ -182,125 +420,65 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           '-map', '0:v:0',
           '-map', '1:a:0?',
           '-pix_fmt', 'yuv420p',
-          '-shortest',
-          'output.mp4'
+          '-t', `${clipDuration}`,
+          '-movflags', '+faststart',
+          'output.mp4',
         ]);
-
-        const data = await ffmpeg.readFile('output.mp4');
-        const mp4Blob = new Blob([(data as Uint8Array).buffer], { type: 'video/mp4' });
-        
-        if (writableStream) {
-          await writableStream.write(mp4Blob);
-        } else {
-          const url = URL.createObjectURL(mp4Blob);
-          downloadUrlRef.current = url;
-          setDownloadUrl(url);
-        }
-        
-        // Cleanup
-        ffmpeg.deleteFile('output.mp4');
-        ffmpeg.deleteFile('input.mov');
-        for (let i = 0; i < totalFrames; i++) {
-           try { ffmpeg.deleteFile(`frame_${i}.jpg`); } catch { /* ignore */ }
-        }
-
       } else {
-        // Fast path: WebM via MediaRecorder (but deterministic)
-        // MediaRecorder doesn't support offline deterministic easily, so we fallback to real-time.
-        video.pause();
-        await seekVideo(exportStart);
-        video.play();
-        
-        const stream = canvas.captureStream(fps);
-        const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-          ? 'video/webm;codecs=vp9'
-          : 'video/webm';
-        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: quality * 1000000 });
-        
-        const chunks: BlobPart[] = [];
-        recorder.ondataavailable = async (e) => { 
-          if (e.data.size > 0) {
-            if (writableStream) {
-              await writableStream.write(e.data);
-            } else {
-              chunks.push(e.data);
-            }
-          } 
-        };
-        
-        recorder.start();
-
-        await new Promise<void>((resolve, reject) => {
-          const renderLoop = () => {
-            if (abortRef.current || video.ended || video.currentTime >= exportEnd) {
-              video.pause();
-              recorder.stop();
-              return;
-            }
-
-            if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor) {
-              ctx.fillStyle = canvasBgColor;
-              ctx.fillRect(0, 0, width, height);
-            } else {
-              ctx.clearRect(0, 0, width, height);
-            }
-
-            if (layoutMode === 'freeform' || layoutMode === 'grid') {
-               const vW = video.videoWidth;
-               const vH = video.videoHeight;
-               const scale = Math.min(width / vW, height / vH);
-               const sW = vW * scale;
-               const sH = vH * scale;
-               const x = (width - sW) / 2;
-               const y = (height - sH) / 2;
-               ctx.drawImage(video, x, y, sW, sH);
-            } else {
-               ctx.drawImage(video, 0, 0, width, height);
-            }
-            
-            const telemetryTime = Math.max(0, video.currentTime - syncOffset);
-            const frame = getFrame(telemetryTime);
-            
-            drawHUD(
-              ctx, frame, widgets, width, height, layoutMode, 
-              chartData, trackPoints, telemetryTime, duration, videoDuration, syncOffset, timeline
-            );
-
-            const currentProg = ((video.currentTime - exportStart) / (exportEnd - exportStart)) * 100;
-            setProgress(Math.max(0, Math.min(100, Math.round(currentProg))));
-            requestAnimationFrame(renderLoop);
-          };
-
-          recorder.onstop = () => resolve();
-          requestAnimationFrame(renderLoop);
-        });
-
-        if (writableStream) {
-          // done
-        } else {
-          const blob = new Blob(chunks, { type: mimeType });
-          const url = URL.createObjectURL(blob);
-          downloadUrlRef.current = url;
-          setDownloadUrl(url);
-        }
+        const vp9Crf = quality >= 24 ? 24 : quality >= 12 ? 33 : 40;
+        await ffmpeg.exec([
+          '-framerate', `${fps}`,
+          '-i', 'frame_%06d.jpg',
+          '-c:v', 'libvpx-vp9',
+          '-b:v', '0',
+          '-crf', `${vp9Crf}`,
+          '-pix_fmt', 'yuv420p',
+          '-t', `${clipDuration}`,
+          'output.webm',
+        ]);
       }
+
+      ffmpeg.off('progress', encodingProgress);
+
+      const outFile = format === 'mp4' ? 'output.mp4' : 'output.webm';
+      const mimeType = format === 'mp4' ? 'video/mp4' : 'video/webm';
+      const data = await ffmpeg.readFile(outFile);
+      const outputBlob = new Blob([data as unknown as BlobPart], { type: mimeType });
 
       if (writableStream) {
-        await writableStream.close();
+        await writableStream.write(outputBlob);
+      } else {
+        const url = URL.createObjectURL(outputBlob);
+        downloadUrlRef.current = url;
+        setDownloadUrl(url);
       }
+
+      // Cleanup
+      try { ffmpeg.deleteFile(outFile); }       catch { /* ignore */ }
+      try { ffmpeg.deleteFile('input.video'); }  catch { /* ignore */ }
+      for (let i = 0; i < totalFrames; i++) {
+        try { ffmpeg.deleteFile(`frame_${String(i).padStart(6, '0')}.jpg`); } catch { /* ignore */ }
+      }
+
+      if (writableStream) await writableStream.close();
       setStatus('done');
       setProgress(100);
 
     } catch (err) {
-      console.error('Export failed', err);
-      if (writableStream) {
-         try { await writableStream.abort(); } catch { /* ignore */ }
+      console.error('[export] Failed:', err);
+      if (writableStream) { try { await writableStream.abort(); } catch { /* */ } }
+      if (err instanceof Error && err.message === 'cancelled') {
+        setStatus('idle');
+        setProgress(0);
+      } else {
+        setStatus('error');
       }
-      setStatus('error');
+    } finally {
+      if (wasPlaying) video.play().catch(() => {});
     }
   }, [videoRef, syncOffset]);
 
-  const cancelExport = () => { abortRef.current = true; };
+  const cancelExport = useCallback(() => { abortRef.current = true; }, []);
 
-  return { status, progress, downloadUrl, startExport, cancelExport };
+  return { status, progress, downloadUrl, startExport, cancelExport, errorMessage };
 }

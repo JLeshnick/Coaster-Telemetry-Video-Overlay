@@ -6,6 +6,7 @@ interface ProjectState {
   videoFile: File | null;
   videoUrl: string;
   videoHandle?: any;
+  videoFilePath?: string | null; // Store path separately for serialization
   dataDirHandle?: any;
   detectedFiles: DetectedFile[];
   isProcessing: boolean;
@@ -15,6 +16,7 @@ interface ProjectState {
   setProjectName: (name: string | null) => void;
   setVideoFile: (file: File) => void;
   setVideoHandle: (handle: any) => void;
+  setVideoFilePath: (path: string) => void;
   setDataDirHandle: (handle: any) => void;
   setDetectedFiles: (files: DetectedFile[]) => void;
   setProcessing: (processing: boolean, progress?: number) => void;
@@ -43,6 +45,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   setVideoHandle: (handle: any) => set({ videoHandle: handle }),
+  setVideoFilePath: (path: string) => set({ videoFilePath: path }),
   setDataDirHandle: (handle: any) => set({ dataDirHandle: handle }),
   setDetectedFiles: (files: DetectedFile[]) => set({ detectedFiles: files }),
 
@@ -58,6 +61,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       videoFile: null,
       videoUrl: '',
       videoHandle: null,
+      videoFilePath: null,
       dataDirHandle: null,
       detectedFiles: [],
       isProcessing: false,

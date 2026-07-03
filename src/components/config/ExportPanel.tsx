@@ -16,7 +16,7 @@ export function ExportPanel({ videoRef }: Props) {
   const [format, setFormat] = useState<ExportFormat>('mp4');
   const [quality, setQuality] = useState('18'); // CRF 18 or 12 Mbps
   const syncOffset = usePlaybackStore((s) => s.syncOffset);
-  const { status, progress, downloadUrl, startExport, cancelExport } = useVideoExport({ videoRef, syncOffset });
+  const { status, progress, downloadUrl, startExport, cancelExport, errorMessage } = useVideoExport({ videoRef, syncOffset });
 
   return (
     <div className="space-y-6">
@@ -30,7 +30,7 @@ export function ExportPanel({ videoRef }: Props) {
               <SelectTrigger className="w-full h-8 bg-black/40 border-white/10 text-white">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-white/10 text-white">
+              <SelectContent className="bg-theme-card border-theme-card text-theme">
                 <SelectItem value="30">30 FPS</SelectItem>
                 <SelectItem value="60">60 FPS</SelectItem>
               </SelectContent>
@@ -43,7 +43,7 @@ export function ExportPanel({ videoRef }: Props) {
               <SelectTrigger className="w-full h-8 bg-black/40 border-white/10 text-white">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-white/10 text-white">
+              <SelectContent className="bg-theme-card border-theme-card text-theme">
                 <SelectItem value="mp4">MP4 (H.264)</SelectItem>
                 <SelectItem value="webm">WebM (Fast)</SelectItem>
               </SelectContent>
@@ -56,7 +56,7 @@ export function ExportPanel({ videoRef }: Props) {
               <SelectTrigger className="w-full h-8 bg-black/40 border-white/10 text-white">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-white/10 text-white">
+              <SelectContent className="bg-theme-card border-theme-card text-theme">
                 {format === 'mp4' ? (
                   <>
                     <SelectItem value="18">High Quality (CRF 18)</SelectItem>
@@ -101,7 +101,7 @@ export function ExportPanel({ videoRef }: Props) {
           {status === 'error' && (
             <div className="flex items-start gap-2 text-red-400 text-xs bg-red-400/10 p-2 rounded">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <p>Export failed. Try closing other tabs or exporting a shorter segment.</p>
+              <p>{errorMessage || 'Export failed. Try closing other tabs or exporting a shorter segment.'}</p>
             </div>
           )}
           <Button 

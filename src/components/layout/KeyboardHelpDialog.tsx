@@ -30,7 +30,7 @@ export function KeyboardHelpDialog() {
 
   return (
     <Dialog open={showKeyboardHelp} onOpenChange={setShowKeyboardHelp}>
-      <DialogContent className="bg-[#101014] border-white/10 text-white">
+      <DialogContent className="bg-theme-card border-theme-card text-theme">
         <DialogHeader>
           <DialogTitle>Keyboard Shortcuts</DialogTitle>
           <DialogDescription className="text-white/50">
