@@ -6,6 +6,8 @@ export interface ProjectData {
   playbackState: string;
   videoHandle?: any;
   dataDirHandle?: any;
+  videoFilePath?: string | null;
+  detectedFilePaths?: { sensor: string; path: string; name: string }[] | null;
 }
 
 const DB_NAME = 'coaster-hud-db';
