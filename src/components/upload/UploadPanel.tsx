@@ -23,7 +23,23 @@ export function UploadPanel() {
 
   const handleVideoChange = useCallback(async () => {
     try {
-      if ('showOpenFilePicker' in window) {
+      const electronAPI = (window as any).electronAPI;
+      
+      // In Electron, use native dialog to get actual file path
+      if (electronAPI?.selectLocalVideo) {
+        const filePath = await electronAPI.selectLocalVideo();
+        if (!filePath) return; // User cancelled
+        
+        // Create a File object from the path
+        const response = await fetch('file://' + filePath);
+        const blob = await response.blob();
+        const file = new File([blob], filePath.split('/').pop() || 'video.mp4', { type: blob.type });
+        
+        setVideoFile(file);
+        // Store the actual path for export
+        useProjectStore.getState().setVideoFilePath(filePath);
+        setError(null);
+      } else if ('showOpenFilePicker' in window) {
         const [handle] = await (window as any).showOpenFilePicker({
           types: [{ description: 'Video Files', accept: { 'video/*': ['.mp4', '.mov', '.webm'] } }],
           multiple: false
@@ -122,14 +138,21 @@ export function UploadPanel() {
       // Auto-save initial project
       const hudState = localStorage.getItem('hud-storage') || '{}';
       const playbackState = localStorage.getItem('playback-storage') || '{}';
+      
+      // Only store serializable data - videoHandle may contain unserializable functions
+      const videoHandleToSave = pStore.videoHandle;
+      const dataDirHandleToSave = pStore.dataDirHandle;
+      
       await saveProject({
         id: generateId(),
         name: projectName.trim(),
         updatedAt: Date.now(),
         hudState,
         playbackState,
-        videoHandle: pStore.videoHandle,
-        dataDirHandle: pStore.dataDirHandle
+        videoHandle: typeof videoHandleToSave === 'object' && videoHandleToSave !== null && typeof videoHandleToSave.getPath === 'function' 
+          ? { isVideoHandle: true } 
+          : videoHandleToSave,
+        dataDirHandle: dataDirHandleToSave
       });
 
       setProcessing(false, 100);
