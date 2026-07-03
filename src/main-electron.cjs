@@ -35,6 +35,12 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
+    
+    
+    mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
+      console.log(`[Renderer] ${message} (${sourceId}:${line})`);
+    });
+
     // Check for updates automatically on startup in production
     if (app.isPackaged) {
       autoUpdater.checkForUpdatesAndNotify().catch((err) => {
@@ -82,8 +88,8 @@ function getFFmpegPath() {
   const isWin = process.platform === 'win32';
   const candidates = [];
 
-  // Prefer the ffmpeg-static binary when available
-  if (ffmpegStaticPath) {
+  // Prefer the ffmpeg-static binary when running in development
+  if (!app.isPackaged && ffmpegStaticPath) {
     candidates.push(ffmpegStaticPath);
   }
 

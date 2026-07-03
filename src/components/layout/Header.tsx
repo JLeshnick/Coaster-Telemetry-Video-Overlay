@@ -45,24 +45,34 @@ export function Header() {
       const saveTime = Date.now();
       const id = projectId || generateId();
       
-      const { saveProject } = await import('@/lib/db');
-      await saveProject({
+      const projectData = {
         id,
         name: projectName,
         updatedAt: saveTime,
         hudState,
         playbackState,
-        videoHandle: pStore.videoHandle,
-        dataDirHandle: pStore.dataDirHandle,
         videoFilePath: pStore.videoFilePath,
         detectedFilePaths,
         telemetryData
-      });
+      };
 
-      if (!projectId) {
-        pStore.setProjectId(id);
+      const electronAPI = (window as any).electronAPI;
+      if (electronAPI && electronAPI.saveProjectFile) {
+        const result = await electronAPI.saveProjectFile(projectName, projectData);
+        if (result.success) {
+          if (!projectId) pStore.setProjectId(id);
+          pStore.setLastSaved(saveTime);
+        }
+      } else {
+        const { saveProject } = await import('@/lib/db');
+        await saveProject({
+          ...projectData,
+          videoHandle: pStore.videoHandle,
+          dataDirHandle: pStore.dataDirHandle
+        });
+        if (!projectId) pStore.setProjectId(id);
+        pStore.setLastSaved(saveTime);
       }
-      pStore.setLastSaved(saveTime);
     } else {
       setModalMode('save');
     }
@@ -114,7 +124,66 @@ export function Header() {
             variant="outline"
             size="sm"
             className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3"
-            onClick={() => setModalMode('load')}
+            onClick={async () => {
+              const electronAPI = (window as any).electronAPI;
+              if (electronAPI && electronAPI.loadProjectFile) {
+                const result = await electronAPI.loadProjectFile();
+                if (result && result.content) {
+                  // Rehydrate state from loaded JSON
+                  const p = result.content;
+                  const pStore = useProjectStore.getState();
+                  
+                  try {
+                    let videoDuration = 300;
+                    if (p.videoFilePath) {
+                      const res = await electronAPI.readFile(p.videoFilePath);
+                      if (res.success) {
+                        const file = new File([res.buffer], p.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+                        pStore.setVideoFile(file);
+                        pStore.setVideoFilePath(p.videoFilePath);
+
+                        const videoUrl = URL.createObjectURL(file);
+                        videoDuration = await new Promise<number>((resolve) => {
+                          const v = document.createElement('video');
+                          v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
+                          v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
+                          v.src = videoUrl;
+                        });
+                        usePlaybackStore.getState().setDuration(videoDuration);
+                      }
+                    }
+
+                    if (p.telemetryData) {
+                      useTelemetryStore.getState().setData(p.telemetryData as any);
+                      if (p.detectedFilePaths) {
+                        const files = p.detectedFilePaths.map((df: any) => {
+                          const file = new File([], df.name, { type: 'text/csv' });
+                          try { Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true }); }
+                          catch { (file as any).path = df.path; }
+                          return { sensor: df.sensor, file };
+                        });
+                        pStore.setDetectedFiles(files);
+                      }
+                    }
+
+                    pStore.setProjectId(p.id);
+                    pStore.setProjectName(p.name);
+                    pStore.setLastSaved(p.updatedAt);
+                    localStorage.setItem('hud-storage', p.hudState);
+                    localStorage.setItem('playback-storage', p.playbackState);
+                    
+                    useHUDStore.persist.rehydrate();
+                    usePlaybackStore.persist.rehydrate();
+                    
+                    useUIStore.getState().setStep('sync');
+                  } catch (err) {
+                    console.error('Failed to load project native', err);
+                  }
+                }
+              } else {
+                setModalMode('load');
+              }
+            }}
           >
             <FolderOpen className="w-3.5 h-3.5" />
             <span className="text-xs">Load Project</span>
