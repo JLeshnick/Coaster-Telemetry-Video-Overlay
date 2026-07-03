@@ -18,7 +18,7 @@ export function ThemePicker() {
         <Button
           variant="ghost"
           size="sm"
-          className="gap-2 text-white/50 hover:text-white h-8 px-2"
+          className="gap-2 text-theme-muted hover:text-theme h-8 px-2"
         >
           <div
             className="w-3 h-3 rounded-full ring-1 ring-white/20"
@@ -31,9 +31,9 @@ export function ThemePicker() {
 
       <DropdownMenuContent
         align="end"
-        className="w-52 p-2 bg-[#111118] border border-white/10"
+        className="w-52 p-2 bg-theme-card border border-theme-card"
       >
-        <p className="text-xs text-white/30 uppercase tracking-wider px-2 pb-2">Theme</p>
+        <p className="text-xs text-theme-muted uppercase tracking-wider px-2 pb-2">Theme</p>
         <div className="space-y-0.5">
           {THEMES.map((theme) => (
             <button
@@ -42,8 +42,8 @@ export function ThemePicker() {
               className={cn(
                 'w-full flex items-center gap-3 px-2 py-2 rounded-lg text-left transition-colors',
                 themeId === theme.id
-                  ? 'bg-white/10 text-white'
-                  : 'text-white/60 hover:bg-white/5 hover:text-white',
+                  ? 'bg-white/10 text-theme'
+                  : 'text-theme-muted hover:bg-white/5 hover:text-theme',
               )}
             >
               <div
@@ -51,8 +51,8 @@ export function ThemePicker() {
                 style={{ background: theme.preview }}
               />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium leading-none">{theme.name}</p>
-                <p className="text-xs text-white/40 mt-0.5 truncate">{theme.description}</p>
+                <p className="text-sm font-medium leading-none text-theme">{theme.name}</p>
+                <p className="text-xs text-theme-muted mt-0.5 truncate">{theme.description}</p>
               </div>
               {themeId === theme.id && (
                 <div

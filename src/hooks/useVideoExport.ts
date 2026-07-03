@@ -1,10 +1,10 @@
-
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useProjectStore } from '@/stores/useProjectStore';
 import { drawHUD } from '@/lib/hud-render';
 
 export type ExportStatus = 'idle' | 'exporting' | 'done' | 'error';
@@ -32,7 +32,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     };
   }, []);
 
-  // ── FFmpeg loader ────────────────────────────────────────────────────────────
+  // ── FFmpeg loader (WASM Fallback) ─────────────────────────────────────────────
   const loadFFmpeg = async () => {
     if (ffmpegRef.current) return ffmpegRef.current;
     const ffmpeg = new FFmpeg();
@@ -57,7 +57,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     return ffmpeg;
   };
 
-  // ── Reliable seek: waits for seeked event ────────────────────────────────────
+  // ── Reliable seek: waits for seeked event (WASM Fallback) ─────────────────────
   const seekVideo = (video: HTMLVideoElement, time: number) =>
     new Promise<void>((resolve) => {
       if (Math.abs(video.currentTime - time) < 0.001) { resolve(); return; }
@@ -66,7 +66,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       video.currentTime = time;
     });
 
-  // ── Shared per-frame compositor ──────────────────────────────────────────────
+  // ── Shared per-frame compositor (WASM Fallback) ───────────────────────────────
   const renderFrame = (
     ctx: CanvasRenderingContext2D,
     video: HTMLVideoElement,
@@ -117,13 +117,177 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     const video = videoRef.current;
     if (!video) return;
 
+    const electronAPI = (window as any).electronAPI;
+
+    // =========================================================================
+    // 1. ELECTRON NATIVE EXPORT PIPELINE
+    // =========================================================================
+    if (electronAPI) {
+      const videoFile = useProjectStore.getState().videoFile;
+      const inputVideoPath = (videoFile as any)?.path || '';
+      if (!inputVideoPath) {
+        setStatus('error');
+        console.error('[export] Cannot resolve absolute video file path for native export.');
+        return;
+      }
+
+      const { getFrame, chartData, trackPoints, duration, timeline } = useTelemetryStore.getState();
+      const { widgets, layoutMode, canvasWidth, canvasHeight, canvasBgColor } = useHUDStore.getState();
+
+      const exportW = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasWidth  : (video.videoWidth  || 1920);
+      const exportH = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasHeight : (video.videoHeight || 1080);
+
+      let widgetScale = 1.0;
+      if (layoutMode === 'docked') {
+        const rect = video.getBoundingClientRect();
+        const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
+        if (displayW > 0) {
+          widgetScale = exportW / displayW;
+        } else {
+          widgetScale = exportW / 800;
+        }
+      }
+
+      const offscreen = document.createElement('canvas');
+      offscreen.width  = exportW;
+      offscreen.height = exportH;
+      const ctx = offscreen.getContext('2d')!;
+
+      const videoDuration = video.duration;
+      const { trimStart, trimEnd } = usePlaybackStore.getState();
+      const exportStart  = trimStart ?? 0;
+      const exportEnd    = trimEnd ?? videoDuration;
+      const clipDuration = exportEnd - exportStart;
+      const totalFrames  = Math.max(1, Math.floor(clipDuration * fps));
+
+      const exportId = Math.random().toString(36).substring(7);
+      abortRef.current = false;
+
+      // Quality values are CRF for libx264 (lower is better, e.g. 18).
+      // Quality input from select defaults to strings: "18", "23", "28".
+      const numQuality = Number(quality);
+
+      const startResult = await electronAPI.startExport({
+        exportId,
+        inputVideoPath,
+        exportW,
+        exportH,
+        trimStart: exportStart,
+        trimEnd: exportEnd,
+        fps,
+        format,
+        quality: numQuality
+      });
+
+      if (startResult.status === 'cancelled') {
+        setStatus('idle');
+        return;
+      }
+
+      setStatus('exporting');
+      setProgress(0);
+
+      let cleanUpProgress: any = null;
+      let cleanUpDone: any = null;
+      let cleanUpError: any = null;
+
+      const exportPromise = new Promise<void>((resolve, reject) => {
+        cleanUpProgress = electronAPI.onExportProgress((data: any) => {
+          if (data.exportId === exportId) {
+            // Native encoding represents 90%-100% of final export progress
+            setProgress(90 + Math.round(data.progress * 0.1));
+          }
+        });
+
+        cleanUpDone = electronAPI.onExportDone((data: any) => {
+          if (data.exportId === exportId) resolve();
+        });
+
+        cleanUpError = electronAPI.onExportError((data: any) => {
+          if (data.exportId === exportId) {
+            reject(new Error(data.error || `FFmpeg failed with code ${data.code}`));
+          }
+        });
+      });
+
+      const wasPlaying = !video.paused;
+      video.pause();
+
+      try {
+        for (let i = 0; i < totalFrames; i++) {
+          if (abortRef.current) {
+            electronAPI.cancelExport(exportId);
+            throw new Error('cancelled');
+          }
+
+          const time = exportStart + i / fps;
+          
+          // Draw ONLY the HUD onto a transparent canvas (no video overlay)
+          ctx.clearRect(0, 0, exportW, exportH);
+          if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor && canvasBgColor !== 'transparent') {
+            ctx.fillStyle = canvasBgColor;
+            ctx.fillRect(0, 0, exportW, exportH);
+          }
+
+          const telemetryTime = Math.max(0, time - syncOffset);
+          const frame = getFrame(telemetryTime);
+          drawHUD(ctx, frame, widgets, exportW, exportH, layoutMode as any,
+            chartData, trackPoints, telemetryTime, duration, videoDuration,
+            syncOffset, timeline, widgetScale);
+
+          const imgData = ctx.getImageData(0, 0, exportW, exportH).data;
+          
+          // Send frame buffer directly to Electron main process
+          electronAPI.sendFrameChunk(exportId, imgData.buffer);
+
+          // Update rendering progress (representing 0% to 90% of total timeline)
+          setProgress(Math.round((i / totalFrames) * 90));
+
+          // Throttle slightly to keep the browser thread responsive
+          if (i % 5 === 0) {
+            await new Promise(r => setTimeout(r, 0));
+          }
+        }
+
+        if (abortRef.current) {
+          electronAPI.cancelExport(exportId);
+          throw new Error('cancelled');
+        }
+
+        // Signal EOF to FFmpeg stdin to start final encode pass
+        electronAPI.finishExport(exportId);
+
+        // Wait for native completion
+        await exportPromise;
+
+        setStatus('done');
+        setProgress(100);
+      } catch (err) {
+        console.error('[export] Native export failed:', err);
+        if (err instanceof Error && err.message === 'cancelled') {
+          setStatus('idle');
+          setProgress(0);
+        } else {
+          setStatus('error');
+        }
+      } finally {
+        if (cleanUpProgress) cleanUpProgress();
+        if (cleanUpDone) cleanUpDone();
+        if (cleanUpError) cleanUpError();
+        if (wasPlaying) video.play().catch(() => {});
+      }
+      return;
+    }
+
+    // =========================================================================
+    // 2. BROWSER WASM FALLBACK EXPORT PIPELINE
+    // =========================================================================
     if (downloadUrlRef.current) {
       URL.revokeObjectURL(downloadUrlRef.current);
       downloadUrlRef.current = null;
     }
     setDownloadUrl(null);
 
-    // File System Access API save picker (optional)
     let writableStream: any = null;
     if ('showSaveFilePicker' in window) {
       try {
@@ -151,13 +315,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportW = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasWidth  : (video.videoWidth  || 1920);
       const exportH = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasHeight : (video.videoHeight || 1080);
 
-      // ── Compute widget scale factor ──────────────────────────────────────────
-      // In docked mode, widget sizes are defined in CSS pixels that match the editor
-      // display size. For the export canvas (often 1920×1080), we scale up so widgets
-      // occupy the same relative proportion of the frame as they do in the editor.
-      // We sample the actual displayed video size via getBoundingClientRect().
-      // In freeform/grid mode, w.width/w.height are stored in canvas-coord space
-      // (computed in useWidgetInteraction via xPct * canvasWidth), so no extra scale.
       let widgetScale = 1.0;
       if (layoutMode === 'docked') {
         const rect = video.getBoundingClientRect();
@@ -165,7 +322,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         if (displayW > 0) {
           widgetScale = exportW / displayW;
         } else {
-          // Fallback: assume editor shows video at ~800px
           widgetScale = exportW / 800;
         }
       }
@@ -182,10 +338,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const clipDuration = exportEnd - exportStart;
       const totalFrames  = Math.max(1, Math.floor(clipDuration * fps));
 
-      // ── Shared ffmpeg path — used for BOTH mp4 AND webm ─────────────────────
-      // This gives frame-accurate output with correct timestamps for both formats.
-      // WebM real-time MediaRecorder was choppy because seek latency corrupts
-      // MediaRecorder's internal wall-clock timestamps.
       const ffmpeg = await loadFFmpeg();
       if (abortRef.current) throw new Error('cancelled');
 
@@ -218,7 +370,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       if (abortRef.current) throw new Error('cancelled');
       setProgress(60);
 
-      // Encoding progress maps 60–100%
       const encodingProgress = ({ progress: p }: { progress: number }) => setProgress(60 + Math.round(p * 40));
       ffmpeg.on('progress', encodingProgress);
 
@@ -240,12 +391,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           'output.mp4',
         ]);
       } else {
-        // WebM / VP9 — same pipeline as MP4 but different codec.
-        // The quality param for WebM is Mbps bitrate (UI label says "24 Mbps" etc.)
-        // Map to VP9 CRF: 24Mbps→quality=24, lower is better.
-        // Use constrained quality mode: -b:v 0 -crf <n>
-        // quality value from UI is Mbps bitrate, convert to a reasonable CRF:
-        //   24Mbps → CRF 24, 12Mbps → CRF 33, 6Mbps → CRF 40
         const vp9Crf = quality >= 24 ? 24 : quality >= 12 ? 33 : 40;
         await ffmpeg.exec([
           '-framerate', `${fps}`,

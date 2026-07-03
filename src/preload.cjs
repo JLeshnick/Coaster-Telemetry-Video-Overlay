@@ -1,0 +1,33 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('electronAPI', {
+  checkFFmpeg: () => ipcRenderer.invoke('ffmpeg:check'),
+
+  startExport: (options) => ipcRenderer.invoke('export:start', options),
+  sendFrameChunk: (exportId, buffer) => ipcRenderer.send('export:frame', { exportId, buffer }),
+  finishExport: (exportId) => ipcRenderer.send('export:finish', exportId),
+  cancelExport: (exportId) => ipcRenderer.send('export:cancel', exportId),
+
+  selectLocalVideo: () => ipcRenderer.invoke('dialog:select-video'),
+  selectLocalCSV: () => ipcRenderer.invoke('dialog:select-csv'),
+  saveProjectFile: (name, content) => ipcRenderer.invoke('project:save', { name, content }),
+  loadProjectFile: () => ipcRenderer.invoke('project:load'),
+
+  checkForUpdates: () => ipcRenderer.invoke('app:check-updates'),
+
+  onExportProgress: (callback) => {
+    const listener = (event, data) => callback(data);
+    ipcRenderer.on('export:progress', listener);
+    return () => ipcRenderer.removeListener('export:progress', listener);
+  },
+  onExportDone: (callback) => {
+    const listener = (event, data) => callback(data);
+    ipcRenderer.on('export:done', listener);
+    return () => ipcRenderer.removeListener('export:done', listener);
+  },
+  onExportError: (callback) => {
+    const listener = (event, data) => callback(data);
+    ipcRenderer.on('export:error', listener);
+    return () => ipcRenderer.removeListener('export:error', listener);
+  }
+});
