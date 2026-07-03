@@ -12,6 +12,8 @@ import { FrictionCircle } from './FrictionCircle';
 import { SpeedBar } from './SpeedBar';
 import { TrackOverlay } from './TrackOverlay';
 import { PlotOverlay } from './PlotOverlay';
+import { LabelCard } from './LabelCard';
+import { RideTimer } from './RideTimer';
 import { cn, getAutoMax, getWidgetDefaultSizes } from '@/lib/utils';
 import { useWidgetInteraction } from '@/hooks/useWidgetInteraction';
 
@@ -144,6 +146,10 @@ export function HUDLayer({ videoRef }: Props) {
         child = <FrictionCircle latG={frame?.lateralG ?? null} lonG={frame?.longitudinalG ?? null} size={w.size} maxG={resolvedMax || 2.0} valueAnimation={valueAnimation} />;
       } else if (w.type === 'speed-bar') {
         child = <SpeedBar value={value} max={resolvedMax} label={def?.label} unit={def?.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
+      } else if (w.type === 'label-card') {
+        child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} />;
+      } else if (w.type === 'timer') {
+        child = <RideTimer color={w.color} size={w.size} direction={w.timerDirection ?? 'up'} />;
       }
       
       if (w.width) {

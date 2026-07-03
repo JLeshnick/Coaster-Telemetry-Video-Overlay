@@ -25,6 +25,8 @@ const WIDGET_TYPE_LABELS: Record<WidgetType, string> = {
   'speed-bar': 'Speed Bar',
   plot: 'Telemetry Plot',
   'track-map': '2D Track Map',
+  'label-card': 'Text Label Card',
+  timer: 'Ride Timer',
 };
 
 export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
@@ -121,7 +123,7 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
       </div>
 
       <div className="flex gap-2 items-center justify-between">
-        {w.type !== 'plot' && w.type !== 'track-map' ? (
+        {w.type !== 'plot' && w.type !== 'track-map' && w.type !== 'label-card' && w.type !== 'timer' ? (
           <div className="flex items-center gap-1.5 flex-1 min-w-0">
             <span className="text-xs text-white/40 shrink-0">Max:</span>
             <input
@@ -158,17 +160,19 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
             </SelectContent>
           </Select>
         </div>
-        <div className="flex items-center gap-1">
-          <span className="text-xs text-white/40" title="Decimal Places">Dec:</span>
-          <input
-            type="number"
-            min="0"
-            max="3"
-            className="w-10 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
-            value={w.precision ?? 1}
-            onChange={(e) => updateWidget(w.id, { precision: Number(e.target.value) })}
-          />
-        </div>
+        {w.type !== 'label-card' && w.type !== 'timer' && (
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-white/40" title="Decimal Places">Dec:</span>
+            <input
+              type="number"
+              min="0"
+              max="3"
+              className="w-10 h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white"
+              value={w.precision ?? 1}
+              onChange={(e) => updateWidget(w.id, { precision: Number(e.target.value) })}
+            />
+          </div>
+        )}
       </div>
 
       {w.type === 'plot' && (
@@ -192,6 +196,49 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
                   />
                   <span className="text-[10px] text-white/70">{METRICS[metric].label}</span>
                </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Label card text controls */}
+      {w.type === 'label-card' && (
+        <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5">
+          <span className="text-[10px] text-white/50 uppercase">Label Text</span>
+          <input
+            type="text"
+            placeholder="Ride name or custom text..."
+            className="w-full h-7 bg-white/5 border border-white/20 rounded px-2 text-xs text-white placeholder:text-white/25 focus:outline-none focus:border-white/40"
+            value={w.labelText ?? ''}
+            onChange={(e) => updateWidget(w.id, { labelText: e.target.value })}
+          />
+          <input
+            type="text"
+            placeholder="Subtext (optional)..."
+            className="w-full h-7 bg-white/5 border border-white/20 rounded px-2 text-xs text-white placeholder:text-white/25 focus:outline-none focus:border-white/40"
+            value={w.labelSubtext ?? ''}
+            onChange={(e) => updateWidget(w.id, { labelSubtext: e.target.value })}
+          />
+        </div>
+      )}
+
+      {/* Timer direction controls */}
+      {w.type === 'timer' && (
+        <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5">
+          <span className="text-[10px] text-white/50 uppercase">Timer Direction</span>
+          <div className="flex gap-2">
+            {(['up', 'down'] as const).map((dir) => (
+              <button
+                key={dir}
+                className={`flex-1 h-7 rounded text-xs font-semibold border transition-all ${
+                  (w.timerDirection ?? 'up') === dir
+                    ? 'border-[var(--t-primary)] bg-[var(--t-primary)]/15 text-[var(--t-primary)]'
+                    : 'border-white/15 bg-white/5 text-white/50 hover:text-white hover:border-white/30'
+                }`}
+                onClick={() => updateWidget(w.id, { timerDirection: dir })}
+              >
+                {dir === 'up' ? '▲ Count Up' : '▼ Count Down'}
+              </button>
             ))}
           </div>
         </div>

@@ -27,9 +27,11 @@ export type MetricKey =
   | 'longitudinalG'
   | 'verticalG'
   | 'plot'
-  | 'trackMap';
+  | 'trackMap'
+  | 'label'
+  | 'timer';
 
-export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar' | 'plot' | 'track-map';
+export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar' | 'plot' | 'track-map' | 'label-card' | 'timer';
 
 export type WidgetAnchor =
   | 'top-left'
@@ -61,6 +63,10 @@ export interface HUDWidget {
   height?: number;
   lockAspectRatio?: boolean;
   plotMetrics?: MetricKey[];
+  // Label / Timer widget extras
+  labelText?: string;        // custom text displayed in the label-card widget
+  labelSubtext?: string;     // smaller secondary line below the main label
+  timerDirection?: 'up' | 'down'; // count up from 0 or down from a set value
 }
 
 // Raw parsed row from a CSV file (before processing)
