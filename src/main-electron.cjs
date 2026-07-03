@@ -58,7 +58,46 @@ function createWindow() {
   }
 }
 
+let appSettings = {
+  projectsDir: '',
+  defaultOpenDir: '',
+  defaultExportDir: ''
+};
+
+const settingsFilePath = path.join(app.getPath('userData'), 'settings.json');
+
+function ensureDirExists(dirPath) {
+  if (!dirPath) return;
+  try {
+    if (!fs.existsSync(dirPath)) {
+      fs.mkdirSync(dirPath, { recursive: true });
+    }
+  } catch (err) {
+    console.error('Failed to create directory:', dirPath, err);
+  }
+}
+
+function initSettings() {
+  const downloads = app.getPath('downloads');
+  appSettings.projectsDir = path.join(downloads, 'CoasterPOVProjects');
+  appSettings.defaultOpenDir = downloads;
+  appSettings.defaultExportDir = downloads;
+
+  try {
+    if (fs.existsSync(settingsFilePath)) {
+      const data = fs.readFileSync(settingsFilePath, 'utf8');
+      appSettings = { ...appSettings, ...JSON.parse(data) };
+    } else {
+      fs.writeFileSync(settingsFilePath, JSON.stringify(appSettings, null, 2), 'utf8');
+    }
+  } catch (err) {
+    console.error('Failed to load/save settings:', err);
+  }
+  ensureDirExists(appSettings.projectsDir);
+}
+
 app.whenReady().then(() => {
+  initSettings();
   createWindow();
 
   app.on('activate', () => {
@@ -139,7 +178,7 @@ function getDefaultDownloadDir() {
 ipcMain.handle('dialog:select-video', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Select Ride POV Video',
-    defaultPath: getDefaultDownloadDir(),
+    defaultPath: appSettings.defaultOpenDir,
     filters: [
       { name: 'Videos', extensions: ['mp4', 'mov', 'mkv', 'webm', 'avi'] }
     ],
@@ -173,7 +212,7 @@ ipcMain.handle('file:read', async (event, filePath) => {
 ipcMain.handle('dialog:select-csv', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Select Telemetry CSV',
-    defaultPath: getDefaultDownloadDir(),
+    defaultPath: appSettings.defaultOpenDir,
     filters: [
       { name: 'CSV Files', extensions: ['csv'] }
     ],
@@ -183,26 +222,39 @@ ipcMain.handle('dialog:select-csv', async () => {
   return result.filePaths[0];
 });
 
-ipcMain.handle('project:save', async (event, { name, content }) => {
-  const downloadDir = getDefaultDownloadDir();
-  const defaultPathStr = downloadDir 
-    ? path.join(downloadDir, `${name || 'project'}.json`)
-    : `${name || 'project'}.json`;
+ipcMain.handle('project:save', async (event, { name, content, filePath, silent }) => {
+  let targetPath = filePath;
+  if (!targetPath) {
+    ensureDirExists(appSettings.projectsDir);
+    const defaultPathStr = path.join(appSettings.projectsDir, `${name || 'project'}.json`);
 
-  const result = await dialog.showSaveDialog(mainWindow, {
-    title: 'Save Project File',
-    defaultPath: defaultPathStr,
-    filters: [{ name: 'Project Files', extensions: ['json'] }]
-  });
-  if (result.canceled || !result.filePath) return { success: false };
-  fs.writeFileSync(result.filePath, JSON.stringify(content, null, 2), 'utf8');
-  return { success: true, filePath: result.filePath, name: path.basename(result.filePath, '.json') };
+    if (silent) {
+      targetPath = defaultPathStr;
+    } else {
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: 'Save Project File',
+        defaultPath: defaultPathStr,
+        filters: [{ name: 'Project Files', extensions: ['json'] }]
+      });
+      if (result.canceled || !result.filePath) return { success: false };
+      targetPath = result.filePath;
+    }
+  }
+
+  try {
+    fs.writeFileSync(targetPath, JSON.stringify(content, null, 2), 'utf8');
+    return { success: true, filePath: targetPath, name: path.basename(targetPath, '.json') };
+  } catch (err) {
+    console.error('[project:save] failed:', err);
+    return { success: false, error: err.message };
+  }
 });
 
 ipcMain.handle('project:load', async () => {
+  ensureDirExists(appSettings.projectsDir);
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Load Project File',
-    defaultPath: getDefaultDownloadDir(),
+    defaultPath: appSettings.projectsDir,
     filters: [{ name: 'Project Files', extensions: ['json'] }],
     properties: ['openFile']
   });
@@ -241,9 +293,8 @@ ipcMain.handle('export:start', async (event, options) => {
     quality
   } = options;
 
-  const downloadDir = getDefaultDownloadDir();
-  const defaultPathStr = downloadDir 
-    ? path.join(downloadDir, `coaster-hud-overlay.${format}`)
+  const defaultPathStr = appSettings.defaultExportDir
+    ? path.join(appSettings.defaultExportDir, `coaster-hud-overlay.${format}`)
     : `coaster-hud-overlay.${format}`;
 
   const saveResult = await dialog.showSaveDialog(mainWindow, {
@@ -384,5 +435,98 @@ ipcMain.on('export:cancel', (event, exportId) => {
       proc.kill('SIGKILL');
     } catch (e) {}
     delete activeExports[exportId];
+  }
+});
+
+// Settings & Project Management IPC handlers
+ipcMain.handle('settings:get', () => {
+  return appSettings;
+});
+
+ipcMain.handle('settings:set', (event, newSettings) => {
+  appSettings = { ...appSettings, ...newSettings };
+  ensureDirExists(appSettings.projectsDir);
+  try {
+    fs.writeFileSync(settingsFilePath, JSON.stringify(appSettings, null, 2), 'utf8');
+  } catch (err) {
+    console.error('Failed to save settings:', err);
+  }
+  return appSettings;
+});
+
+ipcMain.handle('settings:select-dir', async (event, title) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: title || 'Select Directory',
+    properties: ['openDirectory']
+  });
+  if (result.canceled || !result.filePaths.length) return null;
+  return result.filePaths[0];
+});
+
+ipcMain.handle('projects:list', async () => {
+  ensureDirExists(appSettings.projectsDir);
+  try {
+    const files = fs.readdirSync(appSettings.projectsDir);
+    const projects = [];
+    for (const file of files) {
+      if (file.endsWith('.json')) {
+        const filePath = path.join(appSettings.projectsDir, file);
+        try {
+          const stats = fs.statSync(filePath);
+          const raw = fs.readFileSync(filePath, 'utf8');
+          const data = JSON.parse(raw);
+          if (data && data.id && data.name) {
+            projects.push({
+              id: data.id,
+              name: data.name,
+              filePath,
+              updatedAt: data.updatedAt || stats.mtimeMs,
+              videoFilePath: data.videoFilePath || ''
+            });
+          }
+        } catch (e) {
+          // Ignore invalid json
+        }
+      }
+    }
+    return projects.sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch (err) {
+    console.error('Failed to list projects:', err);
+    return [];
+  }
+});
+
+ipcMain.handle('settings:open-dir', async (event, dirPath) => {
+  const { shell } = require('electron');
+  try {
+    await shell.openPath(dirPath);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('settings:read-csv-dir', async (event, dirPath) => {
+  try {
+    const files = fs.readdirSync(dirPath);
+    const results = [];
+    for (const file of files) {
+      if (file.endsWith('.csv')) {
+        const filePath = path.join(dirPath, file);
+        const stats = fs.statSync(filePath);
+        if (stats.isFile()) {
+          const buffer = fs.readFileSync(filePath);
+          results.push({
+            name: file,
+            path: filePath,
+            buffer: new Uint8Array(buffer)
+          });
+        }
+      }
+    }
+    return { success: true, files: results };
+  } catch (err) {
+    console.error('Failed to read CSV directory:', err);
+    return { success: false, error: err.message };
   }
 });
