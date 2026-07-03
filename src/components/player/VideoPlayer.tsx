@@ -12,7 +12,41 @@ interface Props {
 export function VideoPlayer({ videoRef, showHUD = true }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
   const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio, trimStart, trimEnd } = usePlaybackStore();
-  const { layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds } = useHUDStore();
+  const { layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode } = useHUDStore();
+
+  useEffect(() => {
+    const mainVideo = videoRef.current;
+    const bgVideo = document.getElementById('preview-bg-video') as HTMLVideoElement | null;
+    if (!mainVideo || !bgVideo) return;
+
+    const syncTime = () => {
+      bgVideo.currentTime = mainVideo.currentTime;
+    };
+    const onPlay = () => {
+      bgVideo.play().catch(() => {});
+    };
+    const onPause = () => {
+      bgVideo.pause();
+    };
+
+    mainVideo.addEventListener('timeupdate', syncTime);
+    mainVideo.addEventListener('play', onPlay);
+    mainVideo.addEventListener('pause', onPause);
+
+    // Sync initial state
+    bgVideo.currentTime = mainVideo.currentTime;
+    if (!mainVideo.paused) {
+      bgVideo.play().catch(() => {});
+    } else {
+      bgVideo.pause();
+    }
+
+    return () => {
+      mainVideo.removeEventListener('timeupdate', syncTime);
+      mainVideo.removeEventListener('play', onPlay);
+      mainVideo.removeEventListener('pause', onPause);
+    };
+  }, [videoRef, marginFillMode, allowOutsideBounds]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -69,10 +103,19 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
           display: 'inline-block'
         }}
       >
+        {allowOutsideBounds && marginFillMode === 'blur' && (
+          <video
+            id="preview-bg-video"
+            src={videoUrl}
+            className="absolute inset-0 w-full h-full object-cover blur-2xl saturate-[130%] opacity-40 pointer-events-none"
+            muted
+            playsInline
+          />
+        )}
         <video
           ref={videoRef}
           src={videoUrl}
-          className={allowOutsideBounds ? "block w-full h-full object-contain" : "block max-w-full"}
+          className={allowOutsideBounds ? "block w-full h-full object-contain relative z-10" : "block max-w-full relative z-10"}
           style={!allowOutsideBounds ? { maxHeight: '62vh' } : {}}
           preload="metadata"
           playsInline
