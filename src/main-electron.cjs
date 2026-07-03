@@ -122,9 +122,18 @@ ipcMain.handle('ffmpeg:check', async () => {
   }
 });
 
+function getDefaultDownloadDir() {
+  try {
+    return app.getPath('downloads');
+  } catch (e) {
+    return undefined;
+  }
+}
+
 ipcMain.handle('dialog:select-video', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Select Ride POV Video',
+    defaultPath: getDefaultDownloadDir(),
     filters: [
       { name: 'Videos', extensions: ['mp4', 'mov', 'mkv', 'webm', 'avi'] }
     ],
@@ -148,6 +157,7 @@ ipcMain.handle('file:exists', async (event, filePath) => {
 ipcMain.handle('dialog:select-csv', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Select Telemetry CSV',
+    defaultPath: getDefaultDownloadDir(),
     filters: [
       { name: 'CSV Files', extensions: ['csv'] }
     ],
@@ -158,9 +168,14 @@ ipcMain.handle('dialog:select-csv', async () => {
 });
 
 ipcMain.handle('project:save', async (event, { name, content }) => {
+  const downloadDir = getDefaultDownloadDir();
+  const defaultPathStr = downloadDir 
+    ? path.join(downloadDir, `${name || 'project'}.json`)
+    : `${name || 'project'}.json`;
+
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save Project File',
-    defaultPath: `${name || 'project'}.json`,
+    defaultPath: defaultPathStr,
     filters: [{ name: 'Project Files', extensions: ['json'] }]
   });
   if (result.canceled || !result.filePath) return { success: false };
@@ -171,6 +186,7 @@ ipcMain.handle('project:save', async (event, { name, content }) => {
 ipcMain.handle('project:load', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Load Project File',
+    defaultPath: getDefaultDownloadDir(),
     filters: [{ name: 'Project Files', extensions: ['json'] }],
     properties: ['openFile']
   });
@@ -209,9 +225,14 @@ ipcMain.handle('export:start', async (event, options) => {
     quality
   } = options;
 
+  const downloadDir = getDefaultDownloadDir();
+  const defaultPathStr = downloadDir 
+    ? path.join(downloadDir, `coaster-hud-overlay.${format}`)
+    : `coaster-hud-overlay.${format}`;
+
   const saveResult = await dialog.showSaveDialog(mainWindow, {
     title: 'Save Exported Video',
-    defaultPath: `coaster-hud-overlay.${format}`,
+    defaultPath: defaultPathStr,
     filters: [
       { name: format === 'mp4' ? 'MP4 Video' : 'WebM Video', extensions: [format] }
     ]

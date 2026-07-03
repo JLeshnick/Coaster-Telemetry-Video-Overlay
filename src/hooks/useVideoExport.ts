@@ -87,9 +87,15 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     _syncOffset: number,
     timeline: ReturnType<typeof useTelemetryStore.getState>['timeline'],
   ) => {
+    const marginFillMode = useHUDStore.getState().marginFillMode;
+
     // Background
     if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor && canvasBgColor !== 'transparent') {
       ctx.fillStyle = canvasBgColor;
+      ctx.fillRect(0, 0, width, height);
+    } else if (layoutMode === 'freeform' || layoutMode === 'grid') {
+      // Fallback to solid black to prevent background video bleed-through
+      ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, width, height);
     } else {
       ctx.clearRect(0, 0, width, height);
@@ -99,6 +105,13 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     if (layoutMode === 'freeform' || layoutMode === 'grid') {
       const vW = video.videoWidth, vH = video.videoHeight;
       if (vW && vH) {
+        if (marginFillMode === 'blur') {
+          // Draw stretched blurred background video
+          ctx.save();
+          ctx.filter = 'blur(40px) saturate(150%) opacity(0.4)';
+          ctx.drawImage(video, 0, 0, width, height);
+          ctx.restore();
+        }
         const scale = Math.min(width / vW, height / vH);
         ctx.drawImage(video, (width - vW * scale) / 2, (height - vH * scale) / 2, vW * scale, vH * scale);
       }
@@ -282,9 +295,23 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           
           // Draw video background
           ctx.clearRect(0, 0, exportW, exportH);
-          if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor && canvasBgColor !== 'transparent') {
-            ctx.fillStyle = canvasBgColor;
-            ctx.fillRect(0, 0, exportW, exportH);
+          const marginFillMode = useHUDStore.getState().marginFillMode;
+
+          if (layoutMode === 'freeform' || layoutMode === 'grid') {
+            if (marginFillMode === 'blur') {
+              // Draw stretched blurred background video
+              ctx.save();
+              ctx.filter = 'blur(40px) saturate(150%) opacity(0.4)';
+              ctx.drawImage(video, 0, 0, exportW, exportH);
+              ctx.restore();
+            } else if (canvasBgColor && canvasBgColor !== 'transparent') {
+              ctx.fillStyle = canvasBgColor;
+              ctx.fillRect(0, 0, exportW, exportH);
+            } else {
+              // Fallback to solid black to prevent background video bleed-through
+              ctx.fillStyle = '#000000';
+              ctx.fillRect(0, 0, exportW, exportH);
+            }
           }
 
           if (layoutMode === 'freeform' || layoutMode === 'grid') {

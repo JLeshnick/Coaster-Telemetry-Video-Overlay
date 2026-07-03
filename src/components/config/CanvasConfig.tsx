@@ -6,7 +6,7 @@ import { useHUDStore } from '@/stores/useHUDStore';
 export function CanvasConfig() {
   const {
     layoutMode, setLayoutMode,
-    canvasWidth, canvasHeight, canvasBgColor, setCanvasConfig, allowOutsideBounds
+    canvasWidth, canvasHeight, canvasBgColor, setCanvasConfig, allowOutsideBounds, marginFillMode
   } = useHUDStore();
 
   return (
@@ -76,6 +76,21 @@ export function CanvasConfig() {
                 <SelectItem value="#1a1a1a">Dark Gray</SelectItem>
                 <SelectItem value="rgba(0,0,0,0.5)">Semi-Transparent Black</SelectItem>
                 <SelectItem value="rgba(255,255,255,0.5)">Semi-Transparent White</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="col-span-2 mt-1">
+            <Label className="text-[10px] text-white/50">Margin Fill Mode</Label>
+            <Select
+              value={marginFillMode}
+              onValueChange={(v: 'color' | 'blur') => setCanvasConfig({ marginFillMode: v })}
+            >
+              <SelectTrigger className="w-full h-7 bg-white/5 border border-white/20 rounded px-1.5 text-xs text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-theme-card border-theme-card text-theme">
+                <SelectItem value="color">Use Background Color</SelectItem>
+                <SelectItem value="blur">Blurred Background Video</SelectItem>
               </SelectContent>
             </Select>
           </div>
