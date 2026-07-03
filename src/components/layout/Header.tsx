@@ -26,7 +26,7 @@ export function Header() {
     useHUDStore.getState().reset();
     usePlaybackStore.getState().reset();
     useProjectStore.getState().reset();
-    setStep('upload');
+    setStep('start');
     setConfirmOpen(false);
   };
 
