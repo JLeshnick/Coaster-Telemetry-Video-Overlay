@@ -1,284 +1,229 @@
 # Coaster HUD Studio
 
-A local web app for overlaying real-time telemetry data on roller coaster POV videos recorded with Ray-Ban Meta glasses. Sync your iPhone's Coaster Logger sensor data with your video and create professional-looking HUD overlays showing speed, G-forces, altitude, heart rate, orientation, and more.
+Coaster HUD Studio is a desktop and web application for overlaying real-time telemetry data on roller coaster POV videos. Primarily built to pair with records from Ray-Ban Meta glasses and iPhone's **Coaster Logger** sensor exports, it syncs data and builds visual overlays showing speed, G-forces, altitude, heart rate, orientation, track maps, and more.
+
+It runs locally as a cross-platform desktop application powered by **Electron** and **React**, but also supports a fallback browser-only mode.
 
 ---
 
-## What It Does
+## Key Features
 
-1. **Upload** your POV video (MP4/MOV) and the exported data folder from the Coaster Logger iPhone app
-2. **Sync** the telemetry with your video using one of three methods
-3. **Overlay** real-time gauges and readouts on top of the video during playback
-4. **Export** a finished video with the overlays burned in, or screen-record the result
-
-### Supported Sensors
-
-The app automatically detects and uses all of these if present in your data export:
-
-| Sensor | What it shows |
-|--------|--------------|
-| Accelerometer | G-force (magnitude, tared to 1G baseline) |
-| GPS / Location | Speed (MPH), track path for 3D map |
-| Barometer | Altitude change (feet) |
-| Heart Rate | BPM |
-| Gyroscope | Angular velocity (degrees/sec) |
-| Orientation | Roll, pitch, yaw angles |
-| Gravity | Lean angle |
-| Microphone | Audio level (dBFS) |
-| Magnetometer | Compass heading |
+1. **Robust Sensor Fusion**: Merges high-frequency (100Hz) accelerometer data and AHRS orientation quaternions (`Orientation.csv`) with location readings (GPS) and barometric altitude. This calculates highly accurate fused velocities, directional G-forces (lateral, longitudinal, vertical), and smooth 3D tracking.
+2. **Dual-GPS Source Merging**: Automatically aligns and merges high-density watch GPS telemetry (`WatchLocation.csv`) with secondary phone GPS data (`Location.csv`), correcting timing offsets using epoch timestamps.
+3. **Interactive 5-Step Workflow**: Uses a wizard-based project interface:
+   - **Start**: Create a new project or reload a saved configuration.
+   - **Upload**: Drop your video and Coaster Logger CSV directory. Auto-detects and validates compatibility using web workers to keep the UI fluid.
+   - **Sync**: Align the timeline offset via numerical offset tuning, point sync (matching peaks), or automatic spike detection.
+   - **Design**: Choose from 3 layout modes (Docked, Freeform, Grid). Position, scale, and configure HUD widgets.
+   - **Export**: Render final results via a deterministic, background-safe frame stepper. Supports MP4/H.264 exports with audio (via `@ffmpeg/ffmpeg`) or fast WebM captures.
+4. **Project Persistence**: Automatically saves project profiles—including custom HUD layouts, file reference handles, and offset configs—locally using IndexedDB and `localStorage`.
+5. **Vibrant Themes & Custom Aesthetics**: Supports 11 custom color themes, precise widget sizing, dynamic plots, and realistic glassmorphic card overlays which render backdrop blur on final video exports.
 
 ---
 
-## Prerequisites
+## Supported Sensors & Derived Metrics
 
-You need the following installed on your computer before starting:
+The app automatically parses and fuses these files if found in your Coaster Logger folder:
 
-### 1. Node.js (v18 or newer)
-
-Node.js is the JavaScript runtime that powers the app. If you don't have it:
-
-1. Go to [https://nodejs.org](https://nodejs.org)
-2. Download the **LTS** version (the one labeled "Recommended For Most Users")
-3. Run the installer — accept all defaults
-4. Verify it worked by opening a terminal and typing: `node --version`
-   - You should see something like `v20.11.0`
-
-### 2. Git (optional but recommended)
-
-Git lets you keep the project updated. Download from [https://git-scm.com](https://git-scm.com).
-
-### 3. A terminal / command prompt
-
-- **Windows**: Press `Win + R`, type `cmd`, press Enter. Or use Windows Terminal / PowerShell.
-- **Mac**: Press `Cmd + Space`, type `Terminal`, press Enter.
+| File Name / Sensor | Derived Metric / Output | Notes |
+|:---|:---|:---|
+| `Accelerometer.csv` | Total and directional G-forces | magnitude tared to 1G baseline, 21-pt moving average |
+| `Location.csv` / `WatchLocation.csv` | Speed, Altitude, 3D/2D track | Fuses watch/phone GPS sources, rejects outliers (>100 m/s) |
+| `Barometer.csv` / `WatchBarometer.csv` | Relative altitude change (ft) | Constrains vertical velocity drift during drops |
+| `Orientation.csv` | Pitch, Roll, Yaw (Euler angles & Quaternions) | Fused to rotate accelerometer to world frame |
+| `Gravity.csv` | Lean angle (degrees) | Derived from lateral gravity vector |
+| `HeartRate.csv` | BPM | Heart rate tracker (filtered at zero) |
+| `Gyroscope.csv` | Angular velocity (degrees/sec) | Captures structural spin rates |
+| `Magnetometer.csv` | Compass heading (degrees) | Compass/bearing calculation |
+| `Microphone.csv` | Ambient audio level (dBFS) | Audio scale visualization |
 
 ---
 
-## Installation
+## Getting Started
 
-### Step 1: Get the project files
+### Option A: Standalone Desktop App (Recommended / Easiest)
+If you want to run Coaster HUD Studio instantly without editing code or using the terminal, you can download a pre-packaged installer:
 
-If you have Git:
-```bash
-git clone https://github.com/YOUR-USERNAME/Coaster-Telemetry-Video-Overlay.git
-cd Coaster-Telemetry-Video-Overlay
-```
+1. Go to the [Coaster-Telemetry-Video-Overlay Releases page](https://github.com/jleshnick/Coaster-Telemetry-Video-Overlay/releases) on GitHub.
+2. Download the installer for your operating system:
+   - **macOS**: Download the `.dmg` or `.zip` file.
+   - **Windows**: Download the `.exe` installer.
+3. Install and launch:
+   - **macOS**: Open the `.dmg` and drag Coaster HUD Studio to your Applications folder.
+   - **Windows**: Run the `.exe` file and follow the onscreen setup prompts.
 
-Or download the ZIP from GitHub and extract it, then open a terminal in that folder.
+The packaged app automatically checks for and applies new updates on startup.
 
-### Step 2: Install dependencies
+---
 
-In your terminal, inside the project folder, run:
-```bash
-npm install
-```
+### Option B: Developer Setup (Running from Source)
 
-This downloads all the required packages (React, charting libraries, etc.). It may take 1–2 minutes.
+#### Prerequisites
+To run the project from source, you need [Node.js](https://nodejs.org/) (v18 or newer) and [Git](https://git-scm.com/) installed on your computer.
 
-### Step 3: Start the app
+#### Installation
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/jleshnick/Coaster-Telemetry-Video-Overlay.git
+   cd Coaster-Telemetry-Video-Overlay
+   ```
+2. Install the package dependencies:
+   ```bash
+   npm install
+   ```
 
+---
+
+## How to Run & Build
+
+Coaster HUD Studio can be run in desktop development mode, previewed inside standard web browsers, or compiled into standalone executables.
+
+### 1. Run Electron Desktop (Recommended)
+Launches the application inside the native desktop app shell with hot-reloading support:
 ```bash
 npm run dev
+# or
+npm run dev:electron
 ```
 
-You should see output like:
+### 2. Run in standard Web Browser
+Runs a local development server for testing in Chrome, Edge, Safari, etc:
+```bash
+npm run dev:web
 ```
-VITE v6.x  ready in 1094 ms
-➜  Local:   http://localhost:3000/
+Access the interface at **`http://localhost:3000`**. Note that desktop-specific APIs (like local file handle persistence) automatically fallback to browser file downloads in this environment.
+
+### 3. Compile Standalone Desktop App (Local Package)
+Builds the production-ready application bundle and packages it as a local desktop executable under the `release/` directory:
+```bash
+npm run pack:electron
 ```
-
-Open your browser and go to **http://localhost:3000**. The app is now running.
-
-> **To stop the app**, press `Ctrl + C` in the terminal.
+* **macOS output**: `./release/mac-arm64/Coaster-HUD-Studio.app` (or `./release/mac/`)
+* **Windows output**: `./release/win-unpacked/Coaster-HUD-Studio.exe`
 
 ---
 
-## How to Use
+## Interactive Wizard Steps
 
-### Step 1: Prepare Your Files
+### Step 1: Start Screen
+Choose **New Project** to reset configuration states or select **Load Project** to reload a previously saved session.
 
-**Video:**
-- Record your ride on your Ray-Ban Meta glasses
-- Transfer the `.MOV` file to your computer
+### Step 2: Upload Files
+Drag and drop your video file (`.mov`, `.mp4`) and the Coaster Logger data folder. The app detects available sensors. Enter a **Project Name** and click **Load & Process**. The pipeline processes the CSVs in a separate Web Worker thread.
 
-**Telemetry data:**
-- Open the **Coaster Logger** app on your iPhone after the ride
-- Export the recording — this creates a folder containing many CSV files (Accelerometer.csv, Location.csv, etc.)
-- Transfer that entire folder to your computer
+### Step 3: Synchronization
+Sync the video playback with your telemetry logs. Offset formula: `telemetryTime = videoCurrentTime - syncOffset`.
+* **Offset Slider**: Scrub manually. Adjust with keyboard hotkeys: `[` and `]` for ±0.05 seconds (hold `Shift` for ±0.5s).
+* **Point Sync**: Pause the video at a distinct moment (like the top of the lift hill), click "Capture video time", select the corresponding telemetry peak on the chart, and click "Apply Sync".
+* **Auto-Detect**: Scans accelerometer and altitude arrays for key peaks and automatically matches them to your paused frame.
 
-### Step 2: Upload
+### Step 4: Design HUD Configurator
+Configure your dashboard overlays.
+* **Layout Modes**:
+  - `docked`: Widgets snap to 9 default screen anchors over the video container.
+  - `freeform` / `grid`: Move, arrange, and scale widgets freely on a customized canvas size (e.g. 1920x1080).
+* **Widgets**: Speed gauge, G-Force circle, Pitch/Roll orientation visualizer, heart rate readout, dynamic sparklines, audio level cards, 2D track map, or customizable text labels.
+* **Resizing & Metrics**: Drag bounding boxes to resize. Configure maximum thresholds and choose custom metrics for graphing.
 
-1. Open the app at `http://localhost:3000`
-2. In the **Upload** screen:
-   - Drag & drop (or click) the **video zone** to select your `.MOV`/`.MP4` file
-   - Drag & drop (or click) the **data folder zone** to select your entire Coaster Logger export folder
-3. The app will show a checklist of detected sensor files — green = found, gray = not found
-   - **Accelerometer** and **Location** are required; all others are optional
-4. Click **Load & Process** — this parses all CSV files and builds the telemetry timeline (~5–15 seconds)
-
-### Step 3: Sync
-
-This is where you align the telemetry timeline with the video. They start at different times, so you need to set the offset between them.
-
-You have three methods (tabs in the sync panel):
-
-#### Method A: Offset Slider (simplest)
-- Drag the slider left or right to shift the telemetry relative to the video
-- The waveform preview at the top shows the G-force trace — watch for peaks aligning with moments in the video
-- Use `[` and `]` keys to nudge ±0.05 seconds, hold `Shift` for ±0.5 seconds
-
-#### Method B: Point Sync (most accurate)
-1. Play the video and pause at a recognizable moment with a known sensor response — for example, **pause at the very top of the lift hill**
-2. Click **"Capture current video time"** to mark that video timestamp
-3. Look at the chart below — click on the **highest altitude point** in the telemetry
-4. The app calculates the exact offset and shows a preview
-5. Click **Apply Sync**
-
-#### Method C: Auto-Detect
-- Click **Detect Key Moments** — the app finds the first major G-spike and the altitude peak in the data
-- Pause your video at the matching moment, then click **Apply** next to the suggestion
-
-Once synced, click **Done →** in the top-right corner of the sync panel.
-
-### Step 4: Configure HUD Overlay
-
-In the **Play** view, use the right sidebar:
-
-#### HUD Tab
-- **Presets**: Choose Minimal (speed + G), Full (all sensors), or Racing (speed + G + lean angle)
-- **Active Widgets**: For each widget you can:
-  - Toggle visibility (eye icon)
-  - Change type: Circular Gauge / Numeric Readout / Sparkline / Artificial Horizon
-  - Change position: 9-position grid (top-left, top-center, top-right, etc.)
-  - Set the maximum value for the gauge scale
-  - Set size (S / M / L)
-- **Add Widget**: Pick any metric and add it to the overlay
-
-#### Track Tab
-- 3D map of the GPS track colored by speed or G-force
-- The red dot follows your current video position
-
-#### Export Tab
-- Render the video with overlays burned in as a WebM file
-- Choose frame rate (24/30/60 fps)
-- Click **Start Export** — a progress bar shows rendering progress
-- When done, click **Download Video** to save the file
-
-> **Alternative to export**: Open OBS Studio or your OS screen recorder, set the capture area to the browser window showing the video, and record during playback for a real-time capture.
-
-### Step 5: Playback Controls
-
-- **Space**: Play / Pause
-- **← →**: Seek backward / forward 1 second
-- **Shift + ← →**: Seek 5 seconds
-- **[ ]**: Nudge sync offset ±0.05s
-- **Shift + [ ]**: Nudge sync offset ±0.5s
-- **Speed selector**: Change playback speed (0.25x – 2x)
+### Step 5: Export Panel
+Burn the configured HUD layout onto your video:
+* **Deterministic Render**: Steps through frames individually (e.g. `n/fps`), ensuring frame-accuracy and preventing timing corruption if the app runs in the background.
+* **Output Format**: Export high-quality MP4/H.264 files with integrated stereo audio using `@ffmpeg/ffmpeg` (runs locally in browser/desktop WASM) or fast WebM captures.
+* **Canvas Settings**: Adjust video resolution and bitrate limits directly in the export pane.
 
 ---
 
-## Themes
+## Keyboard Shortcuts
 
-Click the **palette icon** in the top-right to choose a color theme:
-
-| Theme | Description |
-|-------|------------|
-| **Cyber** | Default — cyan & purple on near-black |
-| **Neon** | Lime green racing style |
-| **Racing** | Orange & red sports theme |
-| **Ice** | Cool sky blue on dark navy |
-| **Void** | Minimal white on pure black |
-| **Amber** | Warm gold on dark background |
-
-The theme is saved automatically and remembered on next visit.
+While in the playback, design, or export steps, you can use these shortcuts:
+* **Space**: Play / Pause
+* **Left / Right Arrow (`←` / `→`)**: Seek backward/forward 1 second (hold `Shift` for 5 seconds)
+* **`[` / `]`**: Nudge telemetry sync offset by ±0.05 seconds (hold `Shift` for ±0.5 seconds)
 
 ---
 
-## Troubleshooting
+## Aesthetic Themes
 
-**"Missing required files" error**
-- Make sure you selected the entire exported folder, not individual files
-- The app needs at least `Accelerometer.csv` and `Location.csv`
-
-**Telemetry seems out of sync**
-- Use the sync panel — try Point Sync for best accuracy
-- Common pattern: pause video right at the bottom of the first drop (high G), then click the matching spike in the G-force chart
-
-**Video won't load**
-- Make sure the file is MP4, MOV, or WebM
-- MOV files from Ray-Ban glasses work fine in Chrome and Edge
-
-**3D track map is empty**
-- GPS data requires `Location.csv` in your export
-- Make sure location permissions were enabled in Coaster Logger during recording
-
-**Export takes very long**
-- Frame-by-frame rendering is slow by design (the browser processes each frame)
-- A 2-minute ride at 30fps = ~3,600 frames ≈ 5–10 minutes render time
-- Consider screen recording with OBS as a faster alternative
-
-**App won't start**
-- Make sure Node.js is installed: `node --version`
-- Re-run `npm install` if you see "Cannot find module" errors
-- Try a different port: `npm run dev -- --port 3001`
+Change colors via the settings panel palette icon. Available presets:
+* **Cyber**: Cyan and purple on near-black (Default)
+* **Neon**: High-contrast lime green racing theme
+* **Racing**: Energetic orange and red sports styling
+* **Ice**: Soft sky blue on deep navy
+* **Void**: Minimalist white text on pure black background
+* **Amber**: Warm golden scales
+* **Synthwave**: Retro 80s pink, neon blue, and deep purple
+* **Dracula**: Classic gothic teal, pink, and dark grey styling
+* **Forest**: Natural deep green and sage highlights
+* **Midnight**: Clean deep blue accents
+* **Light**: Standard high-visibility light mode
 
 ---
 
-## Project Structure (for developers)
+## Directory Structure
 
 ```
 src/
-├── App.tsx                    # Thin shell — just mounts AppShell
-├── stores/                    # Zustand state management
-│   ├── useProjectStore.ts     # Video file, detected CSVs, loading state
-│   ├── useTelemetryStore.ts   # Processed telemetry data & timeline
-│   ├── usePlaybackStore.ts    # Video time, sync offset, playing state
-│   ├── useHUDStore.ts         # Widget configs and presets
-│   ├── useUIStore.ts          # Workflow step, panel tabs
-│   └── useThemeStore.ts       # Active color theme
-├── lib/                       # Pure logic (no React)
-│   ├── types.ts               # TypeScript interfaces
-│   ├── constants.ts           # Metric definitions, theme defaults
-│   ├── csv-parser.ts          # PapaParse wrapper with column normalization
-│   ├── file-detection.ts      # Auto-detect sensor files from filenames
-│   ├── metrics.ts             # Sensor-specific math (G-force, lean angle, etc.)
-│   ├── interpolation.ts       # Merge all sensors to 10Hz unified timeline
-│   ├── data-pipeline.ts       # Orchestrates the full CSV → timeline pipeline
-│   └── sync-helpers.ts        # Peak detection for auto-sync
-├── components/
-│   ├── layout/                # AppShell, Header, StatusBar
-│   ├── upload/                # UploadPanel, FileDetector
-│   ├── sync/                  # SyncPanel, OffsetSlider, PointSyncTool, AutoSyncTool
-│   ├── player/                # VideoPlayer, PlaybackControls
-│   ├── overlay/               # HUDLayer + all widget types
-│   ├── charts/                # TelemetryTimeline, MetricSelector
-│   ├── track/                 # TrackMap3D, TrackControls
-│   ├── config/                # HUDConfigPanel, ExportPanel, ThemePicker
-│   └── ui/                    # shadcn/ui primitives
-└── hooks/
-    ├── useAnimationFrame.ts   # RAF loop
-    ├── useKeyboardShortcuts.ts
-    └── useVideoExport.ts      # MediaRecorder-based video export
+├── main-electron.cjs       # Electron main process entry point & auto-updater
+├── preload.cjs             # Secure electron context isolation bridge
+├── App.tsx                 # App entry point, mounts the main shell
+├── index.css               # Core styling, animations, and variables for 11 themes
+├── main.tsx                # React renderer bootstrapping
+├── components/             # React View Components
+│   ├── layout/             # AppShell, Header, WizardSidebar, StatusBar, KeyboardHelp
+│   ├── upload/             # StartScreen, UploadPanel, FileDetector
+│   ├── sync/               # SyncPanel, OffsetSlider, PointSyncTool, AutoSyncTool
+│   ├── player/             # VideoPlayer, PlaybackControls
+│   ├── overlay/            # HUDLayer (drag, resize hooks) and Gauge/Readout widgets
+│   ├── charts/             # TelemetryTimeline, MetricSelector
+│   ├── track/              # TrackMap3D, TrackControls, full-screen map modal
+│   ├── config/             # HUDConfigPanel, ProjectModal, ExportPanel, ThemePicker
+│   └── ui/                 # Accessible Radix primitives and shadcn primitives
+├── hooks/                  # Custom React Hooks
+│   ├── useVideoExport.ts   # Main deterministic canvas/ffmpeg export runner
+│   ├── useWidgetInteraction.ts # Drag, scale, aspect-ratio constraint logic
+│   └── useKeyboardShortcuts.ts
+├── stores/                 # Zustand State Stores
+│   ├── useProjectStore.ts  # Video file metadata, file handles, loading pipeline state
+│   ├── useTelemetryStore.ts # Cleaned data, fused sensor logs, chart points
+│   ├── usePlaybackStore.ts # Current playhead, offsets, trim ranges, speed multiplier
+│   ├── useHUDStore.ts      # Active HUD widgets array, sizing, layout styles
+│   ├── useUIStore.ts       # Active wizard step navigation
+│   └── useThemeStore.ts    # Applied aesthetic theme configuration
+└── lib/                    # Non-UI Data & Processing Utilities
+    ├── types.ts            # Core TypeScript interface definitions
+    ├── constants.ts        # Baseline constants, metrics configs, default widget layouts
+    ├── db.ts               # IndexedDB save/load setup
+    ├── file-detection.ts   # Filename checks for sensor categorizations
+    ├── csv-parser.ts       # Columns normalizer and watch microsecond time fixer
+    ├── metrics.ts          # Core math (dBFS calculations, raw G averages, conversions)
+    ├── sensor-fusion.ts    # Quaternion world-frame integrations, complementary filters
+    ├── interpolation.ts    # Merging multiple timelines into a single 10Hz array
+    ├── data-pipeline.ts    # Pipeline orchestrator
+    ├── pipeline.worker.ts  # Web Worker thread for data processing
+    ├── hud-render.ts       # Unified Canvas 2D engine (renders widgets & glass blur)
+    ├── quaternion.ts       # Quaternion rotation calculations
+    └── sync-helpers.ts     # Telemetry peak detection heuristics
 ```
 
 ---
 
-## Tech Stack
+## Developer Release Process
 
-| Technology | Purpose |
-|-----------|---------|
-| React 19 + TypeScript | UI framework |
-| Vite | Development server & bundler |
-| Tailwind CSS v4 | Styling |
-| shadcn/ui | UI component primitives |
-| Zustand | State management |
-| Recharts | 2D telemetry charts |
-| Plotly.js | 3D GPS track visualization |
-| PapaParse | CSV file parsing |
-| Lucide React | Icons |
+GitHub Releases are automated via CI/CD when publishing updates to production.
+
+1. Set the new version in the `version` field of [package.json](package.json).
+2. Commit and push the package change to the `main` branch.
+3. Tag the commit with your target version and push it:
+   ```bash
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+4. The GitHub Actions CI pipeline (`.github/workflows/release.yml`) builds `.dmg`, `.zip`, and `.exe` binaries, and creates a Draft Release on GitHub.
+5. Review, write release notes, and publish. Packaged installations will auto-detect the update next time they launch.
 
 ---
 
 ## License
 
-MIT
+[MIT](LICENSE)
+
