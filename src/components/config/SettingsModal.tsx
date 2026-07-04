@@ -415,7 +415,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                 <p className="text-[9px] text-white/20 leading-relaxed">
                   Coaster HUD Studio
                 </p>
-                <p className="text-[9px] text-white/15">v1.0.0</p>
+                <p className="text-[9px] text-white/15">v1.0.1</p>
               </div>
             </div>
 
@@ -1014,7 +1014,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                             <span className="text-[10px] text-white/40 mt-0.5">Desktop Application Release</span>
                           </div>
                           <span className="px-2.5 py-1 rounded-lg bg-[var(--t-primary)]/10 border border-[var(--t-primary)]/20 text-xxs font-bold text-[var(--t-primary)]">
-                            v1.0.0
+                            v1.0.1
                           </span>
                         </div>
 
