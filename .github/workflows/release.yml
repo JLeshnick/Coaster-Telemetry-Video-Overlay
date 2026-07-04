@@ -30,8 +30,21 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Build & Publish Electron App
+      - name: Build Electron App (Package Only)
+        run: npm run build:electron
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/latest*.yml
+            release/*.blockmap
+          tag_name: ${{ github.ref_name }}
+          name: Coaster HUD Studio ${{ github.ref_name }}
+          draft: false
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          npm run build:electron -- --publish always
