@@ -63,15 +63,15 @@ Focuses on workflow quality-of-life adjustments, layout safety nets, and smoothe
 
 Focuses on the video export step, background preparation, and advanced system metrics.
 
-- [ ] **Task 3.1: Export Time and File Size Estimator**
+- [x] **Task 3.1: Export Time and File Size Estimator**
   - **Goal**: Provide user feedback on resolution, bitrate, and time expectations before export begins.
   - **Implementation**:
     - Add a calculation helper in [ExportPanel.tsx](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/components/config/ExportPanel.tsx) using the current trim range duration, target framerate (FPS), and selected quality/CRF bitrate variables.
-- [ ] **Task 3.2: Prefetch ffmpeg.wasm Binaries**
+- [x] **Task 3.2: Prefetch ffmpeg.wasm Binaries**
   - **Goal**: Preload the large ffmpeg.wasm files in the background before the user enters the Export step.
   - **Implementation**:
     - Once the telemetry processing worker finishes and `isReady` becomes true, initiate the ffmpeg.wasm prefetch in the background so it's ready when the user lands on the Export screen.
-- [ ] **Task 3.3: Collapsible Sensor Diagnostics Panel**
+- [x] **Task 3.3: Collapsible Sensor Diagnostics Panel**
   - **Goal**: Provide a details pane for power users to analyze raw sensor logs and complementary filter performance.
   - **Implementation**:
     - Create a new tab or collapsible panel in [SettingsModal.tsx](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/components/config/SettingsModal.tsx) displaying telemetry rates (Hz), row counts, and synchronization statistics.

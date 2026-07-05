@@ -10,6 +10,35 @@ import { drawHUD } from '@/lib/hud-render';
 export type ExportStatus = 'idle' | 'exporting' | 'done' | 'error';
 export type ExportFormat = 'webm' | 'mp4';
 
+let globalFFmpegPromise: Promise<FFmpeg> | null = null;
+
+export async function preloadFFmpeg(): Promise<FFmpeg> {
+  if (globalFFmpegPromise) return globalFFmpegPromise;
+
+  globalFFmpegPromise = (async () => {
+    const ffmpeg = new FFmpeg();
+    ffmpeg.on('log', ({ message }) => console.log('[ffmpeg]', message));
+
+    const hasSharedArrayBuffer = typeof SharedArrayBuffer !== 'undefined';
+    if (hasSharedArrayBuffer) {
+      await ffmpeg.load({
+        coreURL:   '/ffmpeg/ffmpeg-core-mt.js',
+        wasmURL:   '/ffmpeg/ffmpeg-core-mt.wasm',
+        workerURL: '/ffmpeg/ffmpeg-core-mt.worker.js',
+      });
+    } else {
+      console.warn('[ffmpeg] SharedArrayBuffer not available — using single-threaded core.');
+      await ffmpeg.load({
+        coreURL: '/ffmpeg/ffmpeg-core.js',
+        wasmURL: '/ffmpeg/ffmpeg-core.wasm',
+      });
+    }
+    return ffmpeg;
+  })();
+
+  return globalFFmpegPromise;
+}
+
 interface Options {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   syncOffset: number;
@@ -36,25 +65,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
   // ── FFmpeg loader (WASM Fallback) ─────────────────────────────────────────────
   const loadFFmpeg = async () => {
-    if (ffmpegRef.current) return ffmpegRef.current;
-    const ffmpeg = new FFmpeg();
-    ffmpeg.on('log', ({ message }) => console.log('[ffmpeg]', message));
-
-    const hasSharedArrayBuffer = typeof SharedArrayBuffer !== 'undefined';
-    if (hasSharedArrayBuffer) {
-      await ffmpeg.load({
-        coreURL:   '/ffmpeg/ffmpeg-core-mt.js',
-        wasmURL:   '/ffmpeg/ffmpeg-core-mt.wasm',
-        workerURL: '/ffmpeg/ffmpeg-core-mt.worker.js',
-      });
-    } else {
-      console.warn('[ffmpeg] SharedArrayBuffer not available — using single-threaded core.');
-      await ffmpeg.load({
-        coreURL: '/ffmpeg/ffmpeg-core.js',
-        wasmURL: '/ffmpeg/ffmpeg-core.wasm',
-      });
-    }
-
+    const ffmpeg = await preloadFFmpeg();
     ffmpegRef.current = ffmpeg;
     return ffmpeg;
   };
