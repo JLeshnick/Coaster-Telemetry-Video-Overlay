@@ -38,7 +38,14 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
     <div className="glass-panel rounded-lg p-2 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: w.color }} />
+          <label className="relative w-3.5 h-3.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform" style={{ background: w.color }} title="Change Color">
+            <input
+              type="color"
+              value={w.color}
+              onChange={(e) => updateWidget(w.id, { color: e.target.value })}
+              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+            />
+          </label>
           <span className="text-sm text-white font-medium truncate">{def.label}</span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -178,24 +185,26 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
       {w.type === 'plot' && (
         <div className="flex flex-col gap-1 pt-2 border-t border-white/5">
           <span className="text-[10px] text-white/50 uppercase">Plot Traces</span>
-          <div className="flex flex-wrap gap-2">
-            {(['speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'lateralG'] as MetricKey[]).map(metric => (
-               <label key={metric} className="flex items-center gap-1 cursor-pointer select-none">
+          <div className="flex flex-wrap gap-x-2 gap-y-1.5 max-h-24 overflow-y-auto pr-1">
+            {(Object.keys(METRICS) as MetricKey[])
+              .filter(metric => !['plot', 'trackMap', 'label', 'timer'].includes(metric))
+              .map(metric => (
+                <label key={metric} className="flex items-center gap-1 cursor-pointer select-none">
                   <input
-                     type="checkbox"
-                     checked={(w.plotMetrics ?? ['speed', 'gForce', 'altitude']).includes(metric)}
-                     onChange={(e) => {
-                        const current = w.plotMetrics ?? ['speed', 'gForce', 'altitude'];
-                        if (e.target.checked) {
-                           updateWidget(w.id, { plotMetrics: [...current, metric] });
-                        } else {
-                           updateWidget(w.id, { plotMetrics: current.filter(m => m !== metric) });
-                        }
-                     }}
-                     className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                    type="checkbox"
+                    checked={(w.plotMetrics ?? ['speed', 'gForce', 'altitude']).includes(metric)}
+                    onChange={(e) => {
+                      const current = w.plotMetrics ?? ['speed', 'gForce', 'altitude'];
+                      if (e.target.checked) {
+                        updateWidget(w.id, { plotMetrics: [...current, metric] });
+                      } else {
+                        updateWidget(w.id, { plotMetrics: current.filter(m => m !== metric) });
+                      }
+                    }}
+                    className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
                   />
                   <span className="text-[10px] text-white/70">{METRICS[metric].label}</span>
-               </label>
+                </label>
             ))}
           </div>
         </div>
