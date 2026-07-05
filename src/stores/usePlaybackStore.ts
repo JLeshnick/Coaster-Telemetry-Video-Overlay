@@ -7,7 +7,7 @@ interface PlaybackState {
   isPlaying: boolean;
   playbackRate: number;
   syncOffset: number;
-  syncPoint: { videoTime: number; telemetryTime: number; source: 'point' | 'auto' | 'manual'; label?: string } | null;
+  syncPoint: { videoTime: number; telemetryTime: number; source: 'point' | 'auto' | 'manual'; method?: string; label?: string } | null;
   isScrubbing: boolean;
   videoAspectRatio: number | null;
   trimStart: number;
@@ -22,7 +22,7 @@ interface PlaybackState {
   setPlaying: (p: boolean) => void;
   setPlaybackRate: (r: number) => void;
   setSyncOffset: (offset: number) => void;
-  setSyncPoint: (point: { videoTime: number; telemetryTime: number; source: 'point' | 'auto' | 'manual'; label?: string } | null) => void;
+  setSyncPoint: (point: { videoTime: number; telemetryTime: number; source: 'point' | 'auto' | 'manual'; method?: string; label?: string } | null) => void;
   adjustSyncOffset: (delta: number) => void;
   setIsScrubbing: (s: boolean) => void;
   setVideoAspectRatio: (ratio: number) => void;
