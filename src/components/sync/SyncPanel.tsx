@@ -67,22 +67,22 @@ export function SyncPanel({ videoRef }: Props) {
         </div>
 
         <Tabs value={syncPanelTab} onValueChange={(v) => setSyncPanelTab(v as typeof syncPanelTab)}>
-          <TabsList className="w-full bg-white/5 p-1 rounded-lg">
+          <TabsList className="w-full bg-white/5 p-1 rounded-lg border border-white/5">
             <TabsTrigger 
               value="offset" 
-              className="flex-1 text-xs data-[state=active]:bg-[var(--t-primary)]/12 data-[state=active]:text-[var(--t-primary)] cursor-pointer"
+              className="flex-1 text-xs data-[state=active]:!bg-[var(--t-primary)]/15 data-[state=active]:!text-[var(--t-primary)] data-[state=active]:!border-[var(--t-primary)]/25 border border-transparent font-semibold cursor-pointer"
             >
               Offset Slider
             </TabsTrigger>
             <TabsTrigger 
               value="point" 
-              className="flex-1 text-xs data-[state=active]:bg-[var(--t-primary)]/12 data-[state=active]:text-[var(--t-primary)] cursor-pointer"
+              className="flex-1 text-xs data-[state=active]:!bg-[var(--t-primary)]/15 data-[state=active]:!text-[var(--t-primary)] data-[state=active]:!border-[var(--t-primary)]/25 border border-transparent font-semibold cursor-pointer"
             >
               Point Sync
             </TabsTrigger>
             <TabsTrigger 
               value="auto" 
-              className="flex-1 text-xs data-[state=active]:bg-[var(--t-primary)]/12 data-[state=active]:text-[var(--t-primary)] cursor-pointer"
+              className="flex-1 text-xs data-[state=active]:!bg-[var(--t-primary)]/15 data-[state=active]:!text-[var(--t-primary)] data-[state=active]:!border-[var(--t-primary)]/25 border border-transparent font-semibold cursor-pointer"
             >
               Auto-Detect
             </TabsTrigger>
