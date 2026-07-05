@@ -18,6 +18,33 @@ export function ExportPanel({ videoRef }: Props) {
   const syncOffset = usePlaybackStore((s) => s.syncOffset);
   const { status, progress, downloadUrl, startExport, cancelExport, errorMessage } = useVideoExport({ videoRef, syncOffset });
 
+  const { trimStart, trimEnd, duration: videoDuration } = usePlaybackStore();
+  const exportDuration = (trimEnd || videoDuration) - trimStart;
+
+  // File size calculation:
+  let estimatedBitrateMbps = 6;
+  if (format === 'mp4') {
+    if (quality === '18') estimatedBitrateMbps = 15;
+    else if (quality === '23') estimatedBitrateMbps = 6;
+    else if (quality === '28') estimatedBitrateMbps = 2.5;
+  } else {
+    estimatedBitrateMbps = Number(quality) || 12;
+  }
+  const estimatedSizeBytes = (exportDuration * estimatedBitrateMbps * 1000000) / 8;
+  const estimatedSizeMB = Math.round((estimatedSizeBytes / (1024 * 1024)) * 10) / 10;
+
+  // Render duration estimation:
+  let speedFactor = 1.0;
+  if (format === 'webm') {
+    speedFactor = 1.0; // WebM is real-time capture
+  } else {
+    speedFactor = fps === '60' ? 3.0 : 1.5;
+  }
+  const estimatedTimeSec = Math.round(exportDuration * speedFactor);
+  const estimatedTimeStr = estimatedTimeSec > 60 
+    ? `${Math.floor(estimatedTimeSec / 60)}m ${estimatedTimeSec % 60}s`
+    : `${estimatedTimeSec}s`;
+
   return (
     <div className="space-y-6">
       <div className="space-y-4">
@@ -74,6 +101,28 @@ export function ExportPanel({ videoRef }: Props) {
             </Select>
           </div>
         </div>
+      </div>
+
+      {/* Estimation Card */}
+      <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 space-y-2.5 text-left">
+        <h4 className="text-xs font-bold text-white uppercase tracking-wider">Estimated Resource Usage</h4>
+        <div className="grid grid-cols-2 gap-4 text-xs">
+          <div className="space-y-0.5">
+            <span className="text-white/40 block">Output File Size</span>
+            <span className="text-sm font-semibold text-white font-mono">
+              ~{estimatedSizeMB > 1000 ? `${(estimatedSizeMB / 1024).toFixed(1)} GB` : `${estimatedSizeMB} MB`}
+            </span>
+          </div>
+          <div className="space-y-0.5">
+            <span className="text-white/40 block">Render Duration</span>
+            <span className="text-sm font-semibold text-white font-mono">
+              ~{estimatedTimeStr}
+            </span>
+          </div>
+        </div>
+        <p className="text-[10px] text-white/30 italic">
+          * Estimates are approximations. Render speed varies with device performance.
+        </p>
       </div>
 
       <div className="bg-black/20 border border-white/5 rounded-lg p-3">

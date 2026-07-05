@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { 
-  Settings, Folder, HardDrive, Cpu, Palette, Loader2
+  Settings, Folder, HardDrive, Cpu, Palette, Loader2, Activity
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { ProjectsTab } from './settings/ProjectsTab';
 import { PathsTab } from './settings/PathsTab';
 import { AppearanceTab } from './settings/AppearanceTab';
+import { DiagnosticsTab } from './settings/DiagnosticsTab';
 import { AppTab } from './settings/AppTab';
 
 interface Props {
@@ -28,7 +29,7 @@ interface LocalProject {
   videoFilePath?: string;
 }
 
-type TabKey = 'projects' | 'paths' | 'appearance' | 'app';
+type TabKey = 'projects' | 'paths' | 'appearance' | 'diagnostics' | 'app';
 
 export function SettingsModal({ isOpen, onClose }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>('projects');
@@ -143,6 +144,12 @@ export function SettingsModal({ isOpen, onClose }: Props) {
       description: 'Themes & display'
     },
     {
+      key: 'diagnostics',
+      icon: <Activity className="w-4 h-4" />,
+      label: 'Diagnostics',
+      description: 'Sensor data health'
+    },
+    {
       key: 'app',
       icon: <Cpu className="w-4 h-4" />,
       label: 'Application',
@@ -166,7 +173,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
             </DialogDescription>
           </div>
         </DialogHeader>
-
+ 
         {settings ? (
           <div className="flex-1 flex min-h-0 overflow-hidden">
             
@@ -194,7 +201,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                   </div>
                 </button>
               ))}
-
+ 
               {/* Sidebar footer */}
               <div className="mt-auto pt-3 px-1 border-t border-white/8">
                 <p className="text-[9px] text-white/20 leading-relaxed font-semibold">
@@ -203,7 +210,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                 <p className="text-[9px] text-white/15">v1.0.1</p>
               </div>
             </div>
-
+ 
             {/* MAIN CONTENT AREA */}
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
               
@@ -215,7 +222,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                   onCloseSettings={onClose}
                 />
               )}
-
+ 
               {activeTab === 'paths' && (
                 <PathsTab 
                   settings={settings}
@@ -223,11 +230,15 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                   handleSelectDir={handleSelectDir}
                 />
               )}
-
+ 
               {activeTab === 'appearance' && (
                 <AppearanceTab />
               )}
-
+ 
+              {activeTab === 'diagnostics' && (
+                <DiagnosticsTab />
+              )}
+ 
               {activeTab === 'app' && (
                 <AppTab 
                   handleCheckForUpdates={handleCheckForUpdates}
@@ -236,7 +247,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                   handleResetLocalStorage={handleResetLocalStorage}
                 />
               )}
-
+ 
             </div>
           </div>
         ) : (

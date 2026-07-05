@@ -155,6 +155,11 @@ export function UploadPanel() {
 
       setTelemetryData(data);
       
+      // Prefetch ffmpeg.wasm binaries in background for export speedups
+      import('@/hooks/useVideoExport').then(({ preloadFFmpeg }) => {
+        preloadFFmpeg().catch((err) => console.warn('Failed to prefetch ffmpeg in background:', err));
+      });
+      
       const pStore = useProjectStore.getState();
       pStore.setProjectName(projectName.trim());
       
