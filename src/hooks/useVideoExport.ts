@@ -157,10 +157,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       // We store the path separately to avoid IndexedDB serialization issues
       let inputVideoPath = videoFilePath || '';
       
-      console.log('[export] Debug - videoFilePath:', videoFilePath);
-      console.log('[export] Debug - videoFilePath:', videoFilePath);
-      console.log('[export] Debug - videoFile?.path:', (videoFile as any)?.path);
-      
       // Fallback to File object path (for traditional file inputs)
       if (!inputVideoPath && videoFile) {
         inputVideoPath = (videoFile as any)?.path || '';
