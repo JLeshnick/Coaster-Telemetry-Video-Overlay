@@ -37,21 +37,21 @@ Focuses on resolving immediate bugs, exposing hidden capabilities, cleaning up c
 
 Focuses on workflow quality-of-life adjustments, layout safety nets, and smoother designer interactions.
 
-- [ ] **Task 2.1: Undo/Redo State Stack for HUD Designer**
+- [x] **Task 2.1: Undo/Redo State Stack for HUD Designer**
   - **Goal**: Add standard Undo/Redo capabilities for widget move/resize events.
   - **Implementation**:
     - Implement a history stack or use middleware (like `zundo`) in [useHUDStore.ts](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/stores/useHUDStore.ts) to track changes to the `widgets` array.
     - Add keyboard shortcuts (`Cmd+Z` / `Cmd+Shift+Z`) in `useKeyboardShortcuts.ts` and undo/redo buttons in [Header.tsx](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/components/layout/Header.tsx).
-- [ ] **Task 2.2: Widget Snapping & Alignment Guides**
+- [x] **Task 2.2: Widget Snapping & Alignment Guides**
   - **Goal**: Help users align widgets neatly on the canvas.
   - **Implementation**:
     - Update [useWidgetInteraction.ts](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/hooks/useWidgetInteraction.ts) to calculate proximity to margins, center-lines, and other widgets' edges.
     - Render temporary vertical/horizontal alignment lines on the overlay canvas in [HUDLayer.tsx](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/components/overlay/HUDLayer.tsx) when dragging.
-- [ ] **Task 2.3: Project Auto-save on Workflow Step Navigation**
+- [x] **Task 2.3: Project Auto-save on Workflow Step Navigation**
   - **Goal**: Warding off accidental work loss when clicking away from Design or Sync panels.
   - **Implementation**:
     - Intercept step change function calls in `useUIStore.ts` or add an effect observer to auto-trigger `saveProject` when moving between wizard steps.
-- [ ] **Task 2.4: Step Wizard Validation & Locked States**
+- [x] **Task 2.4: Step Wizard Validation & Locked States**
   - **Goal**: Clearly direct users through the 5-step workflow.
   - **Implementation**:
     - Enhance [WizardSidebar.tsx](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/components/layout/WizardSidebar.tsx) to render checkmarks when requirements for previous steps are fulfilled.
