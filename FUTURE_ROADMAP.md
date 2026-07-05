@@ -6,26 +6,26 @@ This roadmap outlines future improvements, features, performance optimizations, 
 
 Focuses on resolving immediate bugs, exposing hidden capabilities, cleaning up codebase anomalies, and improving settings modularity.
 
-- [ ] **Task 1.1: Per-Widget Color Picker UI**
+- [x] **Task 1.1: Per-Widget Color Picker UI**
   - **Goal**: Expose widget color customization in the HUD Designer panel.
   - **Implementation**:
     - Modify [WidgetRow.tsx](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/components/config/WidgetRow.tsx) to render a color palette picker or standard HTML color input for each active widget row.
     - Hook it up to `updateWidget(widget.id, { color: newColor })` from `useHUDStore.ts`.
-- [ ] **Task 1.2: Expose All Metrics for Telemetry Plot Widget**
+- [x] **Task 1.2: Expose All Metrics for Telemetry Plot Widget**
   - **Goal**: Allow users to trace any telemetry metric in the Plot widget overlay, not just the hardcoded 6.
   - **Implementation**:
     - In [WidgetRow.tsx](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/components/config/WidgetRow.tsx), locate the checkboxes under the plot type widget.
     - Replace the hardcoded array `['speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'lateralG']` with keys from `METRICS` in [constants.ts](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/lib/constants.ts).
-- [ ] **Task 1.3: Clean Up Unused Root-level Scripts & Debug Logs**
+- [x] **Task 1.3: Clean Up Unused Root-level Scripts & Debug Logs**
   - **Goal**: Clean up repository junk files and remove redundant debug output.
   - **Implementation**:
     - Remove unused scripts in the repository root: `extract.py`, `rewrite_export.js`, and `rewrite_panel.js`.
     - Strip debug logs from [useVideoExport.ts](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/hooks/useVideoExport.ts) (specifically duplicate logging on lines 160–161 and console outputs on lines 162–184).
-- [ ] **Task 1.4: Refactor SettingsModal to Smaller Sub-components**
+- [x] **Task 1.4: Refactor SettingsModal to Smaller Sub-components**
   - **Goal**: Simplify [SettingsModal.tsx](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/components/config/SettingsModal.tsx) (currently >1100 lines).
   - **Implementation**:
     - Decompose into smaller sub-components inside `src/components/config/settings/` (e.g. `ProjectsTab.tsx`, `PathsTab.tsx`, `AppearanceTab.tsx`, `AppDiagnosticsTab.tsx`).
-- [ ] **Task 1.5: Persist 3D Track View State & Refactor Direct DOM Queries**
+- [x] **Task 1.5: Persist 3D Track View State & Refactor Direct DOM Queries**
   - **Goal**: Prevent resetting 3D Track Map coloring preference on step navigation, and use React refs instead of direct DOM selections.
   - **Implementation**:
     - Move `colorBy` state from [TrackControls.tsx](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/components/track/TrackControls.tsx) into a persistent store (e.g. `useProjectStore.ts` or `useUIStore.ts`).
