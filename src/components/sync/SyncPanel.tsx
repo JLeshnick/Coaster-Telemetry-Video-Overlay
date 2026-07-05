@@ -43,7 +43,9 @@ export function SyncPanel({ videoRef }: Props) {
             <div className="min-w-0 flex-1">
               {syncOffset !== 0 ? (
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-white">Timelines Aligned</p>
+                  <p className="font-semibold text-white">
+                    Timelines Aligned {syncPoint?.method ? `via ${syncPoint.method}` : ''}
+                  </p>
                   <p className="text-white/50 text-[10px]">
                     {syncPoint?.label || (
                       syncPoint?.source === 'manual' 
@@ -65,10 +67,25 @@ export function SyncPanel({ videoRef }: Props) {
         </div>
 
         <Tabs value={syncPanelTab} onValueChange={(v) => setSyncPanelTab(v as typeof syncPanelTab)}>
-          <TabsList className="w-full bg-white/5">
-            <TabsTrigger value="offset" className="flex-1 text-xs">Offset Slider</TabsTrigger>
-            <TabsTrigger value="point" className="flex-1 text-xs">Point Sync</TabsTrigger>
-            <TabsTrigger value="auto" className="flex-1 text-xs">Auto-Detect</TabsTrigger>
+          <TabsList className="w-full bg-white/5 p-1 rounded-lg">
+            <TabsTrigger 
+              value="offset" 
+              className="flex-1 text-xs data-[state=active]:bg-[var(--t-primary)]/12 data-[state=active]:text-[var(--t-primary)] cursor-pointer"
+            >
+              Offset Slider
+            </TabsTrigger>
+            <TabsTrigger 
+              value="point" 
+              className="flex-1 text-xs data-[state=active]:bg-[var(--t-primary)]/12 data-[state=active]:text-[var(--t-primary)] cursor-pointer"
+            >
+              Point Sync
+            </TabsTrigger>
+            <TabsTrigger 
+              value="auto" 
+              className="flex-1 text-xs data-[state=active]:bg-[var(--t-primary)]/12 data-[state=active]:text-[var(--t-primary)] cursor-pointer"
+            >
+              Auto-Detect
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="offset" className="mt-4">
