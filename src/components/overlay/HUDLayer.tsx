@@ -122,8 +122,10 @@ export function HUDLayer({ videoRef }: Props) {
     let customScale = 1;
 
     const defaultDims = getWidgetDefaultSizes(w.type, w.size);
-    const wW = w.width ?? defaultDims.width;
-    const wH = w.height ?? defaultDims.height;
+    const baseW = w.width ?? defaultDims.width;
+    const baseH = w.height ?? defaultDims.height;
+    const wW = baseW * previewScale;
+    const wH = baseH * previewScale;
 
     if (w.type === 'track-map') {
       child = <TrackOverlay width={wW} height={wH} />;
@@ -157,13 +159,8 @@ export function HUDLayer({ videoRef }: Props) {
         // AND then scales it down to the actual display preview size.
         customScale = (w.width / defaultDims.width) * previewScale;
       } else {
-        // If they just switched to freeform, it should remain proportional to the video as in docked mode.
-        // It renders at defaultDims.width. We want it to be scaled down by previewScale... 
-        // Wait, if w.width is NOT set, export uses widgetScale * w.width.
-        // So the "implicit" 1920-relative width is `defaultDims.width * widgetScale_of_docked`.
-        // We can just leave customScale = 1 for un-resized widgets, because they render at defaultDims.width 
-        // which matches the docked mode size on the preview!
-        customScale = 1;
+        // Fall back to previewScale so it starts aligned with the display container width.
+        customScale = previewScale;
       }
     }
 
@@ -198,8 +195,8 @@ export function HUDLayer({ videoRef }: Props) {
               dragContextRef.current = {
                  offsetX: (w.x ?? 0) - mouseX,
                  offsetY: (w.y ?? 0) - mouseY,
-                 startW: wW,
-                 startH: wH,
+                 startW: baseW,
+                 startH: baseH,
                  aspect: 1,
                  dirX: 0,
                  dirY: 0
@@ -232,11 +229,11 @@ export function HUDLayer({ videoRef }: Props) {
                 const widgetY = w.y ?? 0;
                 
                 dragContextRef.current = {
-                   offsetX: (wW / 2) - h.dirX * (mouseX - widgetX),
-                   offsetY: (wH / 2) - h.dirY * (mouseY - widgetY),
-                   startW: wW,
-                   startH: wH,
-                   aspect: wH / wW,
+                   offsetX: (baseW / 2) - h.dirX * (mouseX - widgetX),
+                   offsetY: (baseH / 2) - h.dirY * (mouseY - widgetY),
+                   startW: baseW,
+                   startH: baseH,
+                   aspect: baseH / baseW,
                    dirX: h.dirX,
                    dirY: h.dirY
                 };
