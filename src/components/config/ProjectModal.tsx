@@ -341,17 +341,17 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
           </div>
 
           {mode === 'load' && settings && (
-            <div className="mb-3 p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-3 shrink-0">
+            <div className="mb-3 p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0 flex-1 text-left">
                 <span className="text-[9px] text-white/40 uppercase tracking-wider block font-bold leading-none mb-1">Projects Folder</span>
-                <span className="text-xxs text-white/70 font-mono block truncate" title={settings.projectsDir}>
+                <span className="text-xxs text-white/70 font-mono block break-all leading-normal" title={settings.projectsDir}>
                   {settings.projectsDir}
                 </span>
               </div>
               <Button 
                 size="xs" 
                 variant="outline" 
-                className="h-6 text-[10px] border-white/15 hover:bg-white/5 text-white shrink-0 cursor-pointer"
+                className="h-6 text-[10px] border-white/15 hover:bg-white/5 text-white shrink-0 cursor-pointer mt-0.5"
                 onClick={handleChangeProjectsDir}
               >
                 Change
