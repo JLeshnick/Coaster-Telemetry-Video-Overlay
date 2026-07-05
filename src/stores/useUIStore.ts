@@ -36,7 +36,12 @@ export const useUIStore = create<UIState>((set) => ({
   chartHeight: 'md',
   trackColorBy: 'speed',
 
-  setStep: (step: WorkflowStep) => set({ step }),
+  setStep: (step: WorkflowStep) => {
+    set({ step });
+    import('@/lib/project-saver').then(({ saveActiveProject }) => {
+      saveActiveProject().catch((err) => console.error('Auto-save failed on step change:', err));
+    });
+  },
   setRightPanelTab: (rightPanelTab: UIState['rightPanelTab']) => set({ rightPanelTab }),
   setSyncPanelTab: (syncPanelTab: UIState['syncPanelTab']) => set({ syncPanelTab }),
   setFullscreen: (isFullscreen: boolean) => set({ isFullscreen }),
