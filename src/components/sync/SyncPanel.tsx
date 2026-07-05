@@ -6,7 +6,7 @@ import { AccelerationPreview } from './AccelerationPreview';
 import { useUIStore } from '@/stores/useUIStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { Button } from '@/components/ui/button';
-import { Scissors } from 'lucide-react';
+import { Scissors, Link } from 'lucide-react';
 import { cn, formatTime } from '@/lib/utils';
 import type React from 'react';
 
@@ -16,12 +16,53 @@ interface Props {
 
 export function SyncPanel({ videoRef }: Props) {
   const { syncPanelTab, setSyncPanelTab } = useUIStore();
-  const { duration, trimStart, trimEnd, isTrimming, toggleTrimMode } = usePlaybackStore();
+  const { duration, trimStart, trimEnd, isTrimming, toggleTrimMode, syncOffset, syncPoint } = usePlaybackStore();
 
   return (
     <div className="space-y-6">
       <div className="space-y-4">
         <AccelerationPreview />
+
+        {/* Sync Status Card */}
+        <div className="glass-panel p-3.5 rounded-xl border border-white/10 flex flex-col gap-2 text-left bg-white/3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <div className={cn(
+                "w-2 h-2 rounded-full",
+                syncOffset !== 0 ? "bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.5)]" : "bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.5)]"
+              )} />
+              <span className="text-xs font-bold text-white uppercase tracking-wider">Sync Alignment</span>
+            </div>
+            <span className="text-[10px] text-white/50 font-mono bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
+              Offset: {syncOffset > 0 ? `+${syncOffset.toFixed(2)}` : syncOffset.toFixed(2)}s
+            </span>
+          </div>
+
+          <div className="text-xxs text-white/70 leading-relaxed font-normal flex items-start gap-2">
+            <Link className={cn("w-3.5 h-3.5 mt-0.5 shrink-0", syncOffset !== 0 ? "text-green-400" : "text-yellow-400")} />
+            <div className="min-w-0 flex-1">
+              {syncOffset !== 0 ? (
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-white">Timelines Aligned</p>
+                  <p className="text-white/50 text-[10px]">
+                    {syncPoint?.label || (
+                      syncPoint?.source === 'manual' 
+                        ? `Offset tuned manually to ${syncOffset.toFixed(2)}s.`
+                        : `Timeline offset shifted by ${syncOffset.toFixed(2)} seconds.`
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-yellow-400/90">Unsynced (Default 0.0s)</p>
+                  <p className="text-white/50 text-[10px]">
+                    Timelines match raw start points. Use the tools below to match video playhead to telemetry peaks.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
 
         <Tabs value={syncPanelTab} onValueChange={(v) => setSyncPanelTab(v as typeof syncPanelTab)}>
           <TabsList className="w-full bg-white/5">

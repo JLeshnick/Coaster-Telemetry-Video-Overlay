@@ -8,7 +8,7 @@ import { formatOffset } from '@/lib/utils';
 import { useState } from 'react';
 
 export function OffsetSlider() {
-  const { syncOffset, setSyncOffset, adjustSyncOffset } = usePlaybackStore();
+  const { syncOffset, setSyncOffset, adjustSyncOffset, setSyncPoint } = usePlaybackStore();
   const [fineMode, setFineMode] = useState(false);
   const step = fineMode ? 0.01 : 0.05;
 
@@ -35,7 +35,14 @@ export function OffsetSlider() {
         max={30}
         step={step}
         value={[syncOffset]}
-        onValueChange={(v) => setSyncOffset(v[0])}
+        onValueChange={(v) => {
+          setSyncOffset(v[0]);
+          setSyncPoint({
+            videoTime: usePlaybackStore.getState().currentTime,
+            telemetryTime: Math.max(0, usePlaybackStore.getState().currentTime - v[0]),
+            source: 'manual'
+          });
+        }}
         className="w-full"
       />
 
@@ -58,7 +65,10 @@ export function OffsetSlider() {
         variant="outline"
         size="sm"
         className="w-full border-white/20 bg-white/5 text-white/70 hover:text-white"
-        onClick={() => setSyncOffset(0)}
+        onClick={() => {
+          setSyncOffset(0);
+          setSyncPoint(null);
+        }}
       >
         Reset to Zero
       </Button>
