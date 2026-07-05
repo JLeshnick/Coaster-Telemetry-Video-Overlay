@@ -1,10 +1,29 @@
 import { useState, useRef, RefObject } from 'react';
 import { useHUDStore } from '@/stores/useHUDStore';
+import { getWidgetDefaultSizes } from '@/lib/utils';
+import type { HUDWidget } from '@/lib/types';
 
 export function useWidgetInteraction(containerRef: RefObject<HTMLDivElement | null>) {
   const { layoutMode, canvasWidth, canvasHeight, updateWidget } = useHUDStore();
-  const [dragTarget, setDragTarget] = useState<string | null>(null);
-  const [resizeTarget, setResizeTarget] = useState<string | null>(null);
+  const [dragTarget, _setDragTarget] = useState<string | null>(null);
+  const [resizeTarget, _setResizeTarget] = useState<string | null>(null);
+  const [startingWidgets, setStartingWidgets] = useState<HUDWidget[] | null>(null);
+  const [snappedGuides, setSnappedGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
+
+  const setDragTarget = (id: string | null) => {
+    if (id !== null) {
+      setStartingWidgets(useHUDStore.getState().widgets);
+    }
+    _setDragTarget(id);
+  };
+
+  const setResizeTarget = (id: string | null) => {
+    if (id !== null) {
+      setStartingWidgets(useHUDStore.getState().widgets);
+    }
+    _setResizeTarget(id);
+  };
+
   const dragContextRef = useRef({ offsetX: 0, offsetY: 0, startW: 100, startH: 100, aspect: 1, dirX: 1, dirY: 1 });
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -16,10 +35,95 @@ export function useWidgetInteraction(containerRef: RefObject<HTMLDivElement | nu
     if (dragTarget) {
       let x = (xPct * canvasWidth) + dragContextRef.current.offsetX;
       let y = (yPct * canvasHeight) + dragContextRef.current.offsetY;
+
+      // Snapping Calculations (only in Freeform layout mode)
+      let snappedX: number | null = null;
+      let snappedY: number | null = null;
+
       if (layoutMode === 'grid') {
         x = Math.round(x / 40) * 40;
         y = Math.round(y / 40) * 40;
+      } else if (layoutMode === 'freeform') {
+        const targetW = useHUDStore.getState().widgets.find(w => w.id === dragTarget);
+        if (targetW) {
+          const defaultDims = getWidgetDefaultSizes(targetW.type, targetW.size);
+          const wW = targetW.width ?? defaultDims.width;
+          const wH = targetW.height ?? defaultDims.height;
+
+          const SNAP_THRESHOLD = 15; // Snapping distance threshold in px
+
+          // 1. Center of canvas horizontal alignment snap
+          if (Math.abs(x - canvasWidth / 2) < SNAP_THRESHOLD) {
+            x = canvasWidth / 2;
+            snappedX = canvasWidth / 2;
+          }
+          // 2. Margin alignment snaps (40px padding from edges)
+          else if (Math.abs((x - wW / 2) - 40) < SNAP_THRESHOLD) {
+            x = 40 + wW / 2;
+            snappedX = 40;
+          }
+          else if (Math.abs((x + wW / 2) - (canvasWidth - 40)) < SNAP_THRESHOLD) {
+            x = canvasWidth - 40 - wW / 2;
+            snappedX = canvasWidth - 40;
+          }
+
+          // 3. Center of canvas vertical alignment snap
+          if (Math.abs(y - canvasHeight / 2) < SNAP_THRESHOLD) {
+            y = canvasHeight / 2;
+            snappedY = canvasHeight / 2;
+          }
+          // 4. Margin vertical alignment snaps (40px padding from edges)
+          else if (Math.abs((y - wH / 2) - 40) < SNAP_THRESHOLD) {
+            y = 40 + wH / 2;
+            snappedY = 40;
+          }
+          else if (Math.abs((y + wH / 2) - (canvasHeight - 40)) < SNAP_THRESHOLD) {
+            y = canvasHeight - 40 - wH / 2;
+            snappedY = canvasHeight - 40;
+          }
+
+          // 5. Align with other widgets' centers and edges
+          const otherWidgets = useHUDStore.getState().widgets.filter(w => w.id !== dragTarget && w.visible);
+          for (const other of otherWidgets) {
+            const oDims = getWidgetDefaultSizes(other.type, other.size);
+            const oW = other.width ?? oDims.width;
+            const oH = other.height ?? oDims.height;
+            const oX = other.x ?? 0;
+            const oY = other.y ?? 0;
+
+            // X axis matching
+            if (snappedX === null) {
+              if (Math.abs(x - oX) < SNAP_THRESHOLD) { // Center-to-Center
+                x = oX;
+                snappedX = oX;
+              } else if (Math.abs((x - wW / 2) - (oX - oW / 2)) < SNAP_THRESHOLD) { // Left-to-Left
+                x = (oX - oW / 2) + wW / 2;
+                snappedX = oX - oW / 2;
+              } else if (Math.abs((x + wW / 2) - (oX + oW / 2)) < SNAP_THRESHOLD) { // Right-to-Right
+                x = (oX + oW / 2) - wW / 2;
+                snappedX = oX + oW / 2;
+              }
+            }
+
+            // Y axis matching
+            if (snappedY === null) {
+              if (Math.abs(y - oY) < SNAP_THRESHOLD) { // Center-to-Center
+                y = oY;
+                snappedY = oY;
+              } else if (Math.abs((y - wH / 2) - (oY - oH / 2)) < SNAP_THRESHOLD) { // Top-to-Top
+                y = (oY - oH / 2) + wH / 2;
+                snappedY = oY - oH / 2;
+              } else if (Math.abs((y + wH / 2) - (oY + oH / 2)) < SNAP_THRESHOLD) { // Bottom-to-Bottom
+                y = (oY + oH / 2) - wH / 2;
+                snappedY = oY + oH / 2;
+              }
+            }
+          }
+        }
       }
+
+      setSnappedGuides({ x: snappedX, y: snappedY });
+
       updateWidget(dragTarget, {
         x: Math.round(x),
         y: Math.round(y),
@@ -68,8 +172,16 @@ export function useWidgetInteraction(containerRef: RefObject<HTMLDivElement | nu
   };
 
   const handlePointerUp = () => {
-    setDragTarget(null);
-    setResizeTarget(null);
+    if (dragTarget || resizeTarget) {
+      const currentWidgets = useHUDStore.getState().widgets;
+      if (startingWidgets && JSON.stringify(startingWidgets) !== JSON.stringify(currentWidgets)) {
+        useHUDStore.getState().pushStateToHistory(startingWidgets);
+      }
+    }
+    _setDragTarget(null);
+    _setResizeTarget(null);
+    setStartingWidgets(null);
+    setSnappedGuides({ x: null, y: null });
   };
 
   return {
@@ -80,5 +192,6 @@ export function useWidgetInteraction(containerRef: RefObject<HTMLDivElement | nu
     dragContextRef,
     handlePointerMove,
     handlePointerUp,
+    snappedGuides,
   };
 }

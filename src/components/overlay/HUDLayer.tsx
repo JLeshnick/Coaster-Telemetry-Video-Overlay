@@ -107,7 +107,7 @@ export function HUDLayer({ videoRef }: Props) {
 
   const {
     dragTarget, setDragTarget, resizeTarget, setResizeTarget, dragContextRef,
-    handlePointerMove, handlePointerUp
+    handlePointerMove, handlePointerUp, snappedGuides
   } = useWidgetInteraction(containerRef);
 
   const renderWidget = (w: typeof widgets[0]) => {
@@ -269,6 +269,25 @@ export function HUDLayer({ videoRef }: Props) {
           backgroundSize: '40px 40px'
         }} />
       )}
+      
+      {/* Snapping Guidelines Overlay */}
+      {layoutMode === 'freeform' && dragTarget && snappedGuides && (
+        <div className="absolute inset-0 pointer-events-none z-50">
+          {snappedGuides.x !== null && (
+            <div 
+              className="absolute top-0 bottom-0 border-l border-dashed border-[var(--t-primary)]/80 shadow-[0_0_4px_rgba(34,211,238,0.4)]"
+              style={{ left: `${(snappedGuides.x / canvasWidth) * 100}%` }}
+            />
+          )}
+          {snappedGuides.y !== null && (
+            <div 
+              className="absolute left-0 right-0 border-t border-dashed border-[var(--t-primary)]/80 shadow-[0_0_4px_rgba(34,211,238,0.4)]"
+              style={{ top: `${(snappedGuides.y / canvasHeight) * 100}%` }}
+            />
+          )}
+        </div>
+      )}
+
       {layoutMode === 'docked' ? (
         ANCHOR_KEYS.map((anchor) => {
           const anchorWidgets = byAnchor.get(anchor) || [];
