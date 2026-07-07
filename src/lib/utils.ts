@@ -102,6 +102,20 @@ export function getWidgetDefaultSizes(type: string, size?: 'sm' | 'md' | 'lg') {
       const h = s === 'sm' ? 56  : s === 'lg' ? 100 : 72;
       return { width: w, height: h };
     }
+    case 'compass-rose': {
+      const val = s === 'sm' ? 80 : s === 'lg' ? 160 : 120;
+      return { width: val, height: val };
+    }
+    case 'g-meter-cluster': {
+      const w = s === 'sm' ? 120 : s === 'lg' ? 220 : 170;
+      const h = s === 'sm' ? 70  : s === 'lg' ? 120 : 96;
+      return { width: w, height: h };
+    }
+    case 'ride-stats-card': {
+      const w = s === 'sm' ? 180 : s === 'lg' ? 320 : 250;
+      const h = s === 'sm' ? 80  : s === 'lg' ? 150 : 110;
+      return { width: w, height: h };
+    }
     default: {
       const val = s === 'lg' ? 120 : s === 'sm' ? 80 : 100;
       return { width: val, height: val };

@@ -29,9 +29,12 @@ export type MetricKey =
   | 'plot'
   | 'trackMap'
   | 'label'
-  | 'timer';
+  | 'timer'
+  | 'compassRose'
+  | 'gMeterCluster'
+  | 'rideStats';
 
-export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar' | 'plot' | 'track-map' | 'label-card' | 'timer';
+export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar' | 'plot' | 'track-map' | 'label-card' | 'timer' | 'compass-rose' | 'g-meter-cluster' | 'ride-stats-card';
 
 export type WidgetAnchor =
   | 'top-left'
