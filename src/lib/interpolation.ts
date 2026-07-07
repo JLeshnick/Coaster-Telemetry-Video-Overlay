@@ -32,6 +32,35 @@ export function interp(
   return va + (vb - va) * frac;
 }
 
+// Angular interpolation between two sorted arrays at a given time t (shortest path, 0-360)
+export function interpAngle(
+  arr: Array<{ t: number }>,
+  t: number,
+  getValue: (p: { t: number }) => number | null,
+): number | null {
+  if (!arr.length) return null;
+  if (t <= arr[0].t) return getValue(arr[0]);
+  if (t >= arr[arr.length - 1].t) return getValue(arr[arr.length - 1]);
+
+  let lo = 0, hi = arr.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid].t <= t) lo = mid; else hi = mid;
+  }
+
+  const a = arr[lo], b = arr[hi];
+  const dt = b.t - a.t;
+  if (dt === 0) return getValue(a);
+  const frac = (t - a.t) / dt;
+  const va = getValue(a), vb = getValue(b);
+  if (va === null || vb === null) return va ?? vb;
+
+  let diff = vb - va;
+  // Normalize difference to [-180, 180] to find shortest path
+  diff = ((diff + 180) % 360 + 360) % 360 - 180;
+  return (va + diff * frac + 360) % 360;
+}
+
 /** Remove GPS track points where the implied ground speed to the next point exceeds maxMps. */
 function rejectGPSOutliers(points: TrackPoint[], maxMps = 100): TrackPoint[] {
   if (points.length < 2) return points;
@@ -162,13 +191,13 @@ export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
       gForce: interp(inputs.accel, t, (p) => (p as AccelPoint).gForce),
       altitude,
       heartRate: interp(inputs.hr, t, (p) => (p as HRPoint).bpm),
-      roll: interp(inputs.orient, t, (p) => (p as OrientPoint).roll),
-      pitch: interp(inputs.orient, t, (p) => (p as OrientPoint).pitch),
-      yaw: interp(inputs.orient, t, (p) => (p as OrientPoint).yaw),
-      leanAngle: interp(inputs.gravity, t, (p) => (p as GravityPoint).leanAngle),
+      roll: interpAngle(inputs.orient, t, (p) => (p as OrientPoint).roll),
+      pitch: interpAngle(inputs.orient, t, (p) => (p as OrientPoint).pitch),
+      yaw: interpAngle(inputs.orient, t, (p) => (p as OrientPoint).yaw),
+      leanAngle: interpAngle(inputs.gravity, t, (p) => (p as GravityPoint).leanAngle),
       dbfs: interp(inputs.mic, t, (p) => (p as MicPoint).dbfs),
       angularVelocity: interp(inputs.gyro, t, (p) => (p as GyroPoint).angularVelocity),
-      heading: interp(inputs.mag, t, (p) => (p as MagPoint).heading),
+      heading: interpAngle(inputs.mag, t, (p) => (p as MagPoint).heading),
       trackX: fusedTrackX ?? interp(inputs.location, t, (p) => (p as LocationPoint).trackX),
       trackY: fusedTrackY ?? interp(inputs.location, t, (p) => (p as LocationPoint).trackY),
       trackZ: fusedTrackZ != null ? (fusedTrackZ * 3.28084) : altitude,
