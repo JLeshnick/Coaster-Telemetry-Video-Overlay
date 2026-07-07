@@ -139,9 +139,9 @@ export function useWidgetInteraction(containerRef: RefObject<HTMLDivElement | nu
          
          const dirX = dragContextRef.current.dirX;
          const dirY = dragContextRef.current.dirY;
-         
-         let newW = targetW.width ?? 100;
-         let newH = targetW.height ?? 100;
+         const defaultDims = getWidgetDefaultSizes(targetW.type, targetW.size);
+         let newW = targetW.width ?? defaultDims.width;
+         let newH = targetW.height ?? defaultDims.height;
          
          if (dirX !== 0) {
             newW = (dirX * (mouseX - widgetX) + dragContextRef.current.offsetX) * 2;
