@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
-import type { MetricKey, RawRow, TelemetryFrame } from './types';
+import type { MetricKey, RawRow, TelemetryFrame, WidgetType } from './types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -120,6 +120,35 @@ export function getWidgetDefaultSizes(type: string, size?: 'sm' | 'md' | 'lg') {
       const val = s === 'lg' ? 120 : s === 'sm' ? 80 : 100;
       return { width: val, height: val };
     }
+  }
+}
+
+export function getCompatibleWidgetTypes(metric: MetricKey): WidgetType[] {
+  switch (metric) {
+    case 'plot':
+      return ['plot'];
+    case 'trackMap':
+      return ['track-map'];
+    case 'label':
+      return ['label-card'];
+    case 'timer':
+      return ['timer'];
+    case 'compassRose':
+      return ['compass-rose'];
+    case 'gMeterCluster':
+      return ['g-meter-cluster'];
+    case 'rideStats':
+      return ['ride-stats-card'];
+    case 'heading':
+      return ['compass-rose', 'gauge', 'readout', 'sparkline', 'speed-bar'];
+    case 'gForce':
+      return ['g-meter-cluster', 'friction-circle', 'gauge', 'readout', 'sparkline', 'speed-bar'];
+    case 'roll':
+    case 'pitch':
+    case 'yaw':
+      return ['orientation', 'gauge', 'readout', 'sparkline', 'speed-bar'];
+    default:
+      return ['gauge', 'readout', 'sparkline', 'speed-bar'];
   }
 }
 

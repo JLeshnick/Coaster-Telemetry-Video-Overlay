@@ -268,7 +268,6 @@ export function HUDLayer({ videoRef }: Props) {
       className="absolute inset-0 z-20 pointer-events-none overflow-hidden"
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
     >
       {layoutMode === 'grid' && (dragTarget || resizeTarget) && (
         <div className="absolute inset-0 pointer-events-none transition-opacity duration-300" style={{

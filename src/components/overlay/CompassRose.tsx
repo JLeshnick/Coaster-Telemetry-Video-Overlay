@@ -51,10 +51,11 @@ export function CompassRose({ heading, size = 'md', color = '#60a5fa', precision
         <circle cx={cx} cy={cy} r={r} fill="rgba(0,0,0,0.6)" />
 
         {/* Rotating Compass Ring */}
-        <motion.g
-          animate={{ transform: `rotate(${-currentHeading}deg)` }}
-          transition={{ type: 'tween', duration: 0.1, ease: 'linear' }}
-          style={{ transformOrigin: `${cx}px ${cy}px` }}
+        <g
+          style={{
+            transform: `rotate(${-currentHeading}deg)`,
+            transformOrigin: `${cx}px ${cy}px`
+          }}
         >
           {/* Compass grid ring */}
           <circle cx={cx} cy={cy} r={r - 4} fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth={1} />
@@ -97,7 +98,7 @@ export function CompassRose({ heading, size = 'md', color = '#60a5fa', precision
               </g>
             );
           })}
-        </motion.g>
+        </g>
 
         {/* Static Header Needle (Fixed at top) */}
         <path

@@ -2,7 +2,7 @@ import { Trash2, Eye, EyeOff } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { METRICS } from '@/lib/constants';
-import { getAutoMax } from '@/lib/utils';
+import { getAutoMax, getCompatibleWidgetTypes } from '@/lib/utils';
 import type { MetricKey, WidgetAnchor, WidgetType, HUDWidget } from '@/lib/types';
 
 interface WidgetRowProps {
@@ -70,8 +70,8 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {Object.entries(WIDGET_TYPE_LABELS).map(([k, v]) => (
-              <SelectItem key={k} value={k}>{v}</SelectItem>
+            {getCompatibleWidgetTypes(w.metric).map((k) => (
+              <SelectItem key={k} value={k}>{WIDGET_TYPE_LABELS[k] || k}</SelectItem>
             ))}
           </SelectContent>
         </Select>
