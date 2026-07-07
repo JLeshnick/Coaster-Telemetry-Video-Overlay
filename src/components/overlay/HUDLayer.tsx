@@ -193,8 +193,13 @@ export function HUDLayer({ videoRef }: Props) {
           }}
         >
           <div 
-            className="cursor-move" 
-            style={{ transform: `scale(${customScale})`, transformOrigin: 'center' }}
+            className="cursor-move flex items-center justify-center" 
+            style={{ 
+              width: defaultDims.width,
+              height: defaultDims.height,
+              transform: `scale(${customScale})`, 
+              transformOrigin: 'center' 
+            }}
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
