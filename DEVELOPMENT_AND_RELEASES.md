@@ -1,6 +1,6 @@
 # Coaster HUD Studio — Development & Releases Guide
 
-This guide explains how to test the application locally on your computer, how to save your changes to GitHub without releasing them, and how to deploy a new public release for macOS and Windows.
+This guide explains how to test the application locally on your computer, how to save changes to GitHub without releasing them, and how the automated release pipeline works.
 
 ---
 
@@ -35,7 +35,16 @@ If you want to test or debug the frontend in a standard web browser (Chrome, Saf
 
 ---
 
-### 3. Test the Packaged Production App (Local Compile)
+### 3. Run Tests, Linting & Typecheck
+```bash
+npm run test        # Vitest unit tests (run once)
+npm run lint        # ESLint check
+npm run typecheck   # TypeScript typecheck
+```
+
+---
+
+### 4. Test the Packaged Production App (Local Compile)
 Use this to build the final executable app on your computer exactly as a user would run it. This verifies that packaging works before publishing it to GitHub.
 
 **What you do:**
@@ -44,111 +53,116 @@ Use this to build the final executable app on your computer exactly as a user wo
    npm run pack:electron
    ```
 2. **Where to find the built app:**
-   - **On macOS:** Open the `release/mac/` folder. You will find a `Coaster-HUD-Studio.app` that you can double-click to run.
-   - **On Windows:** Open the `release/win-unpacked/` folder. You will find a `Coaster-HUD-Studio.exe` that you can run.
+   - **On macOS:** Open the `release/mac-arm64/` (or equivalent) folder. You will find `Coaster-HUD-Studio.app` that you can double-click to run.
+   - **On Windows:** Open the `release/win-unpacked/` folder. You will find `Coaster-HUD-Studio.exe` that you can run.
 
 ---
 
 ## 💾 Part 2: How to Save Code to GitHub (WITHOUT Releasing)
 
-When you are working on a new feature or bug fix and want to save it on GitHub, but are **not** ready to make it a public update for users.
+Work on a feature branch and open a PR. Merging to `main` automatically triggers a release (see Part 3), so **never merge to main unless you intend to ship**.
 
-### Developer Steps (What you do):
-1. **Create a new branch** (keeps changes separate from the stable code):
-   ```bash
-   git checkout -b feature/my-new-improvement
-   ```
-2. **Stage your modified files:**
-   ```bash
-   git add .
-   ```
-3. **Commit your changes with a descriptive message:**
-   ```bash
-   git commit -m "Description of changes" -m "More details about what was updated..."
-   ```
-4. **Push the branch to GitHub:**
-   ```bash
-   git push -u origin feature/my-new-improvement
-   ```
-5. **Open a Pull Request:** Go to your repository on GitHub.com and open a Pull Request (PR) from your new branch to `main`. Once reviewed, merge it into `main`.
+```bash
+# Create a branch
+git checkout -b feat/my-improvement
 
-### System Steps (What is automated):
-- GitHub will host your branch online.
-- No public installers will be built, and no updates will be sent to users.
+# Commit with a conventional commit prefix (controls version bump — see below)
+git add .
+git commit -m "feat: add telemetry mapping controls"
+
+# Push and open a PR
+git push -u origin feat/my-improvement
+```
 
 ---
 
-## 🚀 Part 3: How to Build & Publish a Public Release
+## 🚀 Part 3: Automated Release Pipeline
 
-Follow these steps when you want to deploy a new version of the app to your users on macOS and Windows.
+**Merging to `main` automatically creates a release.** You do not manually tag or bump the version — the pipeline handles it.
 
 ```mermaid
 graph TD
-    A[Bump version in package.json] --> B[Commit & Push package.json to main]
-    B --> C[Create tag & Push: git tag v1.0.1 && git push origin v1.0.1]
-    C --> D[SYSTEM AUTOMATION: GitHub Actions triggers]
-    D --> E[SYSTEM AUTOMATION: Builds macOS dmg/zip & Windows exe]
-    E --> F[SYSTEM AUTOMATION: Publishes Draft Release on GitHub]
-    F --> G[Manually Publish Release on GitHub]
-    G --> H[SYSTEM AUTOMATION: Existing apps auto-update on launch]
+    A[Merge PR to main] --> B[release-on-merge.yml triggers]
+    B --> C[Reads commit message for bump type]
+    C --> D[Bumps package.json version]
+    D --> E[Commits bump + creates vX.Y.Z tag]
+    E --> F[release-on-merge.yml explicitly calls release.yml]
+    F --> G[Builds macOS dmg/zip and Windows exe]
+    G --> H[Publishes GitHub Release with binaries]
+    H --> I[Existing apps auto-update on launch]
 ```
 
-### Developer Steps (What you do):
+### Version Bump Rules (Conventional Commits)
 
-1. **Switch to the main branch** and pull the latest stable code:
-   ```bash
-   git checkout main
-   git pull origin main
-   ```
-2. **Bump the version number:**
-   Open the file [package.json](package.json) and change the `"version"` field (e.g. from `"1.0.0"` to `"1.0.1"`):
-   ```json
-     "name": "coaster-telemetry-overlay",
-     "private": true,
-     "version": "1.0.1",
-   ```
-3. **Commit and push the version bump:**
-   ```bash
-   git add package.json
-   git commit -m "Bump version to v1.0.1" -m "Preparing version 1.0.1 release."
-   git push origin main
-   ```
-4. **Create a version tag and push it to GitHub:**
-   Run these two commands in order (replace `v1.0.1` with the version you set in step 2):
-   ```bash
-   git tag v1.0.1
-   git push origin v1.0.1
-   ```
-5. **Publish the Release:**
-   Go to your GitHub repository on the web, click **Releases**, select the new draft release that was just compiled, write a short description of the changes, and click **Publish Release**.
+The version bump is determined by your **merge commit message** (or the squash message if you squash-merge):
+
+| Commit prefix | Bump type | Example |
+|---|---|---|
+| `BREAKING CHANGE` anywhere in the message | **major** | `1.2.3 → 2.0.0` |
+| `feat:` or `feat(scope):` | **minor** | `1.2.3 → 1.3.0` |
+| Everything else (`fix:`, `chore:`, `refactor:`, `docs:`, `style:`, `perf:`, `test:`, `ci:`) | **patch** | `1.2.3 → 1.2.4` |
+
+### Commit Prefix Guide
+
+Use these prefixes on **every commit** so the release pipeline knows what kind of change it is:
+
+| Prefix | When to use |
+|---|---|
+| `feat:` | A new user-facing feature |
+| `fix:` | A bug fix |
+| `refactor:` | Internal code restructure, no behaviour change |
+| `chore:` | Tooling, deps, config — nothing the user sees |
+| `docs:` | Documentation only |
+| `style:` | Formatting, whitespace |
+| `perf:` | Performance improvement |
+| `test:` | Adding or fixing tests |
+| `ci:` | CI/CD pipeline changes |
+| `BREAKING CHANGE:` | Anything that breaks existing saved data or behaviour |
+
+### Examples
+
+```bash
+# Patch bump (1.0.1 → 1.0.2) — bug fix
+git commit -m "fix: correct speed widgets rendering boundary limits"
+
+# Minor bump (1.0.1 → 1.1.0) — new feature
+git commit -m "feat: add multi-gauge customizable template overlays"
+
+# Major bump (1.0.1 → 2.0.0) — breaks settings or telemetry file schema
+git commit -m "refactor: redesign telemetry database schema
+
+BREAKING CHANGE: telemetry JSON files from v1 are not compatible with this version"
+```
+
+### What Happens After a Merge
+
+1. `release-on-merge.yml` reads the commit message, bumps `package.json`, commits `chore: bump version to vX.Y.Z`, and pushes a `vX.Y.Z` tag.
+2. `release-on-merge.yml` then explicitly calls the reusable `release.yml` workflow, passing the new tag to it.
+3. `release.yml` builds on both macOS and Windows runners and uploads the binaries to a new GitHub Release.
+4. The release is published automatically — no manual step required.
+
+### If You Need to Skip a Release
+
+Add `[skip ci]` to your commit message to prevent the pipeline from running:
+
+```bash
+git commit -m "docs: update readme [skip ci]"
+```
 
 ---
 
-### System Steps (What is fully automated):
+## 🔧 Part 4: Manual Release (Fallback)
 
-1. **CI/CD Execution:**
-   As soon as you push a tag starting with `v` (e.g. `v1.0.1`), GitHub Actions automatically launches two virtual compilation runners (`macos-latest` and `windows-latest`).
-2. **Compilation:**
-   The runners check out the tagged code, install project dependencies, download and bundle the correct platform-specific static `ffmpeg` binaries, compile the React production bundles, and pack them into:
-   - A `.dmg` and `.zip` file for macOS.
-   - An `.exe` installer for Windows.
-3. **Draft Release Creation:**
-   GitHub Actions automatically uploads these built installer assets into a **Draft Release** under your tag on GitHub.
-4. **User Auto-Updates:**
-   Once you publish the draft, any packaged client applications running on user computers will automatically detect the new update on their next startup. The app will download it in the background and notify the user to restart to apply it.
+If you ever need to cut a release manually without merging (e.g. hotfix directly on main):
 
----
+```bash
+git checkout main && git pull origin main
 
-## 🤖 Part 4: Delegating Tasks to Antigravity (Your AI Assistant)
+# Manually set the version in package.json, then:
+git add package.json
+git commit -m "chore: bump version to v1.2.0"
+git tag v1.2.0
+git push origin main --follow-tags
+```
 
-You can ask me (Antigravity) to automate any of these steps for you in our chat window. Here is how I can help:
-
-### 1. "Build the app for local testing"
-* **What I will do:** I will run the Vite compilation and the `electron-builder` local package command (`npm run pack:electron`) for you.
-* **About the files generated:** This command will create around 276 temporary files containing compiled Javascript bundles and packaged binary files in the `dist/` and `release/` directories. **This is completely normal.** These directories are added to `.gitignore`, meaning they are untracked and **will not be committed or pushed** to GitHub.
-
-### 2. "Push my current changes"
-* **What I will do:** I will stage all modified files, write a detailed and descriptive commit message conforming to the project rules, and push the branch to GitHub.
-
-### 3. "Release version vX.Y.Z"
-* **What I will do:** I will bump the version in `package.json`, commit and push the bump to the `main` branch, create the git tag `vX.Y.Z`, and push the tag to GitHub. This will automatically trigger the GitHub Actions release workflow to build the installers and publish the draft release.
+This skips `release-on-merge.yml` and triggers `release.yml` directly via the tag push.

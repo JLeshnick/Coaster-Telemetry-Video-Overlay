@@ -23,19 +23,6 @@ export function HUDConfigPanel() {
       {/* Preset selection bar */}
       <PresetBar />
 
-      {/* Active widgets list */}
-      <div>
-        <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Active Widgets</p>
-        <div className="space-y-2">
-          {widgets.length === 0 && (
-            <p className="text-sm text-white/30 py-2">No widgets. Add one below.</p>
-          )}
-          {widgets.map((w) => (
-            <WidgetRow key={w.id} widget={w} layoutMode={layoutMode} />
-          ))}
-        </div>
-      </div>
-
       {/* Add widget dropdown */}
       <div>
         <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Add Widget</p>
@@ -57,6 +44,19 @@ export function HUDConfigPanel() {
           >
             <Plus className="w-4 h-4" />
           </Button>
+        </div>
+      </div>
+
+      {/* Active widgets list */}
+      <div>
+        <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Active Widgets</p>
+        <div className="space-y-2">
+          {widgets.length === 0 && (
+            <p className="text-sm text-white/30 py-2">No widgets. Add one.</p>
+          )}
+          {widgets.map((w) => (
+            <WidgetRow key={w.id} widget={w} layoutMode={layoutMode} />
+          ))}
         </div>
       </div>
 

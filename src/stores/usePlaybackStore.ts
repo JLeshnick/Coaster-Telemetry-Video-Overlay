@@ -7,6 +7,7 @@ interface PlaybackState {
   isPlaying: boolean;
   playbackRate: number;
   syncOffset: number;
+  syncPoint: { videoTime: number; telemetryTime: number; source: 'point' | 'auto' | 'manual'; method?: string; label?: string } | null;
   isScrubbing: boolean;
   videoAspectRatio: number | null;
   trimStart: number;
@@ -21,6 +22,7 @@ interface PlaybackState {
   setPlaying: (p: boolean) => void;
   setPlaybackRate: (r: number) => void;
   setSyncOffset: (offset: number) => void;
+  setSyncPoint: (point: { videoTime: number; telemetryTime: number; source: 'point' | 'auto' | 'manual'; method?: string; label?: string } | null) => void;
   adjustSyncOffset: (delta: number) => void;
   setIsScrubbing: (s: boolean) => void;
   setVideoAspectRatio: (ratio: number) => void;
@@ -38,6 +40,7 @@ export const usePlaybackStore = create<PlaybackState>()(
       isPlaying: false,
       playbackRate: 1,
       syncOffset: 0,
+      syncPoint: null,
       isScrubbing: false,
       videoAspectRatio: null,
       trimStart: 0,
@@ -55,9 +58,21 @@ export const usePlaybackStore = create<PlaybackState>()(
       setPlaybackRate: (playbackRate) => set({ playbackRate }),
 
       setSyncOffset: (syncOffset) => set({ syncOffset }),
+      setSyncPoint: (syncPoint) => set({ syncPoint }),
 
       adjustSyncOffset: (delta) =>
-        set((s) => ({ syncOffset: Math.round((s.syncOffset + delta) * 1000) / 1000 })),
+        set((s) => {
+          const nextOffset = Math.round((s.syncOffset + delta) * 1000) / 1000;
+          return { 
+            syncOffset: nextOffset,
+            // If adjusted, mark as manual source
+            syncPoint: {
+              videoTime: s.currentTime,
+              telemetryTime: Math.max(0, s.currentTime - nextOffset),
+              source: 'manual'
+            }
+          };
+        }),
 
       setIsScrubbing: (isScrubbing) => set({ isScrubbing }),
       setVideoAspectRatio: (videoAspectRatio) => set({ videoAspectRatio }),
@@ -83,6 +98,7 @@ export const usePlaybackStore = create<PlaybackState>()(
           duration: 0, 
           isPlaying: false, 
           syncOffset: 0,
+          syncPoint: null,
           isScrubbing: false, 
           videoAspectRatio: null,
           trimStart: 0,
@@ -94,6 +110,7 @@ export const usePlaybackStore = create<PlaybackState>()(
       name: 'playback-storage',
       partialize: (state) => ({ 
         syncOffset: state.syncOffset,
+        syncPoint: state.syncPoint,
         trimStart: state.trimStart,
         trimEnd: state.trimEnd,
         isTrimming: state.isTrimming

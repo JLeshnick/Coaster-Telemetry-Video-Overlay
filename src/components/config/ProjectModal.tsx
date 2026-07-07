@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Save, FolderOpen, Trash2, AlertCircle } from 'lucide-react';
+import { X, Save, FolderOpen, Trash2, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { saveProject, loadProjects, deleteProject, ProjectData } from '@/lib/db';
@@ -19,18 +19,68 @@ interface Props {
   mode: 'save' | 'load';
 }
 
+interface AppSettings {
+  projectsDir: string;
+  defaultOpenDir: string;
+  defaultExportDir: string;
+}
+
 export function ProjectModal({ isOpen, onClose, mode }: Props) {
-  const [projects, setProjects] = useState<ProjectData[]>([]);
+  const [projects, setProjects] = useState<any[]>([]);
   const [saveName, setSaveName] = useState('');
   const [loadErrorMsg, setLoadErrorMsg] = useState<string | null>(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [deleteConfirmProject, setDeleteConfirmProject] = useState<any | null>(null);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const electronAPI = (window as any).electronAPI;
+
+  const loadProjectsList = async () => {
+    setLoading(true);
+    try {
+      if (electronAPI) {
+        const activeSettings = await electronAPI.getSettings();
+        setSettings(activeSettings);
+        const list = await electronAPI.listProjects();
+        setProjects(list || []);
+      } else {
+        const list = await loadProjects();
+        setProjects(list);
+      }
+    } catch (e) {
+      console.error('Failed to load projects list:', e);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (isOpen) {
-      loadProjects().then(setProjects).catch(console.error);
+      loadProjectsList();
       setSaveName('');
+      setDeleteConfirmProject(null);
     }
   }, [isOpen]);
+
+  const handleChangeProjectsDir = async () => {
+    if (!electronAPI || !settings) return;
+    try {
+      const selected = await electronAPI.selectDirectory('Select Projects Saving Directory');
+      if (selected) {
+        const updated = { ...settings, projectsDir: selected };
+        const saved = await electronAPI.setSettings(updated);
+        setSettings(saved);
+        // Reload projects list from new dir
+        setLoading(true);
+        const list = await electronAPI.listProjects();
+        setProjects(list || []);
+      }
+    } catch (err) {
+      console.error('Failed to change projects directory:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!saveName.trim()) return;
@@ -55,7 +105,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     const id = pStore.projectId || generateId();
     const saveTime = Date.now();
     
-    await saveProject({
+    const projectData = {
       id,
       name: saveName.trim(),
       updatedAt: saveTime,
@@ -66,7 +116,23 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       videoFilePath: pStore.videoFilePath,
       detectedFilePaths,
       telemetryData
-    });
+    };
+
+    if (electronAPI && electronAPI.saveProjectFile) {
+      const result = await electronAPI.saveProjectFile(saveName.trim(), projectData, null, true);
+      if (result.success && result.filePath) {
+        pStore.setProjectFilePath(result.filePath);
+        pStore.setProjectName(result.name);
+      }
+    } else {
+      await saveProject({
+        ...projectData,
+        videoHandle: typeof pStore.videoHandle === 'object' && pStore.videoHandle !== null && typeof pStore.videoHandle.getPath === 'function' 
+          ? { isVideoHandle: true } 
+          : pStore.videoHandle,
+        dataDirHandle: pStore.dataDirHandle
+      });
+    }
     
     pStore.setProjectId(id);
     pStore.setProjectName(saveName.trim());
@@ -75,19 +141,26 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     onClose();
   };
 
-  const handleLoad = async (p: ProjectData) => {
+  const handleLoad = async (p: any) => {
     const pStore = useProjectStore.getState();
-    const electronAPI = (window as any).electronAPI;
     try {
+      let rawData = p;
+      if (electronAPI && p.filePath) {
+        // Read file from disk
+        const res = await electronAPI.readFile(p.filePath);
+        if (!res.success) throw new Error(res.error);
+        rawData = JSON.parse(new TextDecoder().decode(res.buffer));
+      }
+
       let videoDuration = 300;
 
-      if (electronAPI && p.videoFilePath) {
+      if (electronAPI && rawData.videoFilePath) {
         // Load video file in Electron
-        const result = await electronAPI.readFile(p.videoFilePath);
+        const result = await electronAPI.readFile(rawData.videoFilePath);
         if (!result.success) throw new Error(result.error);
-        const file = new File([result.buffer], p.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+        const file = new File([result.buffer], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
         pStore.setVideoFile(file);
-        pStore.setVideoFilePath(p.videoFilePath);
+        pStore.setVideoFilePath(rawData.videoFilePath);
 
         const videoUrl = URL.createObjectURL(file);
         videoDuration = await new Promise<number>((resolve) => {
@@ -97,13 +170,13 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
           v.src = videoUrl;
         });
         usePlaybackStore.getState().setDuration(videoDuration);
-      } else if (p.videoHandle) {
-        if ((await p.videoHandle.queryPermission({ mode: 'read' })) !== 'granted') {
-           await p.videoHandle.requestPermission({ mode: 'read' });
+      } else if (rawData.videoHandle) {
+        if ((await rawData.videoHandle.queryPermission({ mode: 'read' })) !== 'granted') {
+           await rawData.videoHandle.requestPermission({ mode: 'read' });
         }
-        const file = await p.videoHandle.getFile();
+        const file = await rawData.videoHandle.getFile();
         pStore.setVideoFile(file);
-        pStore.setVideoHandle(p.videoHandle);
+        pStore.setVideoHandle(rawData.videoHandle);
 
         const videoUrl = URL.createObjectURL(file);
         videoDuration = await new Promise<number>((resolve) => {
@@ -115,10 +188,10 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
         usePlaybackStore.getState().setDuration(videoDuration);
       }
       
-      if (p.telemetryData) {
-        useTelemetryStore.getState().setData(p.telemetryData as any);
-        if (p.detectedFilePaths) {
-          const files = p.detectedFilePaths.map(df => {
+      if (rawData.telemetryData) {
+        useTelemetryStore.getState().setData(rawData.telemetryData as any);
+        if (rawData.detectedFilePaths) {
+          const files = rawData.detectedFilePaths.map((df: any) => {
             const file = new File([], df.name, { type: 'text/csv' });
             try {
               Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true });
@@ -129,10 +202,10 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
           });
           pStore.setDetectedFiles(files);
         }
-      } else if (electronAPI && p.detectedFilePaths && p.detectedFilePaths.length > 0) {
+      } else if (electronAPI && rawData.detectedFilePaths && rawData.detectedFilePaths.length > 0) {
         // Load CSV files in Electron
         const files: File[] = [];
-        for (const df of p.detectedFilePaths) {
+        for (const df of rawData.detectedFilePaths) {
           if (df.path) {
             try {
               const result = await electronAPI.readFile(df.path);
@@ -159,19 +232,19 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
           const data = await runPipeline(detected, videoDuration, () => {});
           useTelemetryStore.getState().setData(data);
         }
-      } else if (p.dataDirHandle) {
-        if ((await p.dataDirHandle.queryPermission({ mode: 'read' })) !== 'granted') {
-           await p.dataDirHandle.requestPermission({ mode: 'read' });
+      } else if (rawData.dataDirHandle) {
+        if ((await rawData.dataDirHandle.queryPermission({ mode: 'read' })) !== 'granted') {
+           await rawData.dataDirHandle.requestPermission({ mode: 'read' });
         }
         const files = [];
-        for await (const entry of p.dataDirHandle.values()) {
+        for await (const entry of rawData.dataDirHandle.values()) {
            if (entry.kind === 'file') {
               files.push(await entry.getFile());
            }
         }
         const detected = detectFiles(files);
         pStore.setDetectedFiles(detected);
-        pStore.setDataDirHandle(p.dataDirHandle);
+        pStore.setDataDirHandle(rawData.dataDirHandle);
 
         if (detected.length > 0) {
           const data = await runPipeline(detected, videoDuration, () => {});
@@ -179,11 +252,17 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
         }
       }
 
-      pStore.setProjectId(p.id);
-      pStore.setProjectName(p.name);
-      pStore.setLastSaved(p.updatedAt);
-      localStorage.setItem('hud-storage', p.hudState);
-      localStorage.setItem('playback-storage', p.playbackState);
+      // Restore video metadata
+      if (rawData.videoMetadata) {
+        pStore.setVideoMetadata(rawData.videoMetadata);
+      }
+
+      pStore.setProjectId(rawData.id);
+      pStore.setProjectName(rawData.name);
+      if (p.filePath) pStore.setProjectFilePath(p.filePath);
+      pStore.setLastSaved(rawData.updatedAt);
+      localStorage.setItem('hud-storage', rawData.hudState);
+      localStorage.setItem('playback-storage', rawData.playbackState);
       
       useHUDStore.persist.rehydrate();
       usePlaybackStore.persist.rehydrate();
@@ -194,11 +273,11 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       console.error(e);
       setLoadErrorMsg('Failed to load project files. They may have been moved or deleted. Please re-upload them in the load screen.');
       // Still load HUD state even if files fail
-      pStore.setProjectId(p.id);
-      pStore.setProjectName(p.name);
-      pStore.setLastSaved(p.updatedAt);
-      localStorage.setItem('hud-storage', p.hudState);
-      localStorage.setItem('playback-storage', p.playbackState);
+      pStore.setProjectId(p.id || generateId());
+      pStore.setProjectName(p.name || 'Untitled');
+      pStore.setLastSaved(p.updatedAt || Date.now());
+      localStorage.setItem('hud-storage', p.hudState || '{}');
+      localStorage.setItem('playback-storage', p.playbackState || '{}');
       useHUDStore.persist.rehydrate();
       usePlaybackStore.persist.rehydrate();
       useUIStore.getState().setStep('upload');
@@ -206,24 +285,27 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     }
   };
 
-  const handleDeleteClick = (e: React.MouseEvent, id: string) => {
+  const handleDeleteClick = (e: React.MouseEvent, proj: any) => {
     e.stopPropagation();
-    setDeleteConfirmId(id);
+    setDeleteConfirmProject(proj);
   };
 
   const triggerDelete = async () => {
-    if (deleteConfirmId) {
-      await deleteProject(deleteConfirmId);
-      const updated = await loadProjects();
-      setProjects(updated);
-      setDeleteConfirmId(null);
+    if (deleteConfirmProject) {
+      if (electronAPI && deleteConfirmProject.filePath) {
+        await electronAPI.deleteProjectFile(deleteConfirmProject.filePath);
+      } else {
+        await deleteProject(deleteConfirmProject.id);
+      }
+      loadProjectsList();
+      setDeleteConfirmProject(null);
     }
   };
 
   return (
     <>
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-full max-w-md bg-theme-card border-theme-card rounded-xl shadow-2xl p-0 overflow-hidden flex flex-col" showCloseButton={false}>
+      <DialogContent className="w-full max-w-md bg-theme-card border-theme-card rounded-xl shadow-2xl p-0 overflow-hidden flex flex-col font-sans" showCloseButton={false}>
         <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-theme-card shrink-0">
           <DialogTitle className="flex items-center gap-2 text-theme text-base font-semibold">
             {mode === 'save' ? <Save className="w-4 h-4 text-purple-400" /> : <FolderOpen className="w-4 h-4 text-blue-400" />}
@@ -246,18 +328,43 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
               onKeyDown={(e) => e.key === 'Enter' && handleSave()}
               autoFocus
             />
-            <Button onClick={handleSave} disabled={!saveName.trim()} className="bg-purple-600 hover:bg-purple-500 text-white">
+            <Button onClick={handleSave} disabled={!saveName.trim()} className="bg-purple-600 hover:bg-purple-500 text-white font-bold">
               Save
             </Button>
           </div>
         )}
 
         <div className="flex flex-col flex-1 min-h-0">
-          <h3 className="text-xs text-white/40 uppercase tracking-wider mb-2 shrink-0">Saved Projects</h3>
+          <div className="flex items-center justify-between mb-2 shrink-0">
+            <h3 className="text-xs text-white/40 uppercase tracking-wider font-semibold">Saved Projects</h3>
+            {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-white/45" />}
+          </div>
+
+          {mode === 'load' && settings && (
+            <div className="mb-3 p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-start justify-between gap-3 shrink-0">
+              <div className="min-w-0 flex-1 text-left">
+                <span className="text-[9px] text-white/40 uppercase tracking-wider block font-bold leading-none mb-1">Projects Folder</span>
+                <span className="text-xxs text-white/70 font-mono block break-all leading-normal" title={settings.projectsDir}>
+                  {settings.projectsDir}
+                </span>
+              </div>
+              <Button 
+                size="xs" 
+                variant="outline" 
+                className="h-6 text-[10px] border-white/15 hover:bg-white/5 text-white shrink-0 cursor-pointer mt-0.5"
+                onClick={handleChangeProjectsDir}
+              >
+                Change
+              </Button>
+            </div>
+          )}
+
           <ScrollArea className="flex-1 -mx-2 px-2">
-            <div className="space-y-1 pb-2">
+            <div className="space-y-1 pb-2 font-normal">
               {projects.length === 0 ? (
-                <p className="text-sm text-white/30 text-center py-8">No saved projects found.</p>
+                <p className="text-sm text-white/30 text-center py-8">
+                  {loading ? 'Scanning directory...' : 'No saved projects found.'}
+                </p>
               ) : (
                 projects.map(p => (
                   <div 
@@ -265,21 +372,21 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
                     className="group flex items-center justify-between p-3 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent hover:border-white/10 transition-colors cursor-pointer"
                     onClick={() => mode === 'load' ? handleLoad(p) : setSaveName(p.name)}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium text-sm text-white truncate">{p.name}</div>
-                      <div className="text-xs text-white/40">{new Date(p.updatedAt).toLocaleString()}</div>
+                    <div className="min-w-0 flex-1 text-left">
+                      <div className="font-semibold text-sm text-white truncate">{p.name}</div>
+                      <div className="text-xs text-white/40 mt-0.5">{new Date(p.updatedAt).toLocaleString()}</div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 ml-3">
                       {mode === 'load' && (
-                        <Button size="sm" variant="outline" className="h-7 text-xs border-blue-500/30 text-blue-400 hover:bg-blue-500/10 pointer-events-none">
+                        <Button size="sm" variant="outline" className="h-7 text-xs border-blue-500/30 text-blue-400 hover:bg-blue-500/10 pointer-events-none font-bold">
                           Load
                         </Button>
                       )}
-                       <Button 
+                      <Button 
                         size="sm" 
                         variant="ghost" 
                         className="h-7 w-7 p-0 text-white/30 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={(e) => handleDeleteClick(e, p.id)}
+                        onClick={(e) => handleDeleteClick(e, p)}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
@@ -294,19 +401,19 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     </DialogContent>
   </Dialog>
 
-  <Dialog open={deleteConfirmId !== null} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
-    <DialogContent className="bg-theme-card border-theme-card text-theme max-w-sm">
-      <DialogHeader>
-        <DialogTitle>Delete Project?</DialogTitle>
-        <DialogDescription className="text-white/60 text-sm mt-1">
-          Are you sure you want to delete this project? This action cannot be undone.
+  <Dialog open={deleteConfirmProject !== null} onOpenChange={(open) => !open && setDeleteConfirmProject(null)}>
+    <DialogContent className="bg-theme-card border-theme-card text-theme max-w-sm font-sans" showCloseButton={false}>
+      <DialogHeader className="text-left">
+        <DialogTitle className="text-base font-bold text-white leading-none">Delete Project?</DialogTitle>
+        <DialogDescription className="text-white/60 text-xs mt-1.5 font-normal">
+          Are you sure you want to delete <span className="font-bold text-white">"{deleteConfirmProject?.name}"</span>? This action cannot be undone.
         </DialogDescription>
       </DialogHeader>
-      <div className="flex justify-end gap-2 mt-4">
-        <Button variant="outline" onClick={() => setDeleteConfirmId(null)} className="border-white/10 text-white hover:bg-white/5">
+      <div className="flex justify-end gap-2 mt-4 font-normal">
+        <Button variant="outline" onClick={() => setDeleteConfirmProject(null)} className="border-white/10 text-white hover:bg-white/5 text-xs h-8">
           Cancel
         </Button>
-        <Button onClick={triggerDelete} className="bg-red-600 hover:bg-red-500 text-white">
+        <Button onClick={triggerDelete} className="bg-red-600 hover:bg-red-500 text-white font-bold text-xs h-8 shadow-md">
           Delete
         </Button>
       </div>
@@ -314,18 +421,18 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
   </Dialog>
 
   <Dialog open={loadErrorMsg !== null} onOpenChange={(open) => !open && setLoadErrorMsg(null)}>
-    <DialogContent className="bg-theme-card border-theme-card text-theme max-w-sm">
-      <DialogHeader>
-        <DialogTitle className="flex items-center gap-2 text-red-400">
-          <AlertCircle className="w-5 h-5" />
+    <DialogContent className="bg-theme-card border-theme-card text-theme max-w-sm font-sans" showCloseButton={false}>
+      <DialogHeader className="text-left">
+        <DialogTitle className="flex items-center gap-2 text-red-400 text-base font-bold leading-none">
+          <AlertCircle className="w-4 h-4" />
           <span>Load Failed</span>
         </DialogTitle>
-        <DialogDescription className="text-white/70 text-sm mt-2">
+        <DialogDescription className="text-white/70 text-xs mt-2 font-normal">
           {loadErrorMsg}
         </DialogDescription>
       </DialogHeader>
-      <div className="flex justify-end mt-4">
-        <Button onClick={() => setLoadErrorMsg(null)} className="bg-purple-600 hover:bg-purple-500 text-white">
+      <div className="flex justify-end mt-4 font-normal">
+        <Button onClick={() => setLoadErrorMsg(null)} className="bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs h-8">
           OK
         </Button>
       </div>

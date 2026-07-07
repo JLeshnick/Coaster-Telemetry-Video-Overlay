@@ -1,0 +1,609 @@
+import { useState, useMemo } from 'react';
+import { Loader2, FileJson, Trash2, Play, AlertTriangle, Film, FolderOpen, ExternalLink, Database, ChevronUp, ChevronDown, Eye, EyeOff, Cpu } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { useProjectStore } from '@/stores/useProjectStore';
+import { useHUDStore } from '@/stores/useHUDStore';
+import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useUIStore } from '@/stores/useUIStore';
+import { useTelemetryStore } from '@/stores/useTelemetryStore';
+import { METRICS } from '@/lib/constants';
+import type { MetricKey } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import {
+  ComposedChart, Line, XAxis, YAxis, ResponsiveContainer,
+  CartesianGrid, Tooltip as RechartsTooltip,
+} from 'recharts';
+
+interface LocalProject {
+  id: string;
+  name: string;
+  filePath: string;
+  updatedAt: number;
+  videoFilePath?: string;
+}
+
+interface ProjectsTabProps {
+  projects: LocalProject[];
+  loadingProjects: boolean;
+  setProjects: (projects: LocalProject[]) => void;
+  onCloseSettings: () => void;
+}
+
+const ALL_PREVIEW_METRICS: MetricKey[] = [
+  'speed', 'gForce', 'altitude', 'heartRate',
+  'leanAngle', 'roll', 'pitch', 'yaw',
+  'lateralG', 'longitudinalG', 'verticalG',
+  'angularVelocity', 'heading', 'dbfs',
+];
+
+const DEFAULT_VISIBLE_METRICS: Set<MetricKey> = new Set(['speed', 'gForce', 'altitude', 'leanAngle']);
+
+function CustomPreviewTooltip({ active, payload, label }: any) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-[#0f0e1d] border border-white/15 rounded-lg p-2.5 text-xxs pointer-events-none space-y-0.5 shadow-xl">
+      <p className="text-white/40 font-mono">Time: {Number(label).toFixed(1)}s</p>
+      {payload.map((p: any) => {
+        const def = METRICS[p.dataKey as MetricKey];
+        return (
+          <p key={p.dataKey} style={{ color: p.color }} className="font-semibold font-mono">
+            {def?.label || p.dataKey}: {Number(p.value).toFixed(2)} {def?.unit || ''}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSettings }: ProjectsTabProps) {
+  const [selectedProject, setSelectedProject] = useState<LocalProject | null>(null);
+  const [previewContent, setPreviewContent] = useState<any | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [metricGroupExpanded, setMetricGroupExpanded] = useState(true);
+  const [visiblePreviewMetrics, setVisiblePreviewMetrics] = useState<Set<MetricKey>>(DEFAULT_VISIBLE_METRICS);
+
+  const electronAPI = (window as any).electronAPI;
+
+  const handleSelectProject = async (proj: LocalProject) => {
+    setSelectedProject(proj);
+    setShowDeleteConfirm(false);
+    if (!electronAPI) return;
+    setLoadingPreview(true);
+    try {
+      const res = await electronAPI.readFile(proj.filePath);
+      if (res.success) {
+        const parsed = JSON.parse(new TextDecoder().decode(res.buffer));
+        setPreviewContent(parsed);
+      }
+    } catch (err) {
+      console.error('Failed to load project details for preview:', err);
+      setPreviewContent(null);
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
+  const handleLoadProject = async (proj: LocalProject, rawData: any) => {
+    if (!electronAPI || !rawData) return;
+    const pStore = useProjectStore.getState();
+    try {
+      let videoDuration = 300;
+      if (rawData.videoFilePath) {
+        const videoRes = await electronAPI.readFile(rawData.videoFilePath);
+        if (videoRes.success) {
+          const file = new File([videoRes.buffer], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+          pStore.setVideoFile(file);
+          pStore.setVideoFilePath(rawData.videoFilePath);
+
+          const videoUrl = URL.createObjectURL(file);
+          videoDuration = await new Promise<number>((resolve) => {
+            const v = document.createElement('video');
+            v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
+            v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
+            v.src = videoUrl;
+          });
+          usePlaybackStore.getState().setDuration(videoDuration);
+        }
+      }
+
+      if (rawData.telemetryData) {
+        useTelemetryStore.getState().setData(rawData.telemetryData as any);
+        if (rawData.detectedFilePaths) {
+          const files = rawData.detectedFilePaths.map((df: any) => {
+            const file = new File([], df.name, { type: 'text/csv' });
+            try { Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true }); }
+            catch { (file as any).path = df.path; }
+            return { sensor: df.sensor, file };
+          });
+          pStore.setDetectedFiles(files);
+        }
+      }
+
+      if (rawData.videoMetadata) {
+        pStore.setVideoMetadata(rawData.videoMetadata);
+      }
+
+      pStore.setProjectId(rawData.id);
+      pStore.setProjectName(rawData.name);
+      pStore.setProjectFilePath(proj.filePath);
+      pStore.setLastSaved(rawData.updatedAt);
+      localStorage.setItem('hud-storage', rawData.hudState);
+      localStorage.setItem('playback-storage', rawData.playbackState);
+      
+      useHUDStore.persist.rehydrate();
+      usePlaybackStore.persist.rehydrate();
+      
+      useUIStore.getState().setStep('sync');
+      onCloseSettings();
+    } catch (err) {
+      console.error('Failed to load project:', err);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!electronAPI || !selectedProject) return;
+    setDeleting(true);
+    try {
+      const res = await electronAPI.deleteProjectFile(selectedProject.filePath);
+      if (res.success) {
+        const projectList = await electronAPI.listProjects();
+        setProjects(projectList || []);
+        setSelectedProject(null);
+        setPreviewContent(null);
+        setShowDeleteConfirm(false);
+      }
+    } catch (err) {
+      console.error('Failed to delete project file:', err);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const togglePreviewMetric = (metric: MetricKey) => {
+    setVisiblePreviewMetrics((prev) => {
+      const next = new Set(prev);
+      if (next.has(metric)) next.delete(metric);
+      else next.add(metric);
+      return next;
+    });
+  };
+
+  const toggleAllMetrics = () => {
+    if (visiblePreviewMetrics.size === availableChartMetrics.length) {
+      setVisiblePreviewMetrics(DEFAULT_VISIBLE_METRICS);
+    } else {
+      setVisiblePreviewMetrics(new Set(availableChartMetrics));
+    }
+  };
+
+  const chartData = useMemo(() => {
+    return previewContent?.telemetryData?.chartData || [];
+  }, [previewContent]);
+
+  const availableChartMetrics = useMemo(() => {
+    if (chartData.length === 0) return ALL_PREVIEW_METRICS;
+    return ALL_PREVIEW_METRICS.filter((key) => {
+      return chartData.some((pt: any) => typeof pt[key] === 'number' && !isNaN(pt[key]));
+    });
+  }, [chartData]);
+
+  const maxValues = useMemo(() => {
+    if (chartData.length === 0) return {};
+    const res: Partial<Record<MetricKey, number>> = {};
+    for (const key of ALL_PREVIEW_METRICS) {
+      const vals = chartData.map((pt: any) => pt[key]).filter((v: any) => typeof v === 'number' && !isNaN(v));
+      if (vals.length > 0) {
+        res[key] = Math.max(...vals);
+      }
+    }
+    return res;
+  }, [chartData]);
+
+  const formatLastSaved = (ts: number) => {
+    const date = new Date(ts);
+    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  return (
+    <div className="flex-1 min-h-0 flex overflow-hidden">
+      {/* LEFT: Project List */}
+      <div className="w-72 shrink-0 border-r border-white/8 flex flex-col p-4 gap-3 bg-[#06050b]">
+        <div className="flex justify-between items-center shrink-0">
+          <h3 className="text-[10px] font-bold text-white/50 uppercase tracking-widest">Projects</h3>
+          <span className="text-[10px] text-white/30 font-mono">{projects.length} saved</span>
+        </div>
+
+        <ScrollArea className="flex-1 -mx-1">
+          <div className="px-1 font-sans">
+            {loadingProjects ? (
+              <div className="flex flex-col items-center justify-center gap-2 text-white/40 py-16">
+                <Loader2 className="w-5 h-5 animate-spin text-[var(--t-primary)]" />
+                <span className="text-xxs">Scanning projects folder...</span>
+              </div>
+            ) : projects.length === 0 ? (
+              <div className="flex flex-col items-center justify-center text-center text-white/40 p-4 py-16">
+                <FileJson className="w-8 h-8 mb-2 text-white/15" />
+                <span className="text-xs font-semibold">No Projects Found</span>
+                <span className="text-xxs text-white/30 max-w-[200px] mt-1 text-center font-normal">
+                  Save a project first to see it listed here.
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {projects.map((proj) => (
+                  <div 
+                    key={proj.id}
+                    onClick={() => handleSelectProject(proj)}
+                    className={cn(
+                      'group flex flex-col p-3 rounded-xl border text-left transition-all cursor-pointer',
+                      selectedProject?.id === proj.id 
+                        ? 'border-[var(--t-primary)]/40 bg-[var(--t-primary)]/8' 
+                        : 'border-white/5 hover:border-white/12 bg-white/3 hover:bg-white/6'
+                    )}
+                  >
+                    <div className="flex items-start gap-2">
+                      <div className={cn(
+                        'w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 transition-colors',
+                        selectedProject?.id === proj.id ? 'bg-[var(--t-primary)]' : 'bg-white/20 group-hover:bg-white/40'
+                      )} />
+                      <div className="min-w-0 flex-1">
+                        <span className={cn(
+                          'text-xs font-semibold transition-colors block truncate',
+                          selectedProject?.id === proj.id ? 'text-[var(--t-primary)]' : 'text-white group-hover:text-white/90'
+                        )}>{proj.name}</span>
+                        <span className="text-[9px] text-white/35 mt-0.5 truncate block font-normal">{proj.filePath.split('/').pop()}</span>
+                        <span className="text-[9px] text-white/25 mt-0.5 block font-normal">{formatLastSaved(proj.updatedAt)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </ScrollArea>
+      </div>
+
+      {/* RIGHT: Project Inspector */}
+      <div className="flex-1 flex flex-col min-h-0 overflow-hidden font-sans">
+        {loadingPreview ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 text-white/40">
+            <Loader2 className="w-7 h-7 animate-spin text-[var(--t-primary)]" />
+            <span className="text-xs">Parsing telemetry data...</span>
+          </div>
+        ) : selectedProject && previewContent ? (
+          <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-5 gap-4">
+            
+            {/* Inspector Header */}
+            <div className="flex justify-between items-start gap-4 shrink-0">
+              <div className="space-y-0.5 text-left min-w-0 flex-1">
+                <span className="text-[10px] text-white/35 uppercase tracking-widest font-semibold">Project Inspector</span>
+                <h4 className="text-xl font-bold text-white truncate">{previewContent.name}</h4>
+                <p className="text-[10px] text-white/30 truncate font-mono" title={selectedProject.filePath}>{selectedProject.filePath}</p>
+              </div>
+              
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-red-500/20 hover:border-red-500/50 hover:bg-red-500/10 text-red-400 text-xs px-3 h-8"
+                  onClick={() => setShowDeleteConfirm(true)}
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </Button>
+                <Button
+                  size="sm"
+                  className="bg-[var(--t-primary)] hover:bg-[var(--t-primary)]/80 text-black font-bold text-xs px-4 gap-1.5 h-8 shadow-lg"
+                  onClick={() => handleLoadProject(selectedProject, previewContent)}
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" /> Load Project
+                </Button>
+              </div>
+            </div>
+
+            {/* DELETE CONFIRMATION BANNER */}
+            {showDeleteConfirm && (
+              <div className="bg-red-950/20 border border-red-500/30 rounded-xl p-4 text-left flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-200 shrink-0">
+                <div className="flex gap-2.5">
+                  <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h5 className="text-xs font-bold text-white">Delete Project File?</h5>
+                    <p className="text-xxs text-white/70 leading-relaxed font-normal">
+                      Are you sure you want to delete <span className="font-semibold text-white">"{selectedProject.name}"</span>? 
+                      This only deletes the project configuration (.json). Your original POV video and raw CSV telemetry files will <span className="underline font-semibold text-white">NOT</span> be modified.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 shrink-0">
+                  <Button size="xs" variant="ghost" className="text-white/60 hover:text-white text-xxs h-7" onClick={() => setShowDeleteConfirm(false)} disabled={deleting}>
+                    Cancel
+                  </Button>
+                  <Button size="xs" className="bg-red-600 hover:bg-red-500 text-white font-semibold text-xxs px-3 h-7" onClick={handleDeleteProject} disabled={deleting}>
+                    {deleting ? 'Deleting...' : 'Confirm Delete'}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Metadata Stat Cards */}
+            <div className="grid grid-cols-3 gap-2.5 shrink-0">
+              <div className="bg-white/4 border border-white/6 rounded-xl p-3 flex flex-col text-left">
+                <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Duration</span>
+                <span className="text-lg font-bold font-mono text-white/95 mt-1 leading-none">
+                  {previewContent.telemetryData?.duration ? `${previewContent.telemetryData.duration.toFixed(1)}s` : '—'}
+                </span>
+              </div>
+              <div className="bg-white/4 border border-white/6 rounded-xl p-3 flex flex-col text-left">
+                <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Data Points</span>
+                <span className="text-lg font-bold font-mono text-white/95 mt-1 leading-none">
+                  {chartData.length ? chartData.length.toLocaleString() : '—'}
+                </span>
+              </div>
+              <div className="bg-white/4 border border-white/6 rounded-xl p-3 flex flex-col text-left">
+                <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Sensors Active</span>
+                <span className="text-lg font-bold font-mono text-white/95 mt-1 leading-none">
+                  {availableChartMetrics.length}
+                </span>
+              </div>
+            </div>
+
+            {/* Linked Video Card */}
+            {previewContent.videoFilePath && (
+              <div className="bg-white/3 border border-white/8 rounded-xl p-4 shrink-0">
+                <div className="flex items-center gap-2 mb-2">
+                  <Film className="w-3.5 h-3.5 text-[var(--t-secondary)]" />
+                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Linked Video</span>
+                </div>
+                <p className="text-sm font-bold text-white mb-0.5">{previewContent.videoFilePath.split('/').pop()}</p>
+                <p className="text-[10px] text-white/40 font-mono break-all leading-relaxed text-left font-normal">{previewContent.videoFilePath}</p>
+                {previewContent.videoMetadata && (
+                  <div className="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-white/6 text-left font-normal">
+                    {previewContent.videoMetadata.width && previewContent.videoMetadata.height && (
+                      <div>
+                        <p className="text-[9px] text-white/30 uppercase tracking-wide">Resolution</p>
+                        <p className="text-xs font-mono font-bold text-white/80">{previewContent.videoMetadata.width}×{previewContent.videoMetadata.height}</p>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.fps && (
+                      <div>
+                        <p className="text-[9px] text-white/30 uppercase tracking-wide">FPS</p>
+                        <p className="text-xs font-mono font-bold text-white/80">{previewContent.videoMetadata.fps}</p>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.codec && (
+                      <div>
+                        <p className="text-[9px] text-white/30 uppercase tracking-wide">Codec</p>
+                        <p className="text-xs font-mono font-bold text-white/80">{previewContent.videoMetadata.codec}</p>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.fileSizeBytes && (
+                      <div>
+                        <p className="text-[9px] text-white/30 uppercase tracking-wide">Size</p>
+                        <p className="text-xs font-mono font-bold text-white/80">
+                          {(previewContent.videoMetadata.fileSizeBytes / (1024 * 1024)).toFixed(0)} MB
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {previewContent.videoMetadata && (previewContent.videoMetadata.cameraModel || previewContent.videoMetadata.cameraMake) && (
+                  <div className="flex items-center gap-2 mt-2 pt-2 border-t border-white/5 text-left font-normal">
+                    <Cpu className="w-3 h-3 text-white/30" />
+                    <span className="text-[10px] text-white/50">
+                      {[previewContent.videoMetadata.cameraMake, previewContent.videoMetadata.cameraModel].filter(Boolean).join(' ')}
+                    </span>
+                    {previewContent.videoMetadata.recordDate && (
+                      <span className="text-[10px] text-white/30 ml-auto">
+                        {new Date(previewContent.videoMetadata.recordDate).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {electronAPI?.revealFile && (
+                  <button
+                    onClick={() => electronAPI.revealFile(previewContent.videoFilePath)}
+                    className="mt-3 flex items-center gap-1.5 text-[10px] text-white/35 hover:text-[var(--t-primary)] transition-colors group font-normal"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Show in Finder</span>
+                    <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </button>
+                )}
+                {previewContent.videoMetadata?.allTags && previewContent.videoMetadata.allTags.length > 0 && (
+                  <details className="mt-3 pt-3 border-t border-white/5 group/details text-left font-normal">
+                    <summary className="cursor-pointer flex items-center gap-1.5 text-[10px] text-white/30 hover:text-white/60 transition-colors list-none">
+                      <span className="text-[10px]">▶</span>
+                      <span>All Metadata Tags ({previewContent.videoMetadata.allTags.length})</span>
+                    </summary>
+                    <div className="mt-2 space-y-0.5 max-h-40 overflow-y-auto pr-1">
+                      {previewContent.videoMetadata.allTags.map((t: { key: string; value: string }, i: number) => (
+                        <div key={i} className="flex gap-2 items-baseline">
+                          <span className="text-[9px] font-mono text-[var(--t-primary)]/60 shrink-0 w-44 truncate" title={t.key}>{t.key}</span>
+                          <span className="text-[9px] text-white/45 font-mono break-all">{t.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
+
+            {/* Raw Telemetry Files Card */}
+            {previewContent.detectedFilePaths && previewContent.detectedFilePaths.length > 0 && (
+              <div className="bg-white/3 border border-white/8 rounded-xl p-4 shrink-0">
+                <div className="flex items-center gap-2 mb-3">
+                  <Database className="w-3.5 h-3.5 text-[var(--t-tertiary)]" />
+                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Raw Telemetry Files</span>
+                  <span className="ml-auto text-[9px] text-white/25 font-mono font-normal">{previewContent.detectedFilePaths.length} file{previewContent.detectedFilePaths.length !== 1 ? 's' : ''}</span>
+                </div>
+                <div className="space-y-2 font-normal">
+                  {previewContent.detectedFilePaths.map((df: any, idx: number) => (
+                    <div key={idx} className="flex items-start justify-between gap-3 p-2.5 bg-white/3 border border-white/5 rounded-lg group text-left">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-white/80 truncate">{df.name}</p>
+                        <p className="text-[9px] text-white/35 font-mono break-all leading-relaxed mt-0.5">{df.path}</p>
+                        {df.sensor && (
+                          <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--t-tertiary)]/10 text-[var(--t-tertiary)] border border-[var(--t-tertiary)]/20">
+                            {df.sensor}
+                          </span>
+                        )}
+                      </div>
+                      {electronAPI?.revealFile && df.path && (
+                        <button
+                          onClick={() => electronAPI.revealFile(df.path)}
+                          className="shrink-0 text-white/20 hover:text-[var(--t-tertiary)] transition-colors mt-0.5"
+                          title="Show in Finder"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Telemetry Chart Preview */}
+            <div className="flex flex-col border border-white/8 rounded-xl bg-white/2 overflow-hidden hover:shadow-lg transition-shadow" style={{ height: '480px', minHeight: '420px' }}>
+              <div className="flex items-start justify-between gap-3 p-3.5 border-b border-white/6 shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Telemetry Traces</span>
+                  {availableChartMetrics.length > 0 && (
+                    <span className="text-[9px] text-white/25 font-mono font-normal">
+                      {visiblePreviewMetrics.size}/{availableChartMetrics.length} visible
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0 font-normal">
+                  <button
+                    onClick={() => setMetricGroupExpanded(!metricGroupExpanded)}
+                    className="flex items-center gap-1 text-[10px] text-white/40 hover:text-white/70 transition-colors"
+                  >
+                    {metricGroupExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                    {metricGroupExpanded ? 'Collapse' : 'Expand'} traces
+                  </button>
+                  {availableChartMetrics.length > 0 && (
+                    <button
+                      onClick={toggleAllMetrics}
+                      className="flex items-center gap-1 px-2 py-1 rounded text-[10px] text-white/40 hover:text-white/70 hover:bg-white/5 transition-all border border-white/8 hover:border-white/15"
+                    >
+                      {visiblePreviewMetrics.size === availableChartMetrics.length ? (
+                        <><EyeOff className="w-3 h-3" /> Reset</>
+                      ) : (
+                        <><Eye className="w-3 h-3" /> All</>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {metricGroupExpanded && (
+                <div className="flex flex-wrap gap-1.5 px-3.5 py-2.5 border-b border-white/5 shrink-0 bg-white/1 justify-start font-normal">
+                  {availableChartMetrics.map((key) => {
+                    const def = METRICS[key];
+                    const maxVal = maxValues[key];
+                    if (!def) return null;
+                    const active = visiblePreviewMetrics.has(key);
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => togglePreviewMetric(key)}
+                        className={cn(
+                          'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-all',
+                          active
+                            ? 'bg-white/10 text-white'
+                            : 'bg-transparent text-white/35 border-white/6 hover:border-white/15 hover:text-white/60'
+                        )}
+                        style={active ? { borderColor: def.defaultColor, backgroundColor: `${def.defaultColor}18` } : {}}
+                        title={maxVal !== undefined ? `Peak: ${maxVal.toFixed(2)} ${def.unit}` : undefined}
+                      >
+                        <span 
+                          className="w-1.5 h-1.5 rounded-full shrink-0" 
+                          style={{ backgroundColor: active ? def.defaultColor : 'rgba(255,255,255,0.2)' }}
+                        />
+                        {def.label}
+                        {maxVal !== undefined && (
+                          <span className={cn('text-[9px]', active ? 'opacity-60' : 'opacity-40')}>
+                            {maxVal.toFixed(1)}{def.unit}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {availableChartMetrics.length === 0 && chartData.length > 0 && (
+                    <span className="text-xxs text-white/30 px-2 font-normal">No chartable traces in this project.</span>
+                  )}
+                </div>
+              )}
+
+              <div className="flex-1 min-h-0 cursor-crosshair p-2 font-normal">
+                {chartData.length > 0 && visiblePreviewMetrics.size > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart
+                      data={chartData}
+                      margin={{ top: 8, right: 12, bottom: 4, left: -20 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" />
+                      <XAxis
+                        dataKey="t"
+                        tick={{ fill: 'rgba(255,255,255,0.22)', fontSize: 9 }}
+                        tickLine={false}
+                        axisLine={{ stroke: 'rgba(255,255,255,0.06)' }}
+                        tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
+                      />
+                      <YAxis
+                        tick={{ fill: 'rgba(255,255,255,0.22)', fontSize: 9 }}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <RechartsTooltip
+                        content={<CustomPreviewTooltip />}
+                        isAnimationActive={false}
+                      />
+                      {Array.from(visiblePreviewMetrics).map((key) => {
+                        const def = METRICS[key];
+                        if (!def) return null;
+                        return (
+                          <Line
+                            key={key}
+                            type="monotone"
+                            dataKey={key}
+                            name={def.label}
+                            stroke={def.defaultColor}
+                            strokeWidth={1.5}
+                            dot={false}
+                            isAnimationActive={false}
+                          />
+                        );
+                      })}
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                ) : chartData.length > 0 ? (
+                  <div className="h-full flex items-center justify-center text-white/25 text-xs">
+                    Enable one or more telemetry traces above to view the plot.
+                  </div>
+                ) : (
+                  <div className="h-full flex items-center justify-center text-white/25 text-xs">
+                    No telemetry timeline data saved in this project file.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center text-center text-white/25 p-6">
+            <div className="w-14 h-14 rounded-2xl bg-white/3 border border-white/6 flex items-center justify-center mb-4">
+              <FileJson className="w-7 h-7 text-white/15" />
+            </div>
+            <span className="text-sm font-semibold text-white/50">Select a Project to Inspect</span>
+            <span className="text-xxs mt-2 max-w-[260px] leading-relaxed font-normal">
+              Click any project from the list on the left to peek at its telemetry traces, metadata, and linked video.
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -14,6 +14,9 @@ import { TrackOverlay } from './TrackOverlay';
 import { PlotOverlay } from './PlotOverlay';
 import { LabelCard } from './LabelCard';
 import { RideTimer } from './RideTimer';
+import { CompassRose } from './CompassRose';
+import { GMeterCluster } from './GMeterCluster';
+import { RideStatsCard } from './RideStatsCard';
 import { cn, getAutoMax, getWidgetDefaultSizes } from '@/lib/utils';
 import { useWidgetInteraction } from '@/hooks/useWidgetInteraction';
 
@@ -107,7 +110,7 @@ export function HUDLayer({ videoRef }: Props) {
 
   const {
     dragTarget, setDragTarget, resizeTarget, setResizeTarget, dragContextRef,
-    handlePointerMove, handlePointerUp
+    handlePointerMove, handlePointerUp, snappedGuides
   } = useWidgetInteraction(containerRef);
 
   const renderWidget = (w: typeof widgets[0]) => {
@@ -122,8 +125,10 @@ export function HUDLayer({ videoRef }: Props) {
     let customScale = 1;
 
     const defaultDims = getWidgetDefaultSizes(w.type, w.size);
-    const wW = w.width ?? defaultDims.width;
-    const wH = w.height ?? defaultDims.height;
+    const baseW = w.width ?? defaultDims.width;
+    const baseH = w.height ?? defaultDims.height;
+    const wW = baseW * previewScale;
+    const wH = baseH * previewScale;
 
     if (w.type === 'track-map') {
       child = <TrackOverlay width={wW} height={wH} />;
@@ -150,6 +155,13 @@ export function HUDLayer({ videoRef }: Props) {
         child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} />;
       } else if (w.type === 'timer') {
         child = <RideTimer color={w.color} size={w.size} direction={w.timerDirection ?? 'up'} />;
+      } else if (w.type === 'compass-rose') {
+        const headingVal = frame?.heading ?? value;
+        child = <CompassRose heading={headingVal} size={w.size} color={w.color} precision={precision} />;
+      } else if (w.type === 'g-meter-cluster') {
+        child = <GMeterCluster latG={frame?.lateralG ?? null} lonG={frame?.longitudinalG ?? null} vertG={frame?.verticalG ?? null} maxG={resolvedMax || 5.0} size={w.size} valueAnimation={valueAnimation} />;
+      } else if (w.type === 'ride-stats-card') {
+        child = <RideStatsCard size={w.size} color={w.color} />;
       }
       
       if (w.width) {
@@ -157,13 +169,8 @@ export function HUDLayer({ videoRef }: Props) {
         // AND then scales it down to the actual display preview size.
         customScale = (w.width / defaultDims.width) * previewScale;
       } else {
-        // If they just switched to freeform, it should remain proportional to the video as in docked mode.
-        // It renders at defaultDims.width. We want it to be scaled down by previewScale... 
-        // Wait, if w.width is NOT set, export uses widgetScale * w.width.
-        // So the "implicit" 1920-relative width is `defaultDims.width * widgetScale_of_docked`.
-        // We can just leave customScale = 1 for un-resized widgets, because they render at defaultDims.width 
-        // which matches the docked mode size on the preview!
-        customScale = 1;
+        // Fall back to previewScale so it starts aligned with the display container width.
+        customScale = previewScale;
       }
     }
 
@@ -186,8 +193,13 @@ export function HUDLayer({ videoRef }: Props) {
           }}
         >
           <div 
-            className="cursor-move" 
-            style={{ transform: `scale(${customScale})`, transformOrigin: 'center' }}
+            className="cursor-move flex items-center justify-center" 
+            style={{ 
+              width: defaultDims.width,
+              height: defaultDims.height,
+              transform: `scale(${customScale})`, 
+              transformOrigin: 'center' 
+            }}
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -198,8 +210,8 @@ export function HUDLayer({ videoRef }: Props) {
               dragContextRef.current = {
                  offsetX: (w.x ?? 0) - mouseX,
                  offsetY: (w.y ?? 0) - mouseY,
-                 startW: wW,
-                 startH: wH,
+                 startW: baseW,
+                 startH: baseH,
                  aspect: 1,
                  dirX: 0,
                  dirY: 0
@@ -232,11 +244,11 @@ export function HUDLayer({ videoRef }: Props) {
                 const widgetY = w.y ?? 0;
                 
                 dragContextRef.current = {
-                   offsetX: (wW / 2) - h.dirX * (mouseX - widgetX),
-                   offsetY: (wH / 2) - h.dirY * (mouseY - widgetY),
-                   startW: wW,
-                   startH: wH,
-                   aspect: wH / wW,
+                   offsetX: (baseW / 2) - h.dirX * (mouseX - widgetX),
+                   offsetY: (baseH / 2) - h.dirY * (mouseY - widgetY),
+                   startW: baseW,
+                   startH: baseH,
+                   aspect: baseH / baseW,
                    dirX: h.dirX,
                    dirY: h.dirY
                 };
@@ -261,7 +273,6 @@ export function HUDLayer({ videoRef }: Props) {
       className="absolute inset-0 z-20 pointer-events-none overflow-hidden"
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
     >
       {layoutMode === 'grid' && (dragTarget || resizeTarget) && (
         <div className="absolute inset-0 pointer-events-none transition-opacity duration-300" style={{
@@ -269,6 +280,25 @@ export function HUDLayer({ videoRef }: Props) {
           backgroundSize: '40px 40px'
         }} />
       )}
+      
+      {/* Snapping Guidelines Overlay */}
+      {layoutMode === 'freeform' && dragTarget && snappedGuides && (
+        <div className="absolute inset-0 pointer-events-none z-50">
+          {snappedGuides.x !== null && (
+            <div 
+              className="absolute top-0 bottom-0 border-l border-dashed border-[var(--t-primary)]/80 shadow-[0_0_4px_rgba(34,211,238,0.4)]"
+              style={{ left: `${(snappedGuides.x / canvasWidth) * 100}%` }}
+            />
+          )}
+          {snappedGuides.y !== null && (
+            <div 
+              className="absolute left-0 right-0 border-t border-dashed border-[var(--t-primary)]/80 shadow-[0_0_4px_rgba(34,211,238,0.4)]"
+              style={{ top: `${(snappedGuides.y / canvasHeight) * 100}%` }}
+            />
+          )}
+        </div>
+      )}
+
       {layoutMode === 'docked' ? (
         ANCHOR_KEYS.map((anchor) => {
           const anchorWidgets = byAnchor.get(anchor) || [];

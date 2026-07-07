@@ -10,7 +10,7 @@ import { formatOffset, formatTime } from '@/lib/utils';
 
 export function AutoSyncTool({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement | null> }) {
   const chartData = useTelemetryStore((s) => s.chartData);
-  const { currentTime, setSyncOffset } = usePlaybackStore();
+  const { currentTime, setSyncOffset, setSyncPoint } = usePlaybackStore();
   const [peaks, setPeaks] = useState<DetectedPeak[] | null>(null);
   const [applied, setApplied] = useState<string | null>(null);
 
@@ -22,6 +22,12 @@ export function AutoSyncTool({ videoRef }: { videoRef: React.RefObject<HTMLVideo
   const applyPeak = (peak: DetectedPeak) => {
     const offset = currentTime - peak.time;
     setSyncOffset(offset);
+    setSyncPoint({
+      videoTime: currentTime,
+      telemetryTime: peak.time,
+      source: 'auto',
+      label: `Auto Synced peak: "${peak.label}" (Video: ${formatTime(currentTime)} ↔ Telemetry Peak: ${formatTime(peak.time)})`
+    });
     setApplied(peak.label);
   };
 

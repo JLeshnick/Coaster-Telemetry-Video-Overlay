@@ -10,6 +10,35 @@ import { drawHUD } from '@/lib/hud-render';
 export type ExportStatus = 'idle' | 'exporting' | 'done' | 'error';
 export type ExportFormat = 'webm' | 'mp4';
 
+let globalFFmpegPromise: Promise<FFmpeg> | null = null;
+
+export async function preloadFFmpeg(): Promise<FFmpeg> {
+  if (globalFFmpegPromise) return globalFFmpegPromise;
+
+  globalFFmpegPromise = (async () => {
+    const ffmpeg = new FFmpeg();
+    ffmpeg.on('log', ({ message }) => console.log('[ffmpeg]', message));
+
+    const hasSharedArrayBuffer = typeof SharedArrayBuffer !== 'undefined';
+    if (hasSharedArrayBuffer) {
+      await ffmpeg.load({
+        coreURL:   '/ffmpeg/ffmpeg-core-mt.js',
+        wasmURL:   '/ffmpeg/ffmpeg-core-mt.wasm',
+        workerURL: '/ffmpeg/ffmpeg-core-mt.worker.js',
+      });
+    } else {
+      console.warn('[ffmpeg] SharedArrayBuffer not available — using single-threaded core.');
+      await ffmpeg.load({
+        coreURL: '/ffmpeg/ffmpeg-core.js',
+        wasmURL: '/ffmpeg/ffmpeg-core.wasm',
+      });
+    }
+    return ffmpeg;
+  })();
+
+  return globalFFmpegPromise;
+}
+
 interface Options {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   syncOffset: number;
@@ -36,25 +65,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
   // ── FFmpeg loader (WASM Fallback) ─────────────────────────────────────────────
   const loadFFmpeg = async () => {
-    if (ffmpegRef.current) return ffmpegRef.current;
-    const ffmpeg = new FFmpeg();
-    ffmpeg.on('log', ({ message }) => console.log('[ffmpeg]', message));
-
-    const hasSharedArrayBuffer = typeof SharedArrayBuffer !== 'undefined';
-    if (hasSharedArrayBuffer) {
-      await ffmpeg.load({
-        coreURL:   '/ffmpeg/ffmpeg-core-mt.js',
-        wasmURL:   '/ffmpeg/ffmpeg-core-mt.wasm',
-        workerURL: '/ffmpeg/ffmpeg-core-mt.worker.js',
-      });
-    } else {
-      console.warn('[ffmpeg] SharedArrayBuffer not available — using single-threaded core.');
-      await ffmpeg.load({
-        coreURL: '/ffmpeg/ffmpeg-core.js',
-        wasmURL: '/ffmpeg/ffmpeg-core.wasm',
-      });
-    }
-
+    const ffmpeg = await preloadFFmpeg();
     ffmpegRef.current = ffmpeg;
     return ffmpeg;
   };
@@ -88,12 +99,14 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     timeline: ReturnType<typeof useTelemetryStore.getState>['timeline'],
   ) => {
     const marginFillMode = useHUDStore.getState().marginFillMode;
+    const splitScreen = useHUDStore.getState().splitScreen || 'none';
+    const forceCanvas = (layoutMode === 'freeform' || layoutMode === 'grid') || splitScreen !== 'none';
 
     // Background
-    if ((layoutMode === 'freeform' || layoutMode === 'grid') && canvasBgColor && canvasBgColor !== 'transparent') {
+    if (forceCanvas && canvasBgColor && canvasBgColor !== 'transparent') {
       ctx.fillStyle = canvasBgColor;
       ctx.fillRect(0, 0, width, height);
-    } else if (layoutMode === 'freeform' || layoutMode === 'grid') {
+    } else if (forceCanvas) {
       // Fallback to solid black to prevent background video bleed-through
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, width, height);
@@ -102,7 +115,35 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     }
 
     // Video frame
-    if (layoutMode === 'freeform' || layoutMode === 'grid') {
+    if (splitScreen === 'right') {
+      const targetW = width / 2;
+      const targetH = height;
+      const vW = video.videoWidth, vH = video.videoHeight;
+      if (vW && vH) {
+        if (marginFillMode === 'blur') {
+          ctx.save();
+          ctx.filter = 'blur(40px) saturate(150%) opacity(0.4)';
+          ctx.drawImage(video, 0, 0, targetW, targetH);
+          ctx.restore();
+        }
+        const scale = Math.min(targetW / vW, targetH / vH);
+        ctx.drawImage(video, (targetW - vW * scale) / 2, (targetH - vH * scale) / 2, vW * scale, vH * scale);
+      }
+    } else if (splitScreen === 'bottom') {
+      const targetW = width;
+      const targetH = height / 2;
+      const vW = video.videoWidth, vH = video.videoHeight;
+      if (vW && vH) {
+        if (marginFillMode === 'blur') {
+          ctx.save();
+          ctx.filter = 'blur(40px) saturate(150%) opacity(0.4)';
+          ctx.drawImage(video, 0, 0, targetW, targetH);
+          ctx.restore();
+        }
+        const scale = Math.min(targetW / vW, targetH / vH);
+        ctx.drawImage(video, (targetW - vW * scale) / 2, (targetH - vH * scale) / 2, vW * scale, vH * scale);
+      }
+    } else if (layoutMode === 'freeform' || layoutMode === 'grid') {
       const vW = video.videoWidth, vH = video.videoHeight;
       if (vW && vH) {
         if (marginFillMode === 'blur') {
@@ -157,10 +198,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       // We store the path separately to avoid IndexedDB serialization issues
       let inputVideoPath = videoFilePath || '';
       
-      console.log('[export] Debug - videoFilePath:', videoFilePath);
-      console.log('[export] Debug - videoFilePath:', videoFilePath);
-      console.log('[export] Debug - videoFile?.path:', (videoFile as any)?.path);
-      
       // Fallback to File object path (for traditional file inputs)
       if (!inputVideoPath && videoFile) {
         inputVideoPath = (videoFile as any)?.path || '';
@@ -191,10 +228,11 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       }
 
       const { getFrame, chartData, trackPoints, duration, timeline } = useTelemetryStore.getState();
-      const { widgets, layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds } = useHUDStore.getState();
+      const { widgets, layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, splitScreen } = useHUDStore.getState();
 
-      const exportW = (allowOutsideBounds && (layoutMode === 'freeform' || layoutMode === 'grid')) ? canvasWidth  : (video.videoWidth  || 1920);
-      const exportH = (allowOutsideBounds && (layoutMode === 'freeform' || layoutMode === 'grid')) ? canvasHeight : (video.videoHeight || 1080);
+      const forceCanvas = allowOutsideBounds || splitScreen !== 'none';
+      const exportW = forceCanvas ? canvasWidth  : (video.videoWidth  || 1920);
+      const exportH = forceCanvas ? canvasHeight : (video.videoHeight || 1080);
 
       let widgetScale = 1.0;
       const rect = video.getBoundingClientRect();
@@ -273,12 +311,6 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const wasPlaying = !video.paused;
       video.pause();
 
-      // Allocate bgCanvas once outside the loop for reuse to prevent memory leaks
-      const bgCanvas = document.createElement('canvas');
-      bgCanvas.width = exportW;
-      bgCanvas.height = exportH;
-      const bgCtx = bgCanvas.getContext('2d')!;
-
       try {
         for (let i = 0; i < totalFrames; i++) {
           if (abortRef.current) {
@@ -291,45 +323,10 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           // Seek video frame
           await seekVideo(video, time);
           
-          // Draw video background
-          ctx.clearRect(0, 0, exportW, exportH);
-          const marginFillMode = useHUDStore.getState().marginFillMode;
-
-          if (layoutMode === 'freeform' || layoutMode === 'grid') {
-            if (marginFillMode === 'blur') {
-              // Draw stretched blurred background video
-              ctx.save();
-              ctx.filter = 'blur(40px) saturate(150%) opacity(0.4)';
-              ctx.drawImage(video, 0, 0, exportW, exportH);
-              ctx.restore();
-            } else if (canvasBgColor && canvasBgColor !== 'transparent') {
-              ctx.fillStyle = canvasBgColor;
-              ctx.fillRect(0, 0, exportW, exportH);
-            } else {
-              // Fallback to solid black to prevent background video bleed-through
-              ctx.fillStyle = '#000000';
-              ctx.fillRect(0, 0, exportW, exportH);
-            }
-          }
-
-          if (layoutMode === 'freeform' || layoutMode === 'grid') {
-            const vW = video.videoWidth, vH = video.videoHeight;
-            if (vW && vH) {
-              const scale = Math.min(exportW / vW, exportH / vH);
-              ctx.drawImage(video, (exportW - vW * scale) / 2, (exportH - vH * scale) / 2, vW * scale, vH * scale);
-            }
-          } else {
-            ctx.drawImage(video, 0, 0, exportW, exportH);
-          }
-
-          // Capture background for glassmorphism
-          bgCtx.drawImage(offscreen, 0, 0);
-
-          const telemetryTime = Math.max(0, time - syncOffset);
-          const frame = getFrame(telemetryTime);
-          drawHUD(ctx, frame, widgets, exportW, exportH, layoutMode as any,
-            chartData, trackPoints, telemetryTime, duration, videoDuration,
-            syncOffset, timeline, widgetScale, bgCanvas);
+          // Render frame (handles background, video compositing, and HUD drawing)
+          renderFrame(ctx, video, exportW, exportH, layoutMode, canvasBgColor,
+            time, widgetScale, getFrame, widgets, chartData, trackPoints,
+            duration, videoDuration, syncOffset, timeline);
 
           const imgData = ctx.getImageData(0, 0, exportW, exportH).data;
           
@@ -404,10 +401,11 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
     try {
       const { getFrame, chartData, trackPoints, duration, timeline } = useTelemetryStore.getState();
-      const { widgets, layoutMode, canvasWidth, canvasHeight, canvasBgColor } = useHUDStore.getState();
+      const { widgets, layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, splitScreen } = useHUDStore.getState();
 
-      const exportW = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasWidth  : (video.videoWidth  || 1920);
-      const exportH = (layoutMode === 'freeform' || layoutMode === 'grid') ? canvasHeight : (video.videoHeight || 1080);
+      const forceCanvas = allowOutsideBounds || splitScreen !== 'none';
+      const exportW = forceCanvas ? canvasWidth  : (video.videoWidth  || 1920);
+      const exportH = forceCanvas ? canvasHeight : (video.videoHeight || 1080);
 
       let widgetScale = 1.0;
       const rect = video.getBoundingClientRect();
