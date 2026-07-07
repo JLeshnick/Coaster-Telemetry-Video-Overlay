@@ -82,24 +82,20 @@ Focuses on the video export step, background preparation, and advanced system me
 
 Focuses on complex new layouts, widget additions, and higher-fidelity simulation.
 
-- [ ] **Task 4.1: Expand the HUD Widget Gallery**
+- [x] **Task 4.1: Expand the HUD Widget Gallery**
   - **Goal**: Implement more dynamic visual widgets.
   - **Implementation**:
     - **Compass Rose**: Renders an analog orientation disk showing heading.
     - **G-Meter Cluster**: Consolidates lateral, longitudinal, and vertical Gs in a stacked bars widget.
     - **Ride Stats Card**: An end-of-ride summary panel (max speed, highest G-force, total elevation drop).
     - Update both the React component overlays in `src/components/overlay/` and the canvas engine in [hud-render.ts](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/lib/hud-render.ts).
-- [ ] **Task 4.2: Side-by-Side (Split-Screen) Layout Export Option**
+- [x] **Task 4.2: Side-by-Side (Split-Screen) Layout Export Option**
   - **Goal**: Support layout structures where video is placed next to widgets (e.g. 1:1 or 9:16 layout boxes) rather than exclusively overlaid.
   - **Implementation**:
     - Expand canvas sizes in [useVideoExport.ts](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/hooks/useVideoExport.ts).
     - Composite the video scaled down to one side, using the other side of the canvas for telemetry charts, 3D track, and layout widgets.
-- [ ] **Task 4.3: Increase Telemetry Timeline Resolution (10Hz → 30Hz/60Hz)**
+- [x] **Task 4.3: Increase Telemetry Timeline Resolution (10Hz → 30Hz/60Hz)**
   - **Goal**: Eliminate visual stutter or latency in telemetry HUD markers during high-speed action.
   - **Implementation**:
     - Adjust `TIMELINE_HZ` in [constants.ts](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/lib/constants.ts).
     - Update the interpolation logic in [interpolation.ts](file:///Users/jleshnick/Coaster-Telemetry-Video-Overlay/src/lib/interpolation.ts) to reconstruct the timeline array at a higher frequency to match standard video framerates.
-- [ ] **Task 4.4: macOS CI Code Signing & Notarization**
-  - **Goal**: Package standalone builds without security warnings.
-  - **Implementation**:
-    - Update `.github/workflows/release.yml` with Apple Developer environment variables (`APPLE_ID`, `APPLE_PASSWORD`, `API_KEY_ID`, etc.) and configure signing parameters in `package.json`'s electron-builder target.

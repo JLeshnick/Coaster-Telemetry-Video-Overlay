@@ -27,6 +27,9 @@ const WIDGET_TYPE_LABELS: Record<WidgetType, string> = {
   'track-map': '2D Track Map',
   'label-card': 'Text Label Card',
   timer: 'Ride Timer',
+  'compass-rose': 'Compass Rose',
+  'g-meter-cluster': 'G-Meter Cluster',
+  'ride-stats-card': 'Ride Stats Card',
 };
 
 export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
@@ -130,7 +133,7 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
       </div>
 
       <div className="flex gap-2 items-center justify-between">
-        {w.type !== 'plot' && w.type !== 'track-map' && w.type !== 'label-card' && w.type !== 'timer' ? (
+        {w.type !== 'plot' && w.type !== 'track-map' && w.type !== 'label-card' && w.type !== 'timer' && w.type !== 'compass-rose' && w.type !== 'ride-stats-card' ? (
           <div className="flex items-center gap-1.5 flex-1 min-w-0">
             <span className="text-xs text-white/40 shrink-0">Max:</span>
             <input
@@ -167,7 +170,7 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
             </SelectContent>
           </Select>
         </div>
-        {w.type !== 'label-card' && w.type !== 'timer' && (
+        {w.type !== 'label-card' && w.type !== 'timer' && w.type !== 'ride-stats-card' && (
           <div className="flex items-center gap-1">
             <span className="text-xs text-white/40" title="Decimal Places">Dec:</span>
             <input

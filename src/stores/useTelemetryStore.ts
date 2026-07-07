@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ChartPoint, ProcessedTelemetry, TelemetryFrame, TrackPoint } from '@/lib/types';
 import type { SensorType } from '@/lib/types';
+import { TIMELINE_HZ } from '@/lib/constants';
 
 interface TelemetryState {
   timeline: TelemetryFrame[];
@@ -61,7 +62,7 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
   getFrame: (telemetryTime) => {
     const { timeline } = get();
     if (!timeline.length) return null;
-    const idx = Math.max(0, Math.min(Math.floor(telemetryTime * 10), timeline.length - 1));
+    const idx = Math.max(0, Math.min(Math.floor(telemetryTime * TIMELINE_HZ), timeline.length - 1));
     return timeline[idx] ?? null;
   },
 
@@ -70,7 +71,7 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
     const { timeline } = get();
     if (!timeline.length) return null;
 
-    const floatIdx = telemetryTime * 10;
+    const floatIdx = telemetryTime * TIMELINE_HZ;
     const idx1 = Math.max(0, Math.min(Math.floor(floatIdx), timeline.length - 1));
     const idx2 = Math.max(0, Math.min(idx1 + 1, timeline.length - 1));
 

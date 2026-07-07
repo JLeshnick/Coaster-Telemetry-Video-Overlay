@@ -9,6 +9,7 @@ interface HUDState {
   watermarkText: string;
   valueAnimation: 'smooth' | 'bouncy';
   layoutMode: 'docked' | 'freeform' | 'grid';
+  splitScreen: 'none' | 'right' | 'bottom';
   canvasWidth: number;
   canvasHeight: number;
   canvasBgColor: string;
@@ -29,6 +30,7 @@ interface HUDState {
   setWatermark: (text: string) => void;
   setValueAnimation: (animation: 'smooth' | 'bouncy') => void;
   setLayoutMode: (mode: 'docked' | 'freeform' | 'grid') => void;
+  setSplitScreen: (splitScreen: 'none' | 'right' | 'bottom') => void;
   setCanvasConfig: (config: { width?: number; height?: number; bgColor?: string; allowOutsideBounds?: boolean; marginFillMode?: 'color' | 'blur' }) => void;
   reset: () => void;
 }
@@ -117,6 +119,7 @@ export const useHUDStore = create<HUDState>()(
       watermarkText: '',
       valueAnimation: 'smooth',
       layoutMode: 'docked',
+      splitScreen: 'none',
       canvasWidth: 1920,
       canvasHeight: 1080,
       canvasBgColor: 'transparent',
@@ -219,6 +222,7 @@ export const useHUDStore = create<HUDState>()(
       setWatermark: (watermarkText) => set({ watermarkText }),
       setValueAnimation: (valueAnimation) => set({ valueAnimation }),
       setLayoutMode: (layoutMode) => set({ layoutMode }),
+      setSplitScreen: (splitScreen) => set({ splitScreen }),
       setCanvasConfig: (config) =>
         set((s) => {
           const newAllowOutside = config.allowOutsideBounds ?? s.allowOutsideBounds;
@@ -244,6 +248,7 @@ export const useHUDStore = create<HUDState>()(
         watermarkText: '',
         valueAnimation: 'smooth',
         layoutMode: 'docked',
+        splitScreen: 'none',
         canvasWidth: 1920,
         canvasHeight: 1080,
         canvasBgColor: 'transparent',
@@ -260,6 +265,7 @@ export const useHUDStore = create<HUDState>()(
         watermarkText: state.watermarkText,
         valueAnimation: state.valueAnimation,
         layoutMode: state.layoutMode,
+        splitScreen: state.splitScreen,
         canvasWidth: state.canvasWidth,
         canvasHeight: state.canvasHeight,
         canvasBgColor: state.canvasBgColor,

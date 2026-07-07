@@ -12,7 +12,9 @@ interface Props {
 export function VideoPlayer({ videoRef, showHUD = true }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
   const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio, trimStart, trimEnd } = usePlaybackStore();
-  const { layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode } = useHUDStore();
+  const { layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode, splitScreen } = useHUDStore();
+
+  const forceCanvasLayout = allowOutsideBounds || splitScreen !== 'none';
 
   useEffect(() => {
     const mainVideo = videoRef.current;
@@ -46,7 +48,7 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
       mainVideo.removeEventListener('play', onPlay);
       mainVideo.removeEventListener('pause', onPause);
     };
-  }, [videoRef, marginFillMode, allowOutsideBounds]);
+  }, [videoRef, marginFillMode, allowOutsideBounds, splitScreen]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -89,11 +91,28 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
     };
   }, [videoRef, setCurrentTime, setDuration, setPlaying, setVideoAspectRatio]);
 
+  let videoStyle: React.CSSProperties = {};
+  let videoClass = "block relative z-10";
+
+  if (forceCanvasLayout) {
+    videoClass = "block object-contain z-10 absolute";
+    if (splitScreen === 'right') {
+      videoStyle = { left: 0, top: 0, width: '50%', height: '100%' };
+    } else if (splitScreen === 'bottom') {
+      videoStyle = { left: 0, top: 0, width: '100%', height: '50%' };
+    } else {
+      videoStyle = { left: 0, top: 0, width: '100%', height: '100%' };
+    }
+  } else {
+    videoStyle = { maxHeight: '62vh' };
+    videoClass = "block max-w-full relative z-10";
+  }
+
   return (
     <div className="flex justify-center w-full">
       <div 
         className="relative bg-black rounded-xl overflow-hidden shadow-2xl transition-all duration-300"
-        style={allowOutsideBounds ? {
+        style={forceCanvasLayout ? {
           aspectRatio: `${canvasWidth} / ${canvasHeight}`,
           maxHeight: '62vh',
           height: '62vh',
@@ -103,7 +122,7 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
           display: 'inline-block'
         }}
       >
-        {allowOutsideBounds && marginFillMode === 'blur' && (
+        {forceCanvasLayout && marginFillMode === 'blur' && (
           <video
             id="preview-bg-video"
             src={videoUrl}
@@ -115,8 +134,8 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
         <video
           ref={videoRef}
           src={videoUrl}
-          className={allowOutsideBounds ? "block w-full h-full object-contain relative z-10" : "block max-w-full relative z-10"}
-          style={!allowOutsideBounds ? { maxHeight: '62vh' } : {}}
+          className={videoClass}
+          style={videoStyle}
           preload="metadata"
           playsInline
         />

@@ -794,6 +794,313 @@ function drawRideTimer(
   ctx.restore();
 }
 
+// ─── CompassRose ─────────────────────────────────────────────────────────────
+
+function drawCompassRose(
+  ctx: CanvasRenderingContext2D,
+  bx: number, by: number, s: number,
+  heading: number | null,
+  color: string,
+  precision: number,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
+) {
+  const r = s / 2 - 8;
+  drawCard(ctx, bx, by, s, s, r, 'transparent', backgroundSource, canvasW, canvasH);
+
+  const cx = bx + s / 2;
+  const cy = by + s / 2;
+
+  ctx.save();
+
+  // Background circle
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  const currentHeading = heading ?? 0;
+
+  // Rotating Group
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((-currentHeading) * Math.PI / 180);
+  ctx.translate(-cx, -cy);
+
+  // Dial grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 4, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Ticks
+  const ticks = Array.from({ length: 12 }, (_, i) => {
+    const angle = i * 30;
+    const isCardinal = angle % 90 === 0;
+    let label = '';
+    if (angle === 0) label = 'N';
+    else if (angle === 90) label = 'E';
+    else if (angle === 180) label = 'S';
+    else if (angle === 270) label = 'W';
+    return { angle, isCardinal, label };
+  });
+
+  ticks.forEach(({ angle, isCardinal, label }) => {
+    const rad = (angle - 90) * (Math.PI / 180);
+    const x1 = cx + (r - 10) * Math.cos(rad);
+    const y1 = cy + (r - 10) * Math.sin(rad);
+    const x2 = cx + (r - 4) * Math.cos(rad);
+    const y2 = cy + (r - 4) * Math.sin(rad);
+
+    ctx.strokeStyle = isCardinal ? color : 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = isCardinal ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    if (label) {
+      const tx = cx + (r - 18) * Math.cos(rad);
+      const ty = cy + (r - 18) * Math.sin(rad);
+      ctx.fillStyle = label === 'N' ? '#f87171' : '#ffffff';
+      ctx.font = `bold ${Math.max(7, 10 * (s / 120))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, tx, ty);
+    }
+  });
+
+  ctx.restore();
+
+  // Draw static header needle
+  ctx.fillStyle = '#f87171';
+  ctx.shadowColor = '#f87171';
+  ctx.shadowBlur = 3 * (s / 120);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r + 3);
+  ctx.lineTo(cx - 4 * (s / 120), cy - r + 11);
+  ctx.lineTo(cx + 4 * (s / 120), cy - r + 11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Outer bezel
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Digital readout text
+  const displayVal = heading !== null ? `${currentHeading.toFixed(precision)}°` : '--';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${Math.max(10, 13 * (s / 120))}px "JetBrains Mono", monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(displayVal, cx, cy - 2 * (s / 120));
+
+  const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const dirIndex = Math.round(currentHeading / 45) % 8;
+  const directionStr = heading !== null ? directions[dirIndex] : '--';
+
+  ctx.fillStyle = color;
+  ctx.font = `bold ${Math.max(7, 9 * (s / 120))}px sans-serif`;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 3 * (s / 120);
+  ctx.fillText(directionStr, cx, cy + 10 * (s / 120));
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+}
+
+// ─── GMeterCluster ───────────────────────────────────────────────────────────
+
+function drawGMeterCluster(
+  ctx: CanvasRenderingContext2D,
+  bx: number, by: number, wW: number, wH: number,
+  latG: number | null, lonG: number | null, vertG: number | null,
+  maxG: number, color: string,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
+) {
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
+
+  const scale = wW / 170;
+  const padding = 10 * scale;
+  const rowH = (wH - padding * 2) / 3;
+  const barH = 6 * scale;
+  const textFontSize = Math.max(7, 9 * scale);
+
+  const drawRow = (idx: number, label: string, val: number | null, rowColor: string) => {
+    const rowY = by + padding + idx * rowH;
+    const formatG = (v: number | null) => {
+      if (v === null || isNaN(v)) return '--';
+      const prefix = v >= 0 ? '+' : '';
+      return `${prefix}${v.toFixed(2)}G`;
+    };
+
+    ctx.save();
+    
+    // Draw label
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.font = `bold ${textFontSize}px sans-serif`;
+    ctx.fillText(label.toUpperCase(), bx + padding, rowY + rowH * 0.25);
+
+    // Draw value
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${textFontSize}px "JetBrains Mono", monospace`;
+    ctx.fillText(formatG(val), bx + wW - padding, rowY + rowH * 0.25);
+
+    // Bar background
+    const barY = rowY + rowH * 0.55;
+    const barW = wW - padding * 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx + padding, barY, barW, barH, barH / 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Center divider
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillRect(bx + padding + barW / 2, barY, 1, barH);
+
+    // G fill
+    const gVal = val ?? 0;
+    const pct = Math.max(-50, Math.min(50, (gVal / maxG) * 50));
+    
+    ctx.fillStyle = rowColor;
+    ctx.shadowColor = rowColor;
+    ctx.shadowBlur = 6 * scale;
+
+    ctx.beginPath();
+    if (pct >= 0) {
+      const fillW = (pct / 100) * barW;
+      ctx.roundRect(bx + padding + barW / 2, barY, fillW, barH, barH / 2);
+    } else {
+      const fillW = (Math.abs(pct) / 100) * barW;
+      ctx.roundRect(bx + padding + barW / 2 - fillW, barY, fillW, barH, barH / 2);
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.restore();
+  };
+
+  drawRow(0, 'Lateral', latG, '#fb923c');
+  drawRow(1, 'Longitud.', lonG, '#facc15');
+  drawRow(2, 'Vertical', vertG, '#c084fc');
+}
+
+// ─── RideStatsCard ───────────────────────────────────────────────────────────
+
+let cachedStats: { maxSpeed: number, maxG: number, elevationDrop: number } | null = null;
+let cachedTimelineLen = 0;
+
+function getCachedStats(timeline: any[]) {
+  if (!timeline || !timeline.length) return { maxSpeed: 0, maxG: 0, elevationDrop: 0 };
+  if (cachedStats && cachedTimelineLen === timeline.length) {
+    return cachedStats;
+  }
+  
+  let maxSpeed = 0;
+  let maxG = 0;
+  let maxAlt = -Infinity;
+  let minAlt = Infinity;
+
+  for (let i = 0; i < timeline.length; i++) {
+    const f = timeline[i];
+    if (f.speed !== null && f.speed > maxSpeed) maxSpeed = f.speed;
+    if (f.gForce !== null && f.gForce > maxG) maxG = f.gForce;
+    if (f.altitude !== null) {
+      if (f.altitude > maxAlt) maxAlt = f.altitude;
+      if (f.altitude < minAlt) minAlt = f.altitude;
+    }
+  }
+
+  const elevationDrop = (maxAlt !== -Infinity && minAlt !== Infinity) ? (maxAlt - minAlt) : 0;
+  cachedStats = { maxSpeed, maxG, elevationDrop };
+  cachedTimelineLen = timeline.length;
+  return cachedStats;
+}
+
+function drawRideStatsCard(
+  ctx: CanvasRenderingContext2D,
+  bx: number, by: number, wW: number, wH: number,
+  timeline: any[],
+  color: string,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number
+) {
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
+
+  const scale = wW / 250;
+  const padding = 12 * scale;
+  
+  const stats = getCachedStats(timeline);
+  
+  ctx.save();
+
+  // Header Title
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.font = `extrabold ${Math.max(8, 10 * scale)}px sans-serif`;
+  ctx.fillText('RIDE SUMMARY', bx + padding, by + padding);
+
+  // Status Dot
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6 * scale;
+  ctx.beginPath();
+  ctx.arc(bx + wW - padding, by + padding, 3 * scale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Horizontal separator line
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(bx + padding, by + padding * 2);
+  ctx.lineTo(bx + wW - padding, by + padding * 2);
+  ctx.stroke();
+
+  // Column drawing helper
+  const drawCol = (colIdx: number, title: string, value: string) => {
+    const cx = bx + padding + (colIdx * (wW - padding * 2) / 3) + ((wW - padding * 2) / 6);
+    
+    // Label text
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.font = `500 ${Math.max(7, 9 * scale)}px sans-serif`;
+    ctx.fillText(title, cx, by + wH * 0.5);
+
+    // Value text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${Math.max(11, 14 * scale)}px "JetBrains Mono", monospace`;
+    ctx.fillText(value, cx, by + wH * 0.76);
+  };
+
+  const speedStr = stats ? `${stats.maxSpeed.toFixed(1)} MPH` : '-- MPH';
+  const gStr = stats ? `${stats.maxG.toFixed(2)} G` : '-- G';
+  const dropStr = stats ? `${stats.elevationDrop.toFixed(0)} FT` : '-- FT';
+
+  drawCol(0, 'MAX SPEED', speedStr);
+  drawCol(1, 'PEAK Gs', gStr);
+  drawCol(2, 'MAX DROP', dropStr);
+
+  ctx.restore();
+}
+
 // ─── Main drawHUD export ──────────────────────────────────────────────────────
 
 export function drawHUD(
@@ -864,6 +1171,15 @@ export function drawHUD(
       } else if (w.type === 'sparkline') {
         wW = (w.size === 'lg' ? 160 : w.size === 'sm' ? 100 : 120) * sc;
         wH = (w.size === 'lg' ? 100 : w.size === 'sm' ? 64  : 80)  * sc;
+      } else if (w.type === 'compass-rose') {
+        wW = (w.size === 'sm' ? 80 : w.size === 'lg' ? 160 : 120) * sc;
+        wH = wW;
+      } else if (w.type === 'g-meter-cluster') {
+        wW = (w.size === 'sm' ? 120 : w.size === 'lg' ? 220 : 170) * sc;
+        wH = (w.size === 'sm' ? 70  : w.size === 'lg' ? 120 : 96) * sc;
+      } else if (w.type === 'ride-stats-card') {
+        wW = (w.size === 'sm' ? 180 : w.size === 'lg' ? 320 : 250) * sc;
+        wH = (w.size === 'sm' ? 80  : w.size === 'lg' ? 150 : 110) * sc;
       } else {
         wW = (w.size === 'lg' ? 120 : w.size === 'sm' ? 80 : 100) * sc;
         wH = wW;
@@ -919,6 +1235,13 @@ export function drawHUD(
       drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'timer') {
       drawRideTimer(ctx, bx, by, wW, wH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
+    } else if (w.type === 'compass-rose') {
+      const headingVal = frame.heading ?? value;
+      drawCompassRose(ctx, bx, by, wW, headingVal, w.color, precision, backgroundSource, canvasW, canvasH);
+    } else if (w.type === 'g-meter-cluster') {
+      drawGMeterCluster(ctx, bx, by, wW, wH, frame.lateralG ?? null, frame.longitudinalG ?? null, frame.verticalG ?? null, resolvedMax, w.color, backgroundSource, canvasW, canvasH);
+    } else if (w.type === 'ride-stats-card') {
+      drawRideStatsCard(ctx, bx, by, wW, wH, timeline, w.color, backgroundSource, canvasW, canvasH);
     }
   }
 }

@@ -14,6 +14,9 @@ import { TrackOverlay } from './TrackOverlay';
 import { PlotOverlay } from './PlotOverlay';
 import { LabelCard } from './LabelCard';
 import { RideTimer } from './RideTimer';
+import { CompassRose } from './CompassRose';
+import { GMeterCluster } from './GMeterCluster';
+import { RideStatsCard } from './RideStatsCard';
 import { cn, getAutoMax, getWidgetDefaultSizes } from '@/lib/utils';
 import { useWidgetInteraction } from '@/hooks/useWidgetInteraction';
 
@@ -152,6 +155,13 @@ export function HUDLayer({ videoRef }: Props) {
         child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} />;
       } else if (w.type === 'timer') {
         child = <RideTimer color={w.color} size={w.size} direction={w.timerDirection ?? 'up'} />;
+      } else if (w.type === 'compass-rose') {
+        const headingVal = frame?.heading ?? value;
+        child = <CompassRose heading={headingVal} size={w.size} color={w.color} precision={precision} />;
+      } else if (w.type === 'g-meter-cluster') {
+        child = <GMeterCluster latG={frame?.lateralG ?? null} lonG={frame?.longitudinalG ?? null} vertG={frame?.verticalG ?? null} maxG={resolvedMax || 5.0} size={w.size} valueAnimation={valueAnimation} />;
+      } else if (w.type === 'ride-stats-card') {
+        child = <RideStatsCard size={w.size} color={w.color} />;
       }
       
       if (w.width) {
