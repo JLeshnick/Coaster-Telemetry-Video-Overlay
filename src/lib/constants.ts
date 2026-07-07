@@ -145,6 +145,30 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     defaultColor: '#facc15',
     defaultWidgetType: 'timer',
   },
+  compassRose: {
+    key: 'compassRose',
+    label: 'Compass Rose',
+    unit: '',
+    defaultMax: 360,
+    defaultColor: '#60a5fa',
+    defaultWidgetType: 'compass-rose',
+  },
+  gMeterCluster: {
+    key: 'gMeterCluster',
+    label: 'G-Meter Cluster',
+    unit: 'G',
+    defaultMax: 5,
+    defaultColor: '#fb923c',
+    defaultWidgetType: 'g-meter-cluster',
+  },
+  rideStats: {
+    key: 'rideStats',
+    label: 'Ride Stats Card',
+    unit: '',
+    defaultMax: 1,
+    defaultColor: '#10b981',
+    defaultWidgetType: 'ride-stats-card',
+  },
 };
 
 export const ANCHOR_POSITIONS: Record<WidgetAnchor, string> = {
@@ -159,7 +183,7 @@ export const ANCHOR_POSITIONS: Record<WidgetAnchor, string> = {
   'bottom-right': 'items-end justify-end',
 };
 
-export const TIMELINE_HZ = 10;
+export const TIMELINE_HZ = 60;
 export const TIMELINE_STEP = 1 / TIMELINE_HZ;
 export const MAX_DURATION_S = 7200;
 export const CHART_MAX_POINTS = 2500;

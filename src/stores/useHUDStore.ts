@@ -9,11 +9,18 @@ interface HUDState {
   watermarkText: string;
   valueAnimation: 'smooth' | 'bouncy';
   layoutMode: 'docked' | 'freeform' | 'grid';
+  splitScreen: 'none' | 'right' | 'bottom';
   canvasWidth: number;
   canvasHeight: number;
   canvasBgColor: string;
   allowOutsideBounds: boolean;
   marginFillMode: 'color' | 'blur';
+
+  history: HUDWidget[][];
+  future: HUDWidget[][];
+  pushStateToHistory: (customWidgets?: HUDWidget[]) => void;
+  undo: () => void;
+  redo: () => void;
 
   addWidget: (metric: MetricKey, type?: WidgetType, anchor?: WidgetAnchor) => void;
   removeWidget: (id: string) => void;
@@ -23,6 +30,7 @@ interface HUDState {
   setWatermark: (text: string) => void;
   setValueAnimation: (animation: 'smooth' | 'bouncy') => void;
   setLayoutMode: (mode: 'docked' | 'freeform' | 'grid') => void;
+  setSplitScreen: (splitScreen: 'none' | 'right' | 'bottom') => void;
   setCanvasConfig: (config: { width?: number; height?: number; bgColor?: string; allowOutsideBounds?: boolean; marginFillMode?: 'color' | 'blur' }) => void;
   reset: () => void;
 }
@@ -36,6 +44,7 @@ function makeWidget(
 ): HUDWidget {
   const def = METRICS[metric] || METRICS['plot'];
   const resolvedAnchor = anchor ?? 'top-left';
+  const resolvedType = type ?? def.defaultWidgetType;
   const [vPos, hPos] = resolvedAnchor.split('-');
   
   const PADDING = 120;
@@ -50,10 +59,12 @@ function makeWidget(
   else if (vPos === 'mid') y = canvasH / 2;
   else if (vPos === 'bottom') y = canvasH - PADDING;
 
+  const defaultDims = getWidgetDefaultSizes(resolvedType, 'md');
+
   return {
     id: generateId(),
     metric,
-    type: type ?? def.defaultWidgetType,
+    type: resolvedType,
     anchor: resolvedAnchor,
     visible: true,
     color: def.defaultColor,
@@ -63,6 +74,8 @@ function makeWidget(
     precision: 1, // Default precision
     x,
     y,
+    width: Math.round(defaultDims.width * 2.4),
+    height: Math.round(defaultDims.height * 2.4),
     lockAspectRatio: true,
   };
 }
@@ -74,11 +87,8 @@ function clampWidgetPosition(
   allowOutsideBounds: boolean
 ): HUDWidget {
   if (allowOutsideBounds) return w;
-  const defaultDims = getWidgetDefaultSizes(w.type, w.size);
-  const wW = w.width ?? defaultDims.width;
-  const wH = w.height ?? defaultDims.height;
-  const x = Math.max(wW / 2, Math.min(canvasWidth - wW / 2, w.x ?? 0));
-  const y = Math.max(wH / 2, Math.min(canvasHeight - wH / 2, w.y ?? 0));
+  const x = Math.max(0, Math.min(canvasWidth, w.x ?? 0));
+  const y = Math.max(0, Math.min(canvasHeight, w.y ?? 0));
   return { ...w, x, y };
 }
 
@@ -106,27 +116,74 @@ const PRESETS: Record<string, Array<{ metric: MetricKey; anchor: WidgetAnchor }>
 
 export const useHUDStore = create<HUDState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       widgets: DEFAULT_HUD_WIDGETS.map((w) => makeWidget(w.metric, undefined, w.anchor)),
       watermarkText: '',
       valueAnimation: 'smooth',
       layoutMode: 'docked',
+      splitScreen: 'none',
       canvasWidth: 1920,
       canvasHeight: 1080,
       canvasBgColor: 'transparent',
-
       allowOutsideBounds: false,
       marginFillMode: 'color',
 
+      history: [],
+      future: [],
+
+      pushStateToHistory: (customWidgets) =>
+        set((s) => {
+          const snapshot = customWidgets ?? s.widgets;
+          const newHistory = [...s.history, snapshot].slice(-30);
+          return { history: newHistory, future: [] };
+        }),
+
+      undo: () =>
+        set((s) => {
+          if (s.history.length === 0) return {};
+          const previous = s.history[s.history.length - 1];
+          const newHistory = s.history.slice(0, -1);
+          return {
+            widgets: previous,
+            history: newHistory,
+            future: [s.widgets, ...s.future]
+          };
+        }),
+
+      redo: () =>
+        set((s) => {
+          if (s.future.length === 0) return {};
+          const next = s.future[0];
+          const newFuture = s.future.slice(1);
+          return {
+            widgets: next,
+            history: [...s.history, s.widgets],
+            future: newFuture
+          };
+        }),
+
       addWidget: (metric, type, anchor) =>
         set((s) => {
-          const w = makeWidget(metric, type, anchor ?? 'top-left', s.canvasWidth, s.canvasHeight);
+          const defaultAnchor = s.layoutMode === 'docked' ? 'top-left' : 'mid-center';
+          const w = makeWidget(metric, type, anchor ?? defaultAnchor, s.canvasWidth, s.canvasHeight);
           const clamped = clampWidgetPosition(w, s.canvasWidth, s.canvasHeight, s.allowOutsideBounds);
-          return { widgets: [...s.widgets, clamped] };
+          const newHistory = [...s.history, s.widgets].slice(-30);
+          return { 
+            widgets: [...s.widgets, clamped],
+            history: newHistory,
+            future: []
+          };
         }),
 
       removeWidget: (id) =>
-        set((s) => ({ widgets: s.widgets.filter((w) => w.id !== id) })),
+        set((s) => {
+          const newHistory = [...s.history, s.widgets].slice(-30);
+          return { 
+            widgets: s.widgets.filter((w) => w.id !== id),
+            history: newHistory,
+            future: []
+          };
+        }),
 
       updateWidget: (id, partial) =>
         set((s) => ({
@@ -138,11 +195,16 @@ export const useHUDStore = create<HUDState>()(
         })),
 
       toggleWidget: (id) =>
-        set((s) => ({
-          widgets: s.widgets.map((w) =>
-            w.id === id ? { ...w, visible: !w.visible } : w,
-          ),
-        })),
+        set((s) => {
+          const newHistory = [...s.history, s.widgets].slice(-30);
+          return {
+            widgets: s.widgets.map((w) =>
+              w.id === id ? { ...w, visible: !w.visible } : w,
+            ),
+            history: newHistory,
+            future: []
+          };
+        }),
 
       setPreset: (preset) => {
         const defs = PRESETS[preset] ?? [];
@@ -151,13 +213,19 @@ export const useHUDStore = create<HUDState>()(
             const w = makeWidget(d.metric, undefined, d.anchor, s.canvasWidth, s.canvasHeight);
             return clampWidgetPosition(w, s.canvasWidth, s.canvasHeight, s.allowOutsideBounds);
           });
-          return { widgets: newWidgets };
+          const newHistory = [...s.history, s.widgets].slice(-30);
+          return { 
+            widgets: newWidgets,
+            history: newHistory,
+            future: []
+          };
         });
       },
 
       setWatermark: (watermarkText) => set({ watermarkText }),
       setValueAnimation: (valueAnimation) => set({ valueAnimation }),
       setLayoutMode: (layoutMode) => set({ layoutMode }),
+      setSplitScreen: (splitScreen) => set({ splitScreen }),
       setCanvasConfig: (config) =>
         set((s) => {
           const newAllowOutside = config.allowOutsideBounds ?? s.allowOutsideBounds;
@@ -183,15 +251,30 @@ export const useHUDStore = create<HUDState>()(
         watermarkText: '',
         valueAnimation: 'smooth',
         layoutMode: 'docked',
+        splitScreen: 'none',
         canvasWidth: 1920,
         canvasHeight: 1080,
         canvasBgColor: 'transparent',
         allowOutsideBounds: false,
         marginFillMode: 'color',
+        history: [],
+        future: [],
       }),
     }),
     {
       name: 'hud-storage',
+      partialize: (state) => ({
+        widgets: state.widgets,
+        watermarkText: state.watermarkText,
+        valueAnimation: state.valueAnimation,
+        layoutMode: state.layoutMode,
+        splitScreen: state.splitScreen,
+        canvasWidth: state.canvasWidth,
+        canvasHeight: state.canvasHeight,
+        canvasBgColor: state.canvasBgColor,
+        allowOutsideBounds: state.allowOutsideBounds,
+        marginFillMode: state.marginFillMode,
+      }),
     }
   )
 );

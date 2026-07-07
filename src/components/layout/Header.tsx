@@ -1,4 +1,4 @@
-import { Activity, Keyboard, Save, FolderOpen, Plus, Settings, Info } from 'lucide-react';
+import { Activity, Keyboard, Save, FolderOpen, Plus, Settings, Info, Undo, Redo } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -16,8 +16,10 @@ import { generateId } from '@/lib/utils';
 export function Header() {
   const setShowKeyboardHelp = useUIStore((s) => s.setShowKeyboardHelp);
   const setStep = useUIStore((s) => s.setStep);
+  const step = useUIStore((s) => s.step);
   const projectName = useProjectStore((s) => s.projectName);
   const { projectId, lastSaved, projectFilePath } = useProjectStore();
+  const { undo, redo, history, future } = useHUDStore();
   const [modalMode, setModalMode] = useState<'save' | 'load' | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [projectPath, setProjectPath] = useState<string | null>(null);
@@ -43,76 +45,8 @@ export function Header() {
 
   const handleSaveClick = async () => {
     if (projectName) {
-      const hudState = localStorage.getItem('hud-storage') || '{}';
-      const playbackState = localStorage.getItem('playback-storage') || '{}';
-      const pStore = useProjectStore.getState();
-      
-      const detectedFilePaths = pStore.detectedFiles.map(d => ({
-        sensor: d.sensor,
-        path: (d.file as any).path || '',
-        name: d.file.name
-      }));
-
-      const telemetryStore = useTelemetryStore.getState();
-      const telemetryData = telemetryStore.timeline.length > 0 ? {
-        timeline: telemetryStore.timeline,
-        chartData: telemetryStore.chartData,
-        trackPoints: telemetryStore.trackPoints,
-        duration: telemetryStore.duration || 0,
-        sensorCoverage: telemetryStore.sensorCoverage || {}
-      } : null;
-
-      const saveTime = Date.now();
-      const id = projectId || generateId();
-      
-      const projectFilePath = pStore.projectFilePath;
-
-      // Probe video metadata if we have a video path and no metadata yet
-      let videoMetadata = pStore.videoMetadata;
-      if (!videoMetadata && pStore.videoFilePath) {
-        const electronAPI = (window as any).electronAPI;
-        if (electronAPI?.probeVideo) {
-          const probeResult = await electronAPI.probeVideo(pStore.videoFilePath);
-          if (probeResult.success) {
-            videoMetadata = probeResult.metadata;
-            pStore.setVideoMetadata(videoMetadata);
-          }
-        }
-      }
-
-      const projectData = {
-        id,
-        name: projectName,
-        updatedAt: saveTime,
-        hudState,
-        playbackState,
-        videoFilePath: pStore.videoFilePath,
-        detectedFilePaths,
-        telemetryData,
-        videoMetadata,
-      };
-
-      const electronAPI = (window as any).electronAPI;
-      if (electronAPI && electronAPI.saveProjectFile) {
-        const result = await electronAPI.saveProjectFile(projectName, projectData, projectFilePath);
-        if (result.success) {
-          if (!projectId) pStore.setProjectId(id);
-          pStore.setLastSaved(saveTime);
-          if (result.filePath) {
-            pStore.setProjectFilePath(result.filePath);
-            pStore.setProjectName(result.name);
-          }
-        }
-      } else {
-        const { saveProject } = await import('@/lib/db');
-        await saveProject({
-          ...projectData,
-          videoHandle: pStore.videoHandle,
-          dataDirHandle: pStore.dataDirHandle
-        });
-        if (!projectId) pStore.setProjectId(id);
-        pStore.setLastSaved(saveTime);
-      }
+      const { saveActiveProject } = await import('@/lib/project-saver');
+      await saveActiveProject();
     } else {
       setModalMode('save');
     }
@@ -237,6 +171,32 @@ export function Header() {
               Last saved at {formatLastSaved(lastSaved)}
             </span>
           )}
+          
+          {step === 'design' && (
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={history.length === 0}
+                className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer"
+                title="Undo (Cmd+Z)"
+                onClick={undo}
+              >
+                <Undo className="w-3.5 h-3.5" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={future.length === 0}
+                className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer mr-1"
+                title="Redo (Cmd+Shift+Z)"
+                onClick={redo}
+              >
+                <Redo className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          )}
+
           <Button
             variant="outline"
             size="sm"

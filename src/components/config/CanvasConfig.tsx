@@ -6,6 +6,7 @@ import { useHUDStore } from '@/stores/useHUDStore';
 export function CanvasConfig() {
   const {
     layoutMode, setLayoutMode,
+    splitScreen, setSplitScreen,
     canvasWidth, canvasHeight, canvasBgColor, setCanvasConfig, allowOutsideBounds, marginFillMode
   } = useHUDStore();
 
@@ -24,6 +25,27 @@ export function CanvasConfig() {
             onClick={() => setLayoutMode(m)}
           >
             {m}
+          </Button>
+        ))}
+      </div>
+
+      <p className="text-xs text-white/40 uppercase tracking-wider mt-4">Split-Screen Layout</p>
+      <div className="flex flex-col gap-1.5">
+        {([
+          { value: 'none', label: 'None (Overlay)' },
+          { value: 'right', label: 'Side-by-Side (Video Left / HUD Right)' },
+          { value: 'bottom', label: 'Top-and-Bottom (Video Top / HUD Bottom)' }
+        ] as const).map((opt) => (
+          <Button
+            key={opt.value}
+            variant="outline"
+            size="sm"
+            className={`border-white/20 bg-white/5 text-white/70 hover:text-white text-xs w-full justify-start px-3 h-8 ${
+              splitScreen === opt.value ? 'border-[var(--t-primary)] text-[var(--t-primary)] font-semibold bg-[var(--t-btn-bg)]' : ''
+            }`}
+            onClick={() => setSplitScreen(opt.value)}
+          >
+            {opt.label}
           </Button>
         ))}
       </div>

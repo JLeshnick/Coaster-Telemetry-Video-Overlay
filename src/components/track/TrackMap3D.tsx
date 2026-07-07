@@ -6,9 +6,10 @@ import { usePlaybackStore } from '@/stores/usePlaybackStore';
 interface Props {
   colorBy: 'speed' | 'gForce';
   fullHeight?: boolean;
+  videoRef: React.RefObject<HTMLVideoElement | null>;
 }
 
-export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight }: Props) {
+export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoRef }: Props) {
   const { trackPoints } = useTelemetryStore();
   const divRef = useRef<HTMLDivElement | null>(null);
   const markerUpdateRef = useRef<number>(0);
@@ -20,7 +21,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight }: Prop
 
     const loop = () => {
       if (divRef.current && trackPoints.length) {
-        const video = document.querySelector('video');
+        const video = videoRef.current;
         const activeTime = video ? video.currentTime : usePlaybackStore.getState().currentTime;
         const syncOffset = usePlaybackStore.getState().syncOffset;
         const telemetryTime = Math.max(0, activeTime - syncOffset);

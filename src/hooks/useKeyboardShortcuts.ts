@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useHUDStore } from '@/stores/useHUDStore';
 
 interface Options {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -13,6 +14,22 @@ export function useKeyboardShortcuts({ videoRef, enabled }: Options) {
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      // Undo / Redo keyboard shortcuts
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          useHUDStore.getState().redo();
+        } else {
+          useHUDStore.getState().undo();
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        useHUDStore.getState().redo();
+        return;
+      }
 
       const { adjustSyncOffset, setPlaying } = usePlaybackStore.getState();
       const video = videoRef.current;

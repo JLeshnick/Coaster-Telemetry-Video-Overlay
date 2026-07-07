@@ -16,6 +16,7 @@ interface UIState {
   isFullscreen: boolean;
   showKeyboardHelp: boolean;
   chartHeight: ChartHeight;
+  trackColorBy: 'speed' | 'gForce';
 
   setStep: (step: WorkflowStep) => void;
   setRightPanelTab: (tab: UIState['rightPanelTab']) => void;
@@ -23,6 +24,7 @@ interface UIState {
   setFullscreen: (f: boolean) => void;
   setShowKeyboardHelp: (s: boolean) => void;
   setChartHeight: (h: ChartHeight) => void;
+  setTrackColorBy: (colorBy: 'speed' | 'gForce') => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -32,11 +34,18 @@ export const useUIStore = create<UIState>((set) => ({
   isFullscreen: false,
   showKeyboardHelp: false,
   chartHeight: 'md',
+  trackColorBy: 'speed',
 
-  setStep: (step: WorkflowStep) => set({ step }),
+  setStep: (step: WorkflowStep) => {
+    set({ step });
+    import('@/lib/project-saver').then(({ saveActiveProject }) => {
+      saveActiveProject().catch((err) => console.error('Auto-save failed on step change:', err));
+    });
+  },
   setRightPanelTab: (rightPanelTab: UIState['rightPanelTab']) => set({ rightPanelTab }),
   setSyncPanelTab: (syncPanelTab: UIState['syncPanelTab']) => set({ syncPanelTab }),
   setFullscreen: (isFullscreen: boolean) => set({ isFullscreen }),
   setShowKeyboardHelp: (showKeyboardHelp: boolean) => set({ showKeyboardHelp }),
   setChartHeight: (chartHeight: ChartHeight) => set({ chartHeight }),
+  setTrackColorBy: (trackColorBy: 'speed' | 'gForce') => set({ trackColorBy }),
 }));

@@ -27,7 +27,7 @@ export function PointSyncTool({ videoRef }: { videoRef: React.RefObject<HTMLVide
   const [clickedDataTime, setClickedDataTime] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const { currentTime, setSyncOffset } = usePlaybackStore();
+  const { currentTime, setSyncOffset, setSyncPoint } = usePlaybackStore();
   const chartData = useTelemetryStore((s) => s.chartData);
 
   const captureVideoTime = useCallback(() => {
@@ -55,9 +55,16 @@ export function PointSyncTool({ videoRef }: { videoRef: React.RefObject<HTMLVide
 
   const applySync = useCallback(() => {
     if (videoAnchor !== null && clickedDataTime !== null) {
-      setSyncOffset(videoAnchor - clickedDataTime);
+      const offset = videoAnchor - clickedDataTime;
+      setSyncOffset(parseFloat(offset.toFixed(2)));
+      setSyncPoint({
+        videoTime: videoAnchor,
+        telemetryTime: clickedDataTime,
+        source: 'point',
+        label: `Aligned Video at ${videoAnchor.toFixed(1)}s with Telemetry Peak at ${clickedDataTime.toFixed(1)}s`
+      });
     }
-  }, [videoAnchor, clickedDataTime, setSyncOffset]);
+  }, [videoAnchor, clickedDataTime, setSyncOffset, setSyncPoint]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!chartData.length) return;
