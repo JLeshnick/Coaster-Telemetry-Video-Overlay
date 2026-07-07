@@ -74,8 +74,8 @@ function makeWidget(
     precision: 1, // Default precision
     x,
     y,
-    width: defaultDims.width,
-    height: defaultDims.height,
+    width: Math.round(defaultDims.width * 2.4),
+    height: Math.round(defaultDims.height * 2.4),
     lockAspectRatio: true,
   };
 }
