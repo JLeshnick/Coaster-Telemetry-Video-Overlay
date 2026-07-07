@@ -44,6 +44,7 @@ function makeWidget(
 ): HUDWidget {
   const def = METRICS[metric] || METRICS['plot'];
   const resolvedAnchor = anchor ?? 'top-left';
+  const resolvedType = type ?? def.defaultWidgetType;
   const [vPos, hPos] = resolvedAnchor.split('-');
   
   const PADDING = 120;
@@ -58,10 +59,12 @@ function makeWidget(
   else if (vPos === 'mid') y = canvasH / 2;
   else if (vPos === 'bottom') y = canvasH - PADDING;
 
+  const defaultDims = getWidgetDefaultSizes(resolvedType, 'md');
+
   return {
     id: generateId(),
     metric,
-    type: type ?? def.defaultWidgetType,
+    type: resolvedType,
     anchor: resolvedAnchor,
     visible: true,
     color: def.defaultColor,
@@ -71,6 +74,8 @@ function makeWidget(
     precision: 1, // Default precision
     x,
     y,
+    width: defaultDims.width,
+    height: defaultDims.height,
     lockAspectRatio: true,
   };
 }
@@ -159,7 +164,8 @@ export const useHUDStore = create<HUDState>()(
 
       addWidget: (metric, type, anchor) =>
         set((s) => {
-          const w = makeWidget(metric, type, anchor ?? 'top-left', s.canvasWidth, s.canvasHeight);
+          const defaultAnchor = s.layoutMode === 'docked' ? 'top-left' : 'mid-center';
+          const w = makeWidget(metric, type, anchor ?? defaultAnchor, s.canvasWidth, s.canvasHeight);
           const clamped = clampWidgetPosition(w, s.canvasWidth, s.canvasHeight, s.allowOutsideBounds);
           const newHistory = [...s.history, s.widgets].slice(-30);
           return { 
