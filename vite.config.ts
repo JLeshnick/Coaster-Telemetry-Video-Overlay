@@ -33,7 +33,7 @@ export default defineConfig({
     environment: 'jsdom',
   },
   build: {
-    chunkSizeWarningLimit: 4000,
+    chunkSizeWarningLimit: 5000,
     rollupOptions: {
       output: {
         manualChunks: {
