@@ -156,7 +156,7 @@ export function ProjectInfoPopover() {
                 </div>
                 <div>
                   <p className="text-xs font-bold text-white leading-none">{projectName}</p>
-                  <p className="text-[9px] text-white/35 mt-0.5 font-mono">{projectId?.slice(0, 12)}…</p>
+                  <p className="text-[9.5px] text-white/35 mt-1 font-mono">ID: {projectId}</p>
                 </div>
               </div>
               <button onClick={() => setOpen(false)} className="text-white/30 hover:text-white/80 transition-colors">
