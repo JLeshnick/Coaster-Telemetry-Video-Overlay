@@ -20,7 +20,10 @@ function formatDate(dateStr: string | null): React.ReactNode {
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) return dateStr;
     
+    const displayTimezone = useProjectStore.getState().displayTimezone;
+    
     const localStr = date.toLocaleString([], {
+      timeZone: displayTimezone,
       year: 'numeric', month: 'short', day: 'numeric',
       hour: '2-digit', minute: '2-digit'
     });
@@ -33,7 +36,7 @@ function formatDate(dateStr: string | null): React.ReactNode {
     
     let tz = '';
     try {
-      const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(date);
       tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
     } catch (_) {
       // ignore

@@ -55,6 +55,7 @@ export async function saveActiveProject(): Promise<boolean> {
     detectedFilePaths,
     telemetryData,
     videoMetadata,
+    displayTimezone: pStore.displayTimezone
   };
 
   try {

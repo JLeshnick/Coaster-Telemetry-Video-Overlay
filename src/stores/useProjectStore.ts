@@ -37,6 +37,7 @@ interface ProjectState {
   processingProgress: number;
   error: string | null;
   videoMetadata: VideoMetadata | null;
+  displayTimezone: string;
 
   setProjectName: (name: string | null) => void;
   setProjectId: (id: string | null) => void;
@@ -50,6 +51,7 @@ interface ProjectState {
   setProcessing: (processing: boolean, progress?: number) => void;
   setError: (error: string | null) => void;
   setVideoMetadata: (meta: VideoMetadata | null) => void;
+  setDisplayTimezone: (tz: string) => void;
   reset: () => void;
   getFile: (sensor: SensorType) => File | undefined;
 }
@@ -68,6 +70,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   processingProgress: 0,
   error: null,
   videoMetadata: null,
+  displayTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago',
 
   setProjectName: (name: string | null) => set({ projectName: name }),
   setProjectId: (id: string | null) => set({ projectId: id }),
@@ -101,6 +104,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   setDataDirHandle: (handle: any) => set({ dataDirHandle: handle }),
   setDetectedFiles: (files: DetectedFile[]) => set({ detectedFiles: files }),
   setVideoMetadata: (videoMetadata: VideoMetadata | null) => set({ videoMetadata }),
+  setDisplayTimezone: (displayTimezone: string) => set({ displayTimezone }),
 
   setProcessing: (isProcessing: boolean, processingProgress = 0) =>
     set({ isProcessing, processingProgress }),
@@ -125,6 +129,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       processingProgress: 0,
       error: null,
       videoMetadata: null,
+      displayTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago',
     });
   },
 

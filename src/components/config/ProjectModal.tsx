@@ -264,6 +264,9 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       if (rawData.videoMetadata) {
         pStore.setVideoMetadata(rawData.videoMetadata);
       }
+      if (rawData.displayTimezone) {
+        pStore.setDisplayTimezone(rawData.displayTimezone);
+      }
 
       pStore.setProjectId(rawData.id);
       pStore.setProjectName(rawData.name);
