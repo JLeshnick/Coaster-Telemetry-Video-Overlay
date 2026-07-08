@@ -78,7 +78,7 @@ function makeWidget(
     height: Math.round(defaultDims.height * 2.4),
     lockAspectRatio: true,
     ...(metric === 'timestamp' ? {
-      timestampFormat: 'MM/DD/YYYY HH:MM:SS',
+      timestampFormat: 'MM/DD/YYYY HH:mm:ss',
       timestampType: 'dynamic',
       timestampTimezone: 'local',
       labelSubtext: ''

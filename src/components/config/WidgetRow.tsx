@@ -316,20 +316,20 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
           <div className="flex flex-col gap-1">
             <span className="text-[10px] text-white/50 uppercase">Format Preset</span>
             <Select 
-              value={w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS'} 
+              value={w.timestampFormat ?? 'MM/DD/YYYY HH:mm:ss'} 
               onValueChange={(v) => updateWidget(w.id, { timestampFormat: v })}
             >
               <SelectTrigger className="w-full h-7 text-xs border-white/20 bg-white/5 text-white">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="MM/DD/YYYY HH:MM:SS">MM/DD/YYYY HH:MM:SS (24h)</SelectItem>
-                <SelectItem value="MM/DD/YYYY hh:MM:SS a">MM/DD/YYYY hh:MM:SS a (12h)</SelectItem>
-                <SelectItem value="MM/DD/YYYY hh:MM:SS a Z">MM/DD/YYYY hh:MM:SS a Z (with Timezone)</SelectItem>
-                <SelectItem value="DD/MM/YYYY HH:MM:SS Z">DD/MM/YYYY HH:MM:SS Z</SelectItem>
-                <SelectItem value="YYYY-MM-DD HH:MM:SS">YYYY-MM-DD HH:MM:SS</SelectItem>
-                <SelectItem value="HH:MM:SS">HH:MM:SS (Time Only)</SelectItem>
-                <SelectItem value="hh:MM:SS a Z">hh:MM:SS a Z</SelectItem>
+                <SelectItem value="MM/DD/YYYY HH:mm:ss">MM/DD/YYYY HH:mm:ss (24h)</SelectItem>
+                <SelectItem value="MM/DD/YYYY hh:mm:ss a">MM/DD/YYYY hh:mm:ss a (12h)</SelectItem>
+                <SelectItem value="MM/DD/YYYY hh:mm:ss a Z">MM/DD/YYYY hh:mm:ss a Z (with Timezone)</SelectItem>
+                <SelectItem value="DD/MM/YYYY HH:mm:ss Z">DD/MM/YYYY HH:mm:ss Z</SelectItem>
+                <SelectItem value="YYYY-MM-DD HH:mm:ss">YYYY-MM-DD HH:mm:ss</SelectItem>
+                <SelectItem value="HH:mm:ss">HH:mm:ss (Time Only)</SelectItem>
+                <SelectItem value="hh:mm:ss a Z">hh:mm:ss a Z</SelectItem>
                 <SelectItem value="MM/DD/YYYY">MM/DD/YYYY (Date Only)</SelectItem>
               </SelectContent>
             </Select>

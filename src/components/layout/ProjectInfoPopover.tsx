@@ -14,7 +14,7 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function formatDate(dateStr: string | null): string {
+function formatDate(dateStr: string | null): React.ReactNode {
   if (!dateStr) return '—';
   try {
     const date = new Date(dateStr);
@@ -40,7 +40,12 @@ function formatDate(dateStr: string | null): string {
     }
     const tzSuffix = tz ? ` (${tz})` : '';
 
-    return `${localStr}${tzSuffix} (UTC: ${utcStr})`;
+    return (
+      <span className="flex flex-col items-end text-right">
+        <span>{localStr}{tzSuffix}</span>
+        <span className="text-[10px] text-white/40 mt-0.5">{utcStr} UTC</span>
+      </span>
+    );
   } catch {
     return dateStr;
   }
