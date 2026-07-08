@@ -220,16 +220,47 @@ export function ProjectInfoPopover() {
               )}
 
               {/* Camera info */}
-              {(cameraLabel || meta?.recordDate || meta?.software) && (
+              {(cameraLabel || meta?.recordDate || meta?.software || meta?.lensModel || meta?.exposureTime || meta?.fNumber || meta?.isoSpeed || meta?.focalLength) && (
                 <div className="space-y-1">
                   <p className="text-[9px] text-white/30 uppercase tracking-widest font-semibold flex items-center gap-1.5">
                     <Cpu className="w-3 h-3" /> Recording Device
                   </p>
                   <div className="bg-white/3 border border-white/6 rounded-xl p-3 space-y-0">
                     {cameraLabel && <InfoRow label="Camera" value={cameraLabel} />}
+                    {meta?.lensModel && <InfoRow label="Lens" value={meta.lensModel} />}
                     {meta?.recordDate && <InfoRow label="Recorded" value={formatDate(meta.recordDate)} />}
                     {meta?.software && <InfoRow label="Software" value={meta.software} />}
                     {meta?.location && <InfoRow label="Location" value={meta.location} mono />}
+                    
+                    {/* EXIF details */}
+                    {(meta?.exposureTime || meta?.fNumber || meta?.isoSpeed || meta?.focalLength) && (
+                      <div className="pt-1.5 border-t border-white/5 mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[10px]">
+                        {meta.exposureTime && (
+                          <div className="flex flex-col">
+                            <span className="text-[8px] text-white/30 uppercase font-semibold">Shutter</span>
+                            <span className="text-[10px] text-white/70 font-mono">{meta.exposureTime}s</span>
+                          </div>
+                        )}
+                        {meta.fNumber && (
+                          <div className="flex flex-col">
+                            <span className="text-[8px] text-white/30 uppercase font-semibold">Aperture</span>
+                            <span className="text-[10px] text-white/70 font-mono">{meta.fNumber}</span>
+                          </div>
+                        )}
+                        {meta.isoSpeed && (
+                          <div className="flex flex-col">
+                            <span className="text-[8px] text-white/30 uppercase font-semibold">ISO</span>
+                            <span className="text-[10px] text-white/70 font-mono">{meta.isoSpeed}</span>
+                          </div>
+                        )}
+                        {meta.focalLength && (
+                          <div className="flex flex-col">
+                            <span className="text-[8px] text-white/30 uppercase font-semibold">Focal Length</span>
+                            <span className="text-[10px] text-white/70 font-mono">{meta.focalLength}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

@@ -14,6 +14,11 @@ export interface VideoMetadata {
   recordDate: string | null;
   location: string | null;
   software: string | null;
+  lensModel?: string | null;
+  exposureTime?: string | null;
+  fNumber?: string | null;
+  isoSpeed?: string | null;
+  focalLength?: string | null;
   allTags?: Array<{ key: string; value: string }>;
 }
 

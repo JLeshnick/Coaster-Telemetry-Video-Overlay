@@ -388,16 +388,80 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                     )}
                   </div>
                 )}
-                {previewContent.videoMetadata && (previewContent.videoMetadata.cameraModel || previewContent.videoMetadata.cameraMake) && (
-                  <div className="flex items-center gap-2 mt-2 pt-2 border-t border-white/5 text-left font-normal">
-                    <Cpu className="w-3 h-3 text-white/30" />
-                    <span className="text-[10px] text-white/50">
-                      {[previewContent.videoMetadata.cameraMake, previewContent.videoMetadata.cameraModel].filter(Boolean).join(' ')}
-                    </span>
-                    {previewContent.videoMetadata.recordDate && (
-                      <span className="text-[10px] text-white/30 ml-auto">
-                        {new Date(previewContent.videoMetadata.recordDate).toLocaleDateString()}
-                      </span>
+                {previewContent.videoMetadata && (
+                  previewContent.videoMetadata.cameraModel || 
+                  previewContent.videoMetadata.cameraMake || 
+                  previewContent.videoMetadata.lensModel ||
+                  previewContent.videoMetadata.recordDate ||
+                  previewContent.videoMetadata.location
+                ) && (
+                  <div className="mt-2 pt-2 border-t border-white/5 space-y-1.5 text-left font-normal text-[10px]">
+                    {(previewContent.videoMetadata.cameraMake || previewContent.videoMetadata.cameraModel) && (
+                      <div className="flex items-center gap-1.5 text-white/50">
+                        <Cpu className="w-3.5 h-3.5 text-white/30" />
+                        <span>
+                          {[previewContent.videoMetadata.cameraMake, previewContent.videoMetadata.cameraModel].filter(Boolean).join(' ')}
+                        </span>
+                        {previewContent.videoMetadata.recordDate && (
+                          <span className="text-white/35 ml-auto font-mono text-[9px]">
+                            {(() => {
+                              try {
+                                return new Date(previewContent.videoMetadata.recordDate).toLocaleDateString([], {
+                                  month: 'short', day: 'numeric', year: 'numeric'
+                                });
+                              } catch {
+                                return previewContent.videoMetadata.recordDate;
+                              }
+                            })()}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.lensModel && (
+                      <div className="flex items-center gap-1.5 text-white/50 pl-5">
+                        <span className="text-[9px] text-white/30 uppercase font-semibold">Lens:</span>
+                        <span>{previewContent.videoMetadata.lensModel}</span>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.location && (
+                      <div className="flex items-center gap-1.5 text-white/50 pl-5">
+                        <span className="text-[9px] text-white/30 uppercase font-semibold">Location:</span>
+                        <span className="font-mono">{previewContent.videoMetadata.location}</span>
+                      </div>
+                    )}
+                    
+                    {/* EXIF details */}
+                    {(previewContent.videoMetadata.exposureTime || 
+                      previewContent.videoMetadata.fNumber || 
+                      previewContent.videoMetadata.isoSpeed || 
+                      previewContent.videoMetadata.focalLength
+                    ) && (
+                      <div className="grid grid-cols-4 gap-2 pt-1.5 border-t border-white/5 mt-1.5 pl-5">
+                        {previewContent.videoMetadata.exposureTime && (
+                          <div>
+                            <p className="text-[8px] text-white/30 uppercase font-semibold">Shutter</p>
+                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.exposureTime}s</p>
+                          </div>
+                        )}
+                        {previewContent.videoMetadata.fNumber && (
+                          <div>
+                            <p className="text-[8px] text-white/30 uppercase font-semibold">Aperture</p>
+                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.fNumber}</p>
+                          </div>
+                        )}
+                        {previewContent.videoMetadata.isoSpeed && (
+                          <div>
+                            <p className="text-[8px] text-white/30 uppercase font-semibold">ISO</p>
+                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.isoSpeed}</p>
+                          </div>
+                        )}
+                        {previewContent.videoMetadata.focalLength && (
+                          <div>
+                            <p className="text-[8px] text-white/30 uppercase font-semibold">Focal</p>
+                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.focalLength}</p>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}

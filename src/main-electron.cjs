@@ -602,6 +602,43 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
     // Helper: pick first truthy value from a list of tag keys
     const pick = (...keys) => keys.map(k => tags[k] || tags[k.toLowerCase()]).find(v => v && String(v).trim()) || null;
 
+    // On macOS, try to enhance metadata using Spotlight 'mdls' (like metadata_viewer.py)
+    const mdlsTags = {};
+    if (process.platform === 'darwin') {
+      try {
+        const mdlsOutput = execSync(`mdls "${videoFilePath}"`, { timeout: 5000 }).toString();
+        const lines = mdlsOutput.split('\n');
+        for (const line of lines) {
+          if (!line.includes('=') || line.includes('(null)')) continue;
+          
+          // Ignore list keywords/score etc
+          const ignoreKeywords = ["_kMD", "Ranking", "Version", "Analysis", "Classification", "Identifier", "Synonyms", "Label", "Confidences", "Score"];
+          if (ignoreKeywords.some(k => line.includes(k))) continue;
+          
+          const idx = line.indexOf('=');
+          const rawKey = line.substring(0, idx).trim();
+          const rawVal = line.substring(idx + 1).trim();
+          
+          // Clean up array/string formatting
+          let cleanVal = rawVal.replace(/^["'(]+|["')]+$/g, '').trim();
+          if (rawVal.startsWith('(')) {
+            const items = rawVal
+              .substring(1, rawVal.length - 1)
+              .split(',')
+              .map(i => i.trim().replace(/^["']|["']$/g, '').trim())
+              .filter(Boolean);
+            cleanVal = items.join(', ');
+          }
+          
+          if (cleanVal && cleanVal.toLowerCase() !== 'null') {
+            mdlsTags[rawKey] = cleanVal;
+          }
+        }
+      } catch (e) {
+        console.error('[video:probe] mdls extraction failed:', e.message);
+      }
+    }
+
     // FPS resolution
     let fps = null;
     const fpsStr = videoStream?.r_frame_rate || videoStream?.avg_frame_rate;
@@ -623,7 +660,7 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
       'android.manufacturer',
       'artist',                              // some encoders write manufacturer here
       'com.meta.manufacturer',               // Meta-specific
-    );
+    ) || mdlsTags['kMDItemAcquisitionMake'] || null;
 
     // --- Camera Model ---
     const cameraModel = pick(
@@ -634,7 +671,7 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
       'com.meta.model',
       'com.gopro.model',
       'device_model',
-    );
+    ) || mdlsTags['kMDItemAcquisitionModel'] || null;
 
     // If model is still null, try to infer from software/encoder string
     let resolvedModel = cameraModel;
@@ -652,7 +689,7 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
       'date', 'Date',
       'com.android.version',                 // sometimes used; skip if it looks like a version number
       'media_create_time',
-    );
+    ) || mdlsTags['kMDItemContentCreationDate'] || null;
     // Filter out obvious non-dates like "10" (Android OS version number)
     const cleanDate = recordDate && /\d{4}/.test(recordDate) ? recordDate : null;
 
@@ -662,31 +699,52 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
       'software', 'Software',
       'encoder', 'Encoder',
       'com.android.version',
-    );
+    ) || null;
 
     // --- Location ---
-    const location = pick(
+    let location = pick(
       'com.apple.quicktime.location.ISO6709',
       'location', 'Location',
       'com.android.capture.fps',             // not location but nearby tag
     ) || null;
+    if (!location && mdlsTags['kMDItemLatitude'] && mdlsTags['kMDItemLongitude']) {
+      location = `${parseFloat(mdlsTags['kMDItemLatitude']).toFixed(6)}, ${parseFloat(mdlsTags['kMDItemLongitude']).toFixed(6)}`;
+    }
+
+    // --- Lens Model ---
+    const lensModel = mdlsTags['kMDItemLensModel'] || null;
+
+    // --- Exposure Details ---
+    const exposureTime = mdlsTags['kMDItemExposureTimeSeconds'] || null;
+    const fNumber = mdlsTags['kMDItemFNumber'] ? `f/${mdlsTags['kMDItemFNumber']}` : null;
+    const isoSpeed = mdlsTags['kMDItemISOSpeed'] || null;
+    const focalLength = mdlsTags['kMDItemFocalLength'] ? `${mdlsTags['kMDItemFocalLength']} mm` : null;
 
     // Collect ALL raw tags for debugging / display
-    const allTags = Object.entries(rawTagsObj).map(([key, value]) => ({ key, value: String(value) }));
+    const allTagsObj = { ...rawTagsObj };
+    for (const [k, v] of Object.entries(mdlsTags)) {
+      allTagsObj[`mdls:${k}`] = v;
+    }
+    const allTags = Object.entries(allTagsObj).map(([key, value]) => ({ key, value: String(value) }));
 
     const metadata = {
-      width:         videoStream?.width || null,
-      height:        videoStream?.height || null,
+      width:         videoStream?.width || (mdlsTags['kMDItemPixelWidth'] ? parseInt(mdlsTags['kMDItemPixelWidth']) : null),
+      height:        videoStream?.height || (mdlsTags['kMDItemPixelHeight'] ? parseInt(mdlsTags['kMDItemPixelHeight']) : null),
       fps,
-      codec:         videoStream?.codec_name?.toUpperCase() || null,
+      codec:         videoStream?.codec_name?.toUpperCase() || (mdlsTags['kMDItemCodecs'] ? String(mdlsTags['kMDItemCodecs']) : null),
       audioCodec:    audioStream?.codec_name?.toUpperCase() || null,
-      duration:      parseFloat(fmt.duration) || null,
+      duration:      parseFloat(fmt.duration) || (mdlsTags['kMDItemDurationSeconds'] ? parseFloat(mdlsTags['kMDItemDurationSeconds']) : null),
       fileSizeBytes,
       cameraMake,
       cameraModel:   resolvedModel,
       recordDate:    cleanDate,
       location,
       software,
+      lensModel,
+      exposureTime,
+      fNumber,
+      isoSpeed,
+      focalLength,
       allTags,      // full dump for the UI to show "raw metadata" if desired
     };
 
