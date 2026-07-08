@@ -1,7 +1,7 @@
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useProjectStore } from '@/stores/useProjectStore';
-import { Activity, ShieldCheck, HelpCircle, HardDrive, Cpu } from 'lucide-react';
+import { Activity, HardDrive, Cpu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function DiagnosticsTab() {

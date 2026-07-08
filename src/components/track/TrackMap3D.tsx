@@ -54,7 +54,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
 
     markerUpdateRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(markerUpdateRef.current);
-  }, [trackPoints]);
+  }, [trackPoints, videoRef]);
 
   useEffect(() => {
     if (!divRef.current || !trackPoints.length) return;

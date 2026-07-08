@@ -77,6 +77,12 @@ function makeWidget(
     width: Math.round(defaultDims.width * 2.4),
     height: Math.round(defaultDims.height * 2.4),
     lockAspectRatio: true,
+    ...(metric === 'timestamp' ? {
+      timestampFormat: 'MM/DD/YYYY HH:mm:ss',
+      timestampType: 'dynamic',
+      timestampTimezone: 'local',
+      labelSubtext: ''
+    } : {})
   };
 }
 
@@ -116,7 +122,7 @@ const PRESETS: Record<string, Array<{ metric: MetricKey; anchor: WidgetAnchor }>
 
 export const useHUDStore = create<HUDState>()(
   persist(
-    (set, get) => ({
+    (set, _get) => ({
       widgets: DEFAULT_HUD_WIDGETS.map((w) => makeWidget(w.metric, undefined, w.anchor)),
       watermarkText: '',
       valueAnimation: 'smooth',

@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Zap, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { detectAutoSyncPeaks } from '@/lib/sync-helpers';
 import type { DetectedPeak } from '@/lib/sync-helpers';
 import { formatOffset, formatTime } from '@/lib/utils';
 
-export function AutoSyncTool({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement | null> }) {
+export function AutoSyncTool({ videoRef: _videoRef }: { videoRef: React.RefObject<HTMLVideoElement | null> }) {
   const chartData = useTelemetryStore((s) => s.chartData);
   const { currentTime, setSyncOffset, setSyncPoint } = usePlaybackStore();
   const [peaks, setPeaks] = useState<DetectedPeak[] | null>(null);

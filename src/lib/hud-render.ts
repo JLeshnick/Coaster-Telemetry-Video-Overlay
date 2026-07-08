@@ -17,6 +17,77 @@ import { METRICS, TIMELINE_HZ, SPARKLINE_WINDOW_S } from '@/lib/constants';
 import { getAutoMax } from '@/lib/utils';
 import type { TelemetryFrame, MetricKey, ChartPoint, TrackPoint } from '@/lib/types';
 import { useHUDStore } from '@/stores/useHUDStore';
+import { useProjectStore } from '@/stores/useProjectStore';
+
+function formatTimestamp(
+  baseDateStr: string | null,
+  elapsedSeconds: number,
+  format: string,
+  type: 'static' | 'dynamic',
+  timezone: 'local' | 'utc'
+): string {
+  if (!baseDateStr) return '—';
+  try {
+    let date = new Date(baseDateStr);
+    if (isNaN(date.getTime())) {
+      const iso = baseDateStr.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
+      date = new Date(iso);
+      if (isNaN(date.getTime())) return baseDateStr;
+    }
+
+    if (type === 'dynamic') {
+      date.setTime(date.getTime() + elapsedSeconds * 1000);
+    }
+
+    const isUTC = timezone === 'utc';
+    const yr = isUTC ? date.getUTCFullYear() : date.getFullYear();
+    const mo = isUTC ? date.getUTCMonth() + 1 : date.getMonth() + 1;
+    const dy = isUTC ? date.getUTCDate() : date.getDate();
+    const hr24 = isUTC ? date.getUTCHours() : date.getHours();
+    const min = isUTC ? date.getUTCMinutes() : date.getMinutes();
+    const sec = isUTC ? date.getUTCSeconds() : date.getSeconds();
+
+    const hr12 = hr24 % 12 || 12;
+    const ampm = hr24 >= 12 ? 'PM' : 'AM';
+
+    let tzStr = '';
+    if (isUTC) {
+      tzStr = 'UTC';
+    } else {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
+        tzStr = parts.find(p => p.type === 'timeZoneName')?.value || '';
+      } catch {
+        const match = date.toString().match(/\(([^)]+)\)$/);
+        tzStr = match ? match[1] : '';
+      }
+    }
+
+    const pad = (n: number) => String(n).padStart(2, '0');
+
+    let result = format;
+    
+    // Normalize users typing MM for minutes (e.g. HH:MM:SS -> HH:mm:ss)
+    if (result.includes('HH:') || result.includes('hh:')) {
+      result = result.replace(/(HH|hh):MM/g, '$1:mm');
+    }
+
+    result = result.replace('YYYY', String(yr));
+    result = result.replace('YY', String(yr).slice(-2));
+    result = result.replace('MM', pad(mo));
+    result = result.replace('DD', pad(dy));
+    result = result.replace('HH', pad(hr24));
+    result = result.replace('hh', pad(hr12));
+    result = result.replace('mm', pad(min));
+    result = result.replace('ss', pad(sec));
+    result = result.replace('a', ampm);
+    result = result.replace('Z', tzStr);
+
+    return result;
+  } catch {
+    return baseDateStr;
+  }
+}
 
 // ─── Shared helpers ──────────────────────────────────────────────────────────
 
@@ -70,11 +141,6 @@ function drawCard(
 }
 
 // ─── CircularGauge — matches CircularGauge.tsx exactly ───────────────────────
-
-function polarToXY(cx: number, cy: number, r: number, angleDeg: number) {
-  const rad = (angleDeg - 90) * (Math.PI / 180);
-  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
-}
 
 const ARC_START = 135;
 const ARC_SWEEP = 270;
@@ -1233,6 +1299,18 @@ export function drawHUD(
       drawMiniSparkline(ctx, bx, by, wW, wH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'label-card') {
       drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH);
+    } else if (w.type === 'timestamp-card') {
+      const projectStore = useProjectStore.getState();
+      const baseDate = projectStore.videoMetadata?.recordDate || null;
+      const activeTime = telemetryTime + syncOffset;
+      const formattedDate = formatTimestamp(
+        baseDate,
+        activeTime,
+        w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS',
+        w.timestampType ?? 'dynamic',
+        w.timestampTimezone ?? 'local'
+      );
+      drawLabelCard(ctx, bx, by, wW, wH, formattedDate, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'timer') {
       drawRideTimer(ctx, bx, by, wW, wH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'compass-rose') {

@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
-import type { MetricKey, RawRow, TelemetryFrame, WidgetType } from './types';
+import type { MetricKey, TelemetryFrame, WidgetType } from './types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -26,8 +26,6 @@ export function clamp(v: number, min: number, max: number): number {
 export function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
-
-import { getRowNumber } from './row-utils';
 
 export function generateId(): string {
   return Math.random().toString(36).slice(2, 9);
@@ -92,7 +90,8 @@ export function getWidgetDefaultSizes(type: string, size?: 'sm' | 'md' | 'lg') {
       const h = s === 'lg' ? 100 : s === 'sm' ? 64 : 80;
       return { width: w, height: h };
     }
-    case 'label-card': {
+    case 'label-card':
+    case 'timestamp-card': {
       const w = s === 'sm' ? 160 : s === 'lg' ? 340 : 240;
       const h = s === 'sm' ? 52  : s === 'lg' ? 100 : 70;
       return { width: w, height: h };
@@ -131,6 +130,8 @@ export function getCompatibleWidgetTypes(metric: MetricKey): WidgetType[] {
       return ['track-map'];
     case 'label':
       return ['label-card'];
+    case 'timestamp':
+      return ['timestamp-card'];
     case 'timer':
       return ['timer'];
     case 'compassRose':

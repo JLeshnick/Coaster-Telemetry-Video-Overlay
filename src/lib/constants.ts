@@ -145,6 +145,14 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     defaultColor: '#facc15',
     defaultWidgetType: 'timer',
   },
+  timestamp: {
+    key: 'timestamp',
+    label: 'Record Date/Time',
+    unit: '',
+    defaultMax: 1,
+    defaultColor: '#a855f7',
+    defaultWidgetType: 'timestamp-card',
+  },
   compassRose: {
     key: 'compassRose',
     label: 'Compass Rose',

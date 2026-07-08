@@ -1,4 +1,4 @@
-import type { TelemetryFrame, ChartPoint } from './types';
+import type { ChartPoint } from './types';
 
 export interface DetectedPeak {
   metric: 'gForce' | 'altitude' | 'speed';

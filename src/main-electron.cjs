@@ -2,6 +2,11 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn, execSync } = require('child_process');
+
+// Ensure Homebrew and standard macOS bin directories are in the PATH (crucial for exiftool/ffprobe on Apple Silicon)
+if (process.platform === 'darwin') {
+  process.env.PATH = `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH}`;
+}
 // Use ffmpeg-static for a reliable bundled ffmpeg binary across platforms
 let ffmpegStaticPath = null;
 try {
@@ -548,6 +553,108 @@ ipcMain.handle('projects:delete', async (event, filePath) => {
 ipcMain.handle('video:probe', async (event, videoFilePath) => {
   if (!videoFilePath) return { success: false, error: 'No path provided' };
   try {
+    // 1) Try using exiftool if available on the system
+    let useExiftool = false;
+    try {
+      execSync('exiftool -ver', { timeout: 2000, stdio: 'ignore' });
+      useExiftool = true;
+    } catch (_) {}
+
+    if (useExiftool) {
+      try {
+        const quotedInput = `"${videoFilePath}"`;
+        // -json: output JSON
+        // -n: numeric coordinates and values
+        // -a: print duplicate tags
+        // -u: print unknown tags
+        // -U: print unknown maker notes
+        // -ee: extract embedded documents (like GPS tracks)
+        const cmd = `exiftool -json -n -a -u -U -ee ${quotedInput}`;
+        const output = execSync(cmd, { timeout: 10000, maxBuffer: 12 * 1024 * 1024 }).toString();
+        const rawExif = JSON.parse(output);
+        const exif = rawExif[0] || {};
+
+        const getExifVal = (...keys) => keys.map(k => exif[k]).find(v => v !== undefined && v !== null && String(v).trim() !== '') || null;
+
+        const w = getExifVal('ImageWidth', 'SourceImageWidth', 'TrackWidth', 'VideoWidth');
+        const h = getExifVal('ImageHeight', 'SourceImageHeight', 'TrackHeight', 'VideoHeight');
+        const duration = getExifVal('Duration', 'PlayDuration', 'MediaDuration');
+        const fps = getExifVal('VideoFrameRate', 'FrameRate');
+        const codec = getExifVal('CompressorID', 'VideoCodec', 'CompressorName', 'FileType');
+        const audioCodec = getExifVal('AudioFormat', 'AudioCodecID', 'AudioCodec');
+        const cameraMake = getExifVal('Make', 'CameraMake', 'DeviceManufacturer');
+        const cameraModel = getExifVal('Model', 'CameraModel', 'DeviceModel');
+        const rawRecordDate = getExifVal(
+          'SubSecDateTimeOriginal',
+          'DateTimeOriginal',
+          'CreationDate',
+          'GPSDateTime',
+          'CreateDate',
+          'MediaCreateDate'
+        );
+        
+        let recordDate = null;
+        if (rawRecordDate) {
+          const s = String(rawRecordDate).trim();
+          if (/^\d{4}:\d{2}:\d{2}/.test(s)) {
+            recordDate = s.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
+          } else {
+            recordDate = s;
+          }
+        }
+
+        const lat = getExifVal('GPSLatitude');
+        const lon = getExifVal('GPSLongitude');
+        let location = null;
+        if (lat !== null && lon !== null) {
+          location = `${parseFloat(lat).toFixed(6)}, ${parseFloat(lon).toFixed(6)}`;
+        }
+
+        const lensModel = getExifVal('LensModel', 'Lens', 'LensType');
+        const exposureTime = getExifVal('ExposureTime', 'ShutterSpeed');
+        const fNum = getExifVal('FNumber', 'ApertureValue');
+        const fNumber = fNum ? `f/${fNum}` : null;
+        const isoSpeed = getExifVal('ISO', 'ISOSpeed');
+        const focal = getExifVal('FocalLength');
+        const focalLength = focal ? `${focal} mm` : null;
+        const software = getExifVal('Software', 'Encoder', 'WritingApp');
+
+        // Build allTags list for the UI
+        const allTags = Object.entries(exif).map(([key, value]) => ({ key, value: String(value) }));
+
+        let fileSizeBytes = null;
+        try { fileSizeBytes = fs.statSync(videoFilePath).size; } catch (_) {}
+
+        const metadata = {
+          width: w ? parseInt(w) : null,
+          height: h ? parseInt(h) : null,
+          fps: fps ? Math.round(parseFloat(fps) * 100) / 100 : null,
+          codec: codec ? String(codec).toUpperCase() : null,
+          audioCodec: audioCodec ? String(audioCodec).toUpperCase() : null,
+          duration: duration ? parseFloat(duration) : null,
+          fileSizeBytes: fileSizeBytes || (getExifVal('FileSize') ? parseInt(getExifVal('FileSize')) : null),
+          cameraMake,
+          cameraModel,
+          recordDate,
+          location,
+          software,
+          lensModel,
+          exposureTime: exposureTime ? String(exposureTime) : null,
+          fNumber,
+          isoSpeed: isoSpeed ? String(isoSpeed) : null,
+          focalLength,
+          allTags
+        };
+
+        if (metadata.width && metadata.height) {
+          return { success: true, metadata };
+        }
+      } catch (e) {
+        console.error('[video:probe] exiftool failed, falling back to ffprobe/mdls:', e.message);
+      }
+    }
+
+    // 2) Fallback to ffprobe & mdls
     const ffmpeg = getFFmpegPath();
     const isWin = process.platform === 'win32';
     const ffprobeName = isWin ? 'ffprobe.exe' : 'ffprobe';
@@ -602,6 +709,43 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
     // Helper: pick first truthy value from a list of tag keys
     const pick = (...keys) => keys.map(k => tags[k] || tags[k.toLowerCase()]).find(v => v && String(v).trim()) || null;
 
+    // On macOS, try to enhance metadata using Spotlight 'mdls' (like metadata_viewer.py)
+    const mdlsTags = {};
+    if (process.platform === 'darwin') {
+      try {
+        const mdlsOutput = execSync(`mdls "${videoFilePath}"`, { timeout: 5000 }).toString();
+        const lines = mdlsOutput.split('\n');
+        for (const line of lines) {
+          if (!line.includes('=') || line.includes('(null)')) continue;
+          
+          // Ignore list keywords/score etc
+          const ignoreKeywords = ["_kMD", "Ranking", "Version", "Analysis", "Classification", "Identifier", "Synonyms", "Label", "Confidences", "Score"];
+          if (ignoreKeywords.some(k => line.includes(k))) continue;
+          
+          const idx = line.indexOf('=');
+          const rawKey = line.substring(0, idx).trim();
+          const rawVal = line.substring(idx + 1).trim();
+          
+          // Clean up array/string formatting
+          let cleanVal = rawVal.replace(/^["'(]+|["')]+$/g, '').trim();
+          if (rawVal.startsWith('(')) {
+            const items = rawVal
+              .substring(1, rawVal.length - 1)
+              .split(',')
+              .map(i => i.trim().replace(/^["']|["']$/g, '').trim())
+              .filter(Boolean);
+            cleanVal = items.join(', ');
+          }
+          
+          if (cleanVal && cleanVal.toLowerCase() !== 'null') {
+            mdlsTags[rawKey] = cleanVal;
+          }
+        }
+      } catch (e) {
+        console.error('[video:probe] mdls extraction failed:', e.message);
+      }
+    }
+
     // FPS resolution
     let fps = null;
     const fpsStr = videoStream?.r_frame_rate || videoStream?.avg_frame_rate;
@@ -623,7 +767,7 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
       'android.manufacturer',
       'artist',                              // some encoders write manufacturer here
       'com.meta.manufacturer',               // Meta-specific
-    );
+    ) || mdlsTags['kMDItemAcquisitionMake'] || null;
 
     // --- Camera Model ---
     const cameraModel = pick(
@@ -634,7 +778,7 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
       'com.meta.model',
       'com.gopro.model',
       'device_model',
-    );
+    ) || mdlsTags['kMDItemAcquisitionModel'] || null;
 
     // If model is still null, try to infer from software/encoder string
     let resolvedModel = cameraModel;
@@ -652,7 +796,7 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
       'date', 'Date',
       'com.android.version',                 // sometimes used; skip if it looks like a version number
       'media_create_time',
-    );
+    ) || mdlsTags['kMDItemContentCreationDate'] || null;
     // Filter out obvious non-dates like "10" (Android OS version number)
     const cleanDate = recordDate && /\d{4}/.test(recordDate) ? recordDate : null;
 
@@ -662,31 +806,52 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
       'software', 'Software',
       'encoder', 'Encoder',
       'com.android.version',
-    );
+    ) || null;
 
     // --- Location ---
-    const location = pick(
+    let location = pick(
       'com.apple.quicktime.location.ISO6709',
       'location', 'Location',
       'com.android.capture.fps',             // not location but nearby tag
     ) || null;
+    if (!location && mdlsTags['kMDItemLatitude'] && mdlsTags['kMDItemLongitude']) {
+      location = `${parseFloat(mdlsTags['kMDItemLatitude']).toFixed(6)}, ${parseFloat(mdlsTags['kMDItemLongitude']).toFixed(6)}`;
+    }
+
+    // --- Lens Model ---
+    const lensModel = mdlsTags['kMDItemLensModel'] || null;
+
+    // --- Exposure Details ---
+    const exposureTime = mdlsTags['kMDItemExposureTimeSeconds'] || null;
+    const fNumber = mdlsTags['kMDItemFNumber'] ? `f/${mdlsTags['kMDItemFNumber']}` : null;
+    const isoSpeed = mdlsTags['kMDItemISOSpeed'] || null;
+    const focalLength = mdlsTags['kMDItemFocalLength'] ? `${mdlsTags['kMDItemFocalLength']} mm` : null;
 
     // Collect ALL raw tags for debugging / display
-    const allTags = Object.entries(rawTagsObj).map(([key, value]) => ({ key, value: String(value) }));
+    const allTagsObj = { ...rawTagsObj };
+    for (const [k, v] of Object.entries(mdlsTags)) {
+      allTagsObj[`mdls:${k}`] = v;
+    }
+    const allTags = Object.entries(allTagsObj).map(([key, value]) => ({ key, value: String(value) }));
 
     const metadata = {
-      width:         videoStream?.width || null,
-      height:        videoStream?.height || null,
+      width:         videoStream?.width || (mdlsTags['kMDItemPixelWidth'] ? parseInt(mdlsTags['kMDItemPixelWidth']) : null),
+      height:        videoStream?.height || (mdlsTags['kMDItemPixelHeight'] ? parseInt(mdlsTags['kMDItemPixelHeight']) : null),
       fps,
-      codec:         videoStream?.codec_name?.toUpperCase() || null,
+      codec:         videoStream?.codec_name?.toUpperCase() || (mdlsTags['kMDItemCodecs'] ? String(mdlsTags['kMDItemCodecs']) : null),
       audioCodec:    audioStream?.codec_name?.toUpperCase() || null,
-      duration:      parseFloat(fmt.duration) || null,
+      duration:      parseFloat(fmt.duration) || (mdlsTags['kMDItemDurationSeconds'] ? parseFloat(mdlsTags['kMDItemDurationSeconds']) : null),
       fileSizeBytes,
       cameraMake,
       cameraModel:   resolvedModel,
       recordDate:    cleanDate,
       location,
       software,
+      lensModel,
+      exposureTime,
+      fNumber,
+      isoSpeed,
+      focalLength,
       allTags,      // full dump for the UI to show "raw metadata" if desired
     };
 

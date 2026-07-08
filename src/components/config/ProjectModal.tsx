@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { X, Save, FolderOpen, Trash2, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { saveProject, loadProjects, deleteProject, ProjectData } from '@/lib/db';
+import { saveProject, loadProjects, deleteProject } from '@/lib/db';
 import { generateId } from '@/lib/utils';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useHUDStore } from '@/stores/useHUDStore';
@@ -35,7 +35,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
 
   const electronAPI = (window as any).electronAPI;
 
-  const loadProjectsList = async () => {
+  const loadProjectsList = useCallback(async () => {
     setLoading(true);
     try {
       if (electronAPI) {
@@ -52,7 +52,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [electronAPI]);
 
   useEffect(() => {
     if (isOpen) {
@@ -60,7 +60,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       setSaveName('');
       setDeleteConfirmProject(null);
     }
-  }, [isOpen]);
+  }, [isOpen, loadProjectsList]);
 
   const handleChangeProjectsDir = async () => {
     if (!electronAPI || !settings) return;
@@ -155,18 +155,26 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       let videoDuration = 300;
 
       if (electronAPI && rawData.videoFilePath) {
-        // Load video file in Electron
-        const result = await electronAPI.readFile(rawData.videoFilePath);
-        if (!result.success) throw new Error(result.error);
-        const file = new File([result.buffer], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-        pStore.setVideoFile(file);
+        // In Electron, we bypass reading the file contents into memory and stream it via local file:// url.
+        const size = rawData.videoMetadata?.fileSizeBytes || 0;
+        const file = new File([], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+        try {
+          Object.defineProperty(file, 'path', { value: rawData.videoFilePath, writable: false });
+          Object.defineProperty(file, 'size', { value: size, writable: false });
+        } catch {
+          (file as any).path = rawData.videoFilePath;
+          (file as any).size = size;
+        }
         pStore.setVideoFilePath(rawData.videoFilePath);
+        pStore.setVideoFile(file);
 
-        const videoUrl = URL.createObjectURL(file);
+        const cleanPath = rawData.videoFilePath.replace(/\\/g, '/');
+        const videoUrl = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
+
         videoDuration = await new Promise<number>((resolve) => {
           const v = document.createElement('video');
-          v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-          v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
+          v.onloadedmetadata = () => { resolve(v.duration); };
+          v.onerror = () => { resolve(300); };
           v.src = videoUrl;
         });
         usePlaybackStore.getState().setDuration(videoDuration);
@@ -195,7 +203,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
             const file = new File([], df.name, { type: 'text/csv' });
             try {
               Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true });
-            } catch (e) {
+            } catch {
               (file as any).path = df.path;
             }
             return { sensor: df.sensor as any, file };
@@ -213,7 +221,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
                 const file = new File([result.buffer], df.name, { type: 'text/csv' });
                 try {
                   Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true });
-                } catch (e) {
+                } catch {
                   (file as any).path = df.path;
                 }
                 files.push(file);
@@ -255,6 +263,9 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       // Restore video metadata
       if (rawData.videoMetadata) {
         pStore.setVideoMetadata(rawData.videoMetadata);
+      }
+      if (rawData.displayTimezone) {
+        pStore.setDisplayTimezone(rawData.displayTimezone);
       }
 
       pStore.setProjectId(rawData.id);

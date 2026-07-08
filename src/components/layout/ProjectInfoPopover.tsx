@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, X, Film, Cpu, Calendar, MapPin, FileJson, FolderOpen, Layers, ExternalLink, ChevronDown, ChevronUp, Tag } from 'lucide-react';
+import { Info, X, Film, Calendar, FileJson, FolderOpen, Layers, ExternalLink, ChevronDown, ChevronUp, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
@@ -14,13 +14,41 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function formatDate(dateStr: string | null): string {
+function formatDate(dateStr: string | null): React.ReactNode {
   if (!dateStr) return '—';
   try {
-    return new Date(dateStr).toLocaleString([], {
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return dateStr;
+    
+    const displayTimezone = useProjectStore.getState().displayTimezone;
+    
+    const localStr = date.toLocaleString([], {
+      timeZone: displayTimezone,
       year: 'numeric', month: 'short', day: 'numeric',
       hour: '2-digit', minute: '2-digit'
     });
+    
+    const utcStr = date.toLocaleString([], {
+      timeZone: 'UTC',
+      year: 'numeric', month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit'
+    });
+    
+    let tz = '';
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(date);
+      tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
+    } catch {
+      // ignore
+    }
+    const tzSuffix = tz ? ` ${tz}` : '';
+
+    return (
+      <span className="flex flex-col items-end text-right">
+        <span>{localStr}{tzSuffix}</span>
+        <span className="text-[10px] text-white/40 mt-0.5">{utcStr} UTC</span>
+      </span>
+    );
   } catch {
     return dateStr;
   }
@@ -128,7 +156,7 @@ export function ProjectInfoPopover() {
                 </div>
                 <div>
                   <p className="text-xs font-bold text-white leading-none">{projectName}</p>
-                  <p className="text-[9px] text-white/35 mt-0.5 font-mono">{projectId?.slice(0, 12)}…</p>
+                  <p className="text-[9.5px] text-white/35 mt-1 font-mono">ID: {projectId}</p>
                 </div>
               </div>
               <button onClick={() => setOpen(false)} className="text-white/30 hover:text-white/80 transition-colors">
@@ -194,13 +222,13 @@ export function ProjectInfoPopover() {
                 </div>
               </div>
 
-              {/* Video file */}
+              {/* Video Info */}
               {videoFilePath && (
                 <div className="space-y-1">
                   <p className="text-[9px] text-white/30 uppercase tracking-widest font-semibold flex items-center gap-1.5">
-                    <Film className="w-3 h-3" /> Video File
+                    <Film className="w-3 h-3" /> Video
                   </p>
-                  <div className="bg-white/3 border border-white/6 rounded-xl p-3">
+                  <div className="bg-white/3 border border-white/6 rounded-xl p-3 space-y-0">
                     <div className="flex items-start justify-between gap-2 mb-2 pb-2 border-b border-white/5">
                       <p className="text-[10px] text-white/70 font-mono break-all leading-relaxed flex-1">{videoFilePath}</p>
                       <button
@@ -215,21 +243,41 @@ export function ProjectInfoPopover() {
                     <InfoRow label="Resolution" value={resolution} mono />
                     <InfoRow label="Frame Rate" value={fpsLabel} mono />
                     <InfoRow label="Codec" value={meta?.codec} mono />
-                  </div>
-                </div>
-              )}
-
-              {/* Camera info */}
-              {(cameraLabel || meta?.recordDate || meta?.software) && (
-                <div className="space-y-1">
-                  <p className="text-[9px] text-white/30 uppercase tracking-widest font-semibold flex items-center gap-1.5">
-                    <Cpu className="w-3 h-3" /> Recording Device
-                  </p>
-                  <div className="bg-white/3 border border-white/6 rounded-xl p-3 space-y-0">
                     {cameraLabel && <InfoRow label="Camera" value={cameraLabel} />}
+                    {meta?.lensModel && <InfoRow label="Lens" value={meta.lensModel} />}
                     {meta?.recordDate && <InfoRow label="Recorded" value={formatDate(meta.recordDate)} />}
                     {meta?.software && <InfoRow label="Software" value={meta.software} />}
                     {meta?.location && <InfoRow label="Location" value={meta.location} mono />}
+                    
+                    {/* EXIF details */}
+                    {(meta?.exposureTime || meta?.fNumber || meta?.isoSpeed || meta?.focalLength) && (
+                      <div className="pt-1.5 border-t border-white/5 mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[10px]">
+                        {meta.exposureTime && (
+                          <div className="flex flex-col">
+                            <span className="text-[8px] text-white/30 uppercase font-semibold">Shutter</span>
+                            <span className="text-[10px] text-white/70 font-mono">{meta.exposureTime}s</span>
+                          </div>
+                        )}
+                        {meta.fNumber && (
+                          <div className="flex flex-col">
+                            <span className="text-[8px] text-white/30 uppercase font-semibold">Aperture</span>
+                            <span className="text-[10px] text-white/70 font-mono">{meta.fNumber}</span>
+                          </div>
+                        )}
+                        {meta.isoSpeed && (
+                          <div className="flex flex-col">
+                            <span className="text-[8px] text-white/30 uppercase font-semibold">ISO</span>
+                            <span className="text-[10px] text-white/70 font-mono">{meta.isoSpeed}</span>
+                          </div>
+                        )}
+                        {meta.focalLength && (
+                          <div className="flex flex-col">
+                            <span className="text-[8px] text-white/30 uppercase font-semibold">Focal Length</span>
+                            <span className="text-[10px] text-white/70 font-mono">{meta.focalLength}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

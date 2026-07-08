@@ -26,14 +26,6 @@ const OPTIONAL_SENSORS: SensorType[] = [
 
 export { REQUIRED_SENSORS, OPTIONAL_SENSORS };
 
-function detectSensor(filename: string): SensorType | null {
-  const base = filename.replace(/\.csv$/i, '');
-  for (const { sensor, patterns } of FILENAME_PATTERNS) {
-    if (patterns.some((p) => p.test(base))) return sensor;
-  }
-  return null;
-}
-
 export function detectFiles(files: File[]): DetectedFile[] {
   const candidates = new Map<SensorType, Array<{ file: File; priority: number }>>();
 
