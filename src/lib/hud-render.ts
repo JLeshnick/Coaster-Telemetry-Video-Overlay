@@ -17,6 +17,52 @@ import { METRICS, TIMELINE_HZ, SPARKLINE_WINDOW_S } from '@/lib/constants';
 import { getAutoMax } from '@/lib/utils';
 import type { TelemetryFrame, MetricKey, ChartPoint, TrackPoint } from '@/lib/types';
 import { useHUDStore } from '@/stores/useHUDStore';
+import { useProjectStore } from '@/stores/useProjectStore';
+
+function formatTimestamp(
+  baseDateStr: string | null,
+  elapsedSeconds: number,
+  format: string,
+  type: 'static' | 'dynamic'
+): string {
+  if (!baseDateStr) return '—';
+  try {
+    let date = new Date(baseDateStr);
+    if (isNaN(date.getTime())) {
+      const iso = baseDateStr.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
+      date = new Date(iso);
+      if (isNaN(date.getTime())) return baseDateStr;
+    }
+
+    if (type === 'dynamic') {
+      date.setTime(date.getTime() + elapsedSeconds * 1000);
+    }
+
+    const pad = (num: number) => String(num).padStart(2, '0');
+    const YYYY = String(date.getFullYear());
+    const MM = pad(date.getMonth() + 1);
+    const DD = pad(date.getDate());
+    const HH = pad(date.getHours());
+    const min = pad(date.getMinutes());
+    const sec = pad(date.getSeconds());
+
+    if (format === 'MM/DD/YYYY HH:MM:SS') {
+      return `${MM}/${DD}/${YYYY} ${HH}:${min}:${sec}`;
+    } else if (format === 'DD/MM/YYYY HH:MM:SS') {
+      return `${DD}/${MM}/${YYYY} ${HH}:${min}:${sec}`;
+    } else if (format === 'YYYY-MM-DD HH:MM:SS') {
+      return `${YYYY}-${MM}-${DD} ${HH}:${min}:${sec}`;
+    } else if (format === 'HH:MM:SS') {
+      return `${HH}:${min}:${sec}`;
+    } else if (format === 'MM/DD/YYYY') {
+      return `${MM}/${DD}/${YYYY}`;
+    }
+
+    return date.toLocaleString();
+  } catch {
+    return baseDateStr;
+  }
+}
 
 // ─── Shared helpers ──────────────────────────────────────────────────────────
 
@@ -1233,6 +1279,18 @@ export function drawHUD(
       drawMiniSparkline(ctx, bx, by, wW, wH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'label-card') {
       drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH);
+    } else if (w.type === 'timestamp-card') {
+      const projectStore = useProjectStore.getState();
+      const baseDate = w.customRecordDate || projectStore.videoMetadata?.recordDate || null;
+      const activeTime = telemetryTime + syncOffset;
+      const formattedDate = formatTimestamp(
+        baseDate,
+        activeTime,
+        w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS',
+        w.timestampType ?? 'dynamic'
+      );
+      const sub = w.labelSubtext !== undefined ? w.labelSubtext : (w.timestampType === 'dynamic' ? 'POV Timestamp' : 'Record Date');
+      drawLabelCard(ctx, bx, by, wW, wH, formattedDate, sub, w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'timer') {
       drawRideTimer(ctx, bx, by, wW, wH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'compass-rose') {

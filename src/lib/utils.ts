@@ -92,7 +92,8 @@ export function getWidgetDefaultSizes(type: string, size?: 'sm' | 'md' | 'lg') {
       const h = s === 'lg' ? 100 : s === 'sm' ? 64 : 80;
       return { width: w, height: h };
     }
-    case 'label-card': {
+    case 'label-card':
+    case 'timestamp-card': {
       const w = s === 'sm' ? 160 : s === 'lg' ? 340 : 240;
       const h = s === 'sm' ? 52  : s === 'lg' ? 100 : 70;
       return { width: w, height: h };
@@ -131,6 +132,8 @@ export function getCompatibleWidgetTypes(metric: MetricKey): WidgetType[] {
       return ['track-map'];
     case 'label':
       return ['label-card'];
+    case 'timestamp':
+      return ['timestamp-card'];
     case 'timer':
       return ['timer'];
     case 'compassRose':

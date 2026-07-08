@@ -30,6 +30,7 @@ const WIDGET_TYPE_LABELS: Record<WidgetType, string> = {
   'compass-rose': 'Compass Rose',
   'g-meter-cluster': 'G-Meter Cluster',
   'ride-stats-card': 'Ride Stats Card',
+  'timestamp-card': 'Timestamp/Date Card',
 };
 
 export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
@@ -133,7 +134,7 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
       </div>
 
       <div className="flex gap-2 items-center justify-between">
-        {w.type !== 'plot' && w.type !== 'track-map' && w.type !== 'label-card' && w.type !== 'timer' && w.type !== 'compass-rose' && w.type !== 'ride-stats-card' ? (
+        {w.type !== 'plot' && w.type !== 'track-map' && w.type !== 'label-card' && w.type !== 'timestamp-card' && w.type !== 'timer' && w.type !== 'compass-rose' && w.type !== 'ride-stats-card' ? (
           <div className="flex items-center gap-1.5 flex-1 min-w-0">
             <span className="text-xs text-white/40 shrink-0">Max:</span>
             <input
@@ -170,7 +171,7 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
             </SelectContent>
           </Select>
         </div>
-        {w.type !== 'label-card' && w.type !== 'timer' && w.type !== 'ride-stats-card' && (
+        {w.type !== 'label-card' && w.type !== 'timestamp-card' && w.type !== 'timer' && w.type !== 'ride-stats-card' && (
           <div className="flex items-center gap-1">
             <span className="text-xs text-white/40" title="Decimal Places">Dec:</span>
             <input
@@ -252,6 +253,64 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
                 {dir === 'up' ? '▲ Count Up' : '▼ Count Down'}
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Timestamp configuration controls */}
+      {w.type === 'timestamp-card' && (
+        <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5 space-y-2">
+          {/* Format Selection */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[10px] text-white/50 uppercase">Date Format</span>
+            <Select 
+              value={w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS'} 
+              onValueChange={(v) => updateWidget(w.id, { timestampFormat: v })}
+            >
+              <SelectTrigger className="w-full h-7 text-xs border-white/20 bg-white/5 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="MM/DD/YYYY HH:MM:SS">MM/DD/YYYY HH:MM:SS</SelectItem>
+                <SelectItem value="DD/MM/YYYY HH:MM:SS">DD/MM/YYYY HH:MM:SS</SelectItem>
+                <SelectItem value="YYYY-MM-DD HH:MM:SS">YYYY-MM-DD HH:MM:SS</SelectItem>
+                <SelectItem value="HH:MM:SS">HH:MM:SS (Time Only)</SelectItem>
+                <SelectItem value="MM/DD/YYYY">MM/DD/YYYY (Date Only)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Mode Selection */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[10px] text-white/50 uppercase">Timestamp Mode</span>
+            <div className="flex gap-2">
+              {(['dynamic', 'static'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  className={`flex-1 h-7 rounded text-xs font-semibold border transition-all ${
+                    (w.timestampType ?? 'dynamic') === mode
+                      ? 'border-[var(--t-primary)] bg-[var(--t-primary)]/15 text-[var(--t-primary)]'
+                      : 'border-white/15 bg-white/5 text-white/50 hover:text-white hover:border-white/30'
+                  }`}
+                  onClick={() => updateWidget(w.id, { timestampType: mode })}
+                >
+                  {mode === 'dynamic' ? 'Dynamic' : 'Static'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Custom Record Date override */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[10px] text-white/50 uppercase">Override Date/Time</span>
+            <input
+              type="text"
+              placeholder="e.g. 2026-07-07T20:12:35"
+              className="w-full h-7 bg-white/5 border border-white/20 rounded px-2 text-xs text-white placeholder:text-white/25 focus:outline-none focus:border-white/40 font-mono"
+              value={w.customRecordDate ?? ''}
+              onChange={(e) => updateWidget(w.id, { customRecordDate: e.target.value })}
+            />
+            <span className="text-[9px] text-white/30">Overrides video metadata record date</span>
           </div>
         </div>
       )}

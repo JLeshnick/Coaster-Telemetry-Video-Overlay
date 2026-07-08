@@ -32,9 +32,10 @@ export type MetricKey =
   | 'timer'
   | 'compassRose'
   | 'gMeterCluster'
-  | 'rideStats';
+  | 'rideStats'
+  | 'timestamp';
 
-export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar' | 'plot' | 'track-map' | 'label-card' | 'timer' | 'compass-rose' | 'g-meter-cluster' | 'ride-stats-card';
+export type WidgetType = 'gauge' | 'readout' | 'sparkline' | 'orientation' | 'friction-circle' | 'speed-bar' | 'plot' | 'track-map' | 'label-card' | 'timer' | 'compass-rose' | 'g-meter-cluster' | 'ride-stats-card' | 'timestamp-card';
 
 export type WidgetAnchor =
   | 'top-left'
@@ -66,10 +67,13 @@ export interface HUDWidget {
   height?: number;
   lockAspectRatio?: boolean;
   plotMetrics?: MetricKey[];
-  // Label / Timer widget extras
+  // Label / Timer / Timestamp widget extras
   labelText?: string;        // custom text displayed in the label-card widget
   labelSubtext?: string;     // smaller secondary line below the main label
   timerDirection?: 'up' | 'down'; // count up from 0 or down from a set value
+  timestampFormat?: string;   // MM/DD/YYYY HH:MM:SS, etc.
+  timestampType?: 'static' | 'dynamic'; // static record date vs dynamic incrementing timestamp
+  customRecordDate?: string;  // override for the recording date-time string
 }
 
 // Raw parsed row from a CSV file (before processing)
