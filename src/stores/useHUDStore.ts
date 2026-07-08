@@ -80,7 +80,8 @@ function makeWidget(
     ...(metric === 'timestamp' ? {
       timestampFormat: 'MM/DD/YYYY HH:MM:SS',
       timestampType: 'dynamic',
-      customRecordDate: ''
+      timestampTimezone: 'local',
+      labelSubtext: ''
     } : {})
   };
 }
