@@ -41,7 +41,7 @@ function formatDate(dateStr: string | null): React.ReactNode {
     } catch (_) {
       // ignore
     }
-    const tzSuffix = tz ? ` (${tz})` : '';
+    const tzSuffix = tz ? ` ${tz}` : '';
 
     return (
       <span className="flex flex-col items-end text-right">

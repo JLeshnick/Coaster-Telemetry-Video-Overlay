@@ -413,12 +413,12 @@ export function UploadPanel() {
                             } catch (_) {
                               // ignore
                             }
-                            const tzSuffix = tz ? ` (${tz})` : '';
+                            const tzSuffix = tz ? ` ${tz}` : '';
 
                             return (
                               <span className="flex flex-col">
                                 <span>{localStr}{tzSuffix}</span>
-                                <span className="text-[10px] text-white/40">UTC: {utcStr}</span>
+                                <span className="text-[10px] text-white/40">{utcStr} UTC</span>
                               </span>
                             );
                           } catch {
