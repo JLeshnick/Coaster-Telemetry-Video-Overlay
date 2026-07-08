@@ -69,11 +69,11 @@ export interface HUDWidget {
   plotMetrics?: MetricKey[];
   // Label / Timer / Timestamp widget extras
   labelText?: string;        // custom text displayed in the label-card widget
-  labelSubtext?: string;     // smaller secondary line below the main label
+  labelSubtext?: string;     // smaller secondary line below the main label (also used for optional timestamp subtext)
   timerDirection?: 'up' | 'down'; // count up from 0 or down from a set value
   timestampFormat?: string;   // MM/DD/YYYY HH:MM:SS, etc.
   timestampType?: 'static' | 'dynamic'; // static record date vs dynamic incrementing timestamp
-  customRecordDate?: string;  // override for the recording date-time string
+  timestampTimezone?: 'local' | 'utc';  // local system timezone or UTC timezone
 }
 
 // Raw parsed row from a CSV file (before processing)

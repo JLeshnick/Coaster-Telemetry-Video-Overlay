@@ -23,7 +23,8 @@ function formatTimestamp(
   baseDateStr: string | null,
   elapsedSeconds: number,
   format: string,
-  type: 'static' | 'dynamic'
+  type: 'static' | 'dynamic',
+  timezone: 'local' | 'utc'
 ): string {
   if (!baseDateStr) return '—';
   try {
@@ -38,27 +39,51 @@ function formatTimestamp(
       date.setTime(date.getTime() + elapsedSeconds * 1000);
     }
 
-    const pad = (num: number) => String(num).padStart(2, '0');
-    const YYYY = String(date.getFullYear());
-    const MM = pad(date.getMonth() + 1);
-    const DD = pad(date.getDate());
-    const HH = pad(date.getHours());
-    const min = pad(date.getMinutes());
-    const sec = pad(date.getSeconds());
+    const isUTC = timezone === 'utc';
+    const yr = isUTC ? date.getUTCFullYear() : date.getFullYear();
+    const mo = isUTC ? date.getUTCMonth() + 1 : date.getMonth() + 1;
+    const dy = isUTC ? date.getUTCDate() : date.getDate();
+    const hr24 = isUTC ? date.getUTCHours() : date.getHours();
+    const min = isUTC ? date.getUTCMinutes() : date.getMinutes();
+    const sec = isUTC ? date.getUTCSeconds() : date.getSeconds();
 
-    if (format === 'MM/DD/YYYY HH:MM:SS') {
-      return `${MM}/${DD}/${YYYY} ${HH}:${min}:${sec}`;
-    } else if (format === 'DD/MM/YYYY HH:MM:SS') {
-      return `${DD}/${MM}/${YYYY} ${HH}:${min}:${sec}`;
-    } else if (format === 'YYYY-MM-DD HH:MM:SS') {
-      return `${YYYY}-${MM}-${DD} ${HH}:${min}:${sec}`;
-    } else if (format === 'HH:MM:SS') {
-      return `${HH}:${min}:${sec}`;
-    } else if (format === 'MM/DD/YYYY') {
-      return `${MM}/${DD}/${YYYY}`;
+    const hr12 = hr24 % 12 || 12;
+    const ampm = hr24 >= 12 ? 'PM' : 'AM';
+
+    let tzStr = '';
+    if (isUTC) {
+      tzStr = 'UTC';
+    } else {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
+        tzStr = parts.find(p => p.type === 'timeZoneName')?.value || '';
+      } catch (_) {
+        const match = date.toString().match(/\(([^)]+)\)$/);
+        tzStr = match ? match[1] : '';
+      }
     }
 
-    return date.toLocaleString();
+    const pad = (n: number) => String(n).padStart(2, '0');
+
+    let result = format;
+    
+    // Normalize users typing MM for minutes (e.g. HH:MM:SS -> HH:mm:ss)
+    if (result.includes('HH:') || result.includes('hh:')) {
+      result = result.replace(/(HH|hh):MM/g, '$1:mm');
+    }
+
+    result = result.replace('YYYY', String(yr));
+    result = result.replace('YY', String(yr).slice(-2));
+    result = result.replace('MM', pad(mo));
+    result = result.replace('DD', pad(dy));
+    result = result.replace('HH', pad(hr24));
+    result = result.replace('hh', pad(hr12));
+    result = result.replace('mm', pad(min));
+    result = result.replace('ss', pad(sec));
+    result = result.replace('a', ampm);
+    result = result.replace('Z', tzStr);
+
+    return result;
   } catch {
     return baseDateStr;
   }
@@ -1281,16 +1306,16 @@ export function drawHUD(
       drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'timestamp-card') {
       const projectStore = useProjectStore.getState();
-      const baseDate = w.customRecordDate || projectStore.videoMetadata?.recordDate || null;
+      const baseDate = projectStore.videoMetadata?.recordDate || null;
       const activeTime = telemetryTime + syncOffset;
       const formattedDate = formatTimestamp(
         baseDate,
         activeTime,
         w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS',
-        w.timestampType ?? 'dynamic'
+        w.timestampType ?? 'dynamic',
+        w.timestampTimezone ?? 'local'
       );
-      const sub = w.labelSubtext !== undefined ? w.labelSubtext : (w.timestampType === 'dynamic' ? 'POV Timestamp' : 'Record Date');
-      drawLabelCard(ctx, bx, by, wW, wH, formattedDate, sub, w.color, backgroundSource, canvasW, canvasH);
+      drawLabelCard(ctx, bx, by, wW, wH, formattedDate, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'timer') {
       drawRideTimer(ctx, bx, by, wW, wH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'compass-rose') {

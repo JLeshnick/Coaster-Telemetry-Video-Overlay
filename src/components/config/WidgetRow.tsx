@@ -260,24 +260,16 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
       {/* Timestamp configuration controls */}
       {w.type === 'timestamp-card' && (
         <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5 space-y-2">
-          {/* Format Selection */}
+          {/* Optional Label (Subtext) */}
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] text-white/50 uppercase">Date Format</span>
-            <Select 
-              value={w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS'} 
-              onValueChange={(v) => updateWidget(w.id, { timestampFormat: v })}
-            >
-              <SelectTrigger className="w-full h-7 text-xs border-white/20 bg-white/5 text-white">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="MM/DD/YYYY HH:MM:SS">MM/DD/YYYY HH:MM:SS</SelectItem>
-                <SelectItem value="DD/MM/YYYY HH:MM:SS">DD/MM/YYYY HH:MM:SS</SelectItem>
-                <SelectItem value="YYYY-MM-DD HH:MM:SS">YYYY-MM-DD HH:MM:SS</SelectItem>
-                <SelectItem value="HH:MM:SS">HH:MM:SS (Time Only)</SelectItem>
-                <SelectItem value="MM/DD/YYYY">MM/DD/YYYY (Date Only)</SelectItem>
-              </SelectContent>
-            </Select>
+            <span className="text-[10px] text-white/50 uppercase">Subtext Label (Optional)</span>
+            <input
+              type="text"
+              placeholder="Leave blank for no label..."
+              className="w-full h-7 bg-white/5 border border-white/20 rounded px-2 text-xs text-white placeholder:text-white/25 focus:outline-none focus:border-white/40"
+              value={w.labelSubtext ?? ''}
+              onChange={(e) => updateWidget(w.id, { labelSubtext: e.target.value })}
+            />
           </div>
 
           {/* Mode Selection */}
@@ -300,17 +292,62 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
             </div>
           </div>
 
-          {/* Custom Record Date override */}
+          {/* Timezone Display */}
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] text-white/50 uppercase">Override Date/Time</span>
+            <span className="text-[10px] text-white/50 uppercase">Timezone</span>
+            <div className="flex gap-2">
+              {(['local', 'utc'] as const).map((tz) => (
+                <button
+                  key={tz}
+                  className={`flex-1 h-7 rounded text-xs font-semibold border transition-all ${
+                    (w.timestampTimezone ?? 'local') === tz
+                      ? 'border-[var(--t-primary)] bg-[var(--t-primary)]/15 text-[var(--t-primary)]'
+                      : 'border-white/15 bg-white/5 text-white/50 hover:text-white hover:border-white/30'
+                  }`}
+                  onClick={() => updateWidget(w.id, { timestampTimezone: tz })}
+                >
+                  {tz === 'local' ? 'Local Time' : 'UTC'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Format selection */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[10px] text-white/50 uppercase">Format Preset</span>
+            <Select 
+              value={w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS'} 
+              onValueChange={(v) => updateWidget(w.id, { timestampFormat: v })}
+            >
+              <SelectTrigger className="w-full h-7 text-xs border-white/20 bg-white/5 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="MM/DD/YYYY HH:MM:SS">MM/DD/YYYY HH:MM:SS (24h)</SelectItem>
+                <SelectItem value="MM/DD/YYYY hh:MM:SS a">MM/DD/YYYY hh:MM:SS a (12h)</SelectItem>
+                <SelectItem value="MM/DD/YYYY hh:MM:SS a Z">MM/DD/YYYY hh:MM:SS a Z (with Timezone)</SelectItem>
+                <SelectItem value="DD/MM/YYYY HH:MM:SS Z">DD/MM/YYYY HH:MM:SS Z</SelectItem>
+                <SelectItem value="YYYY-MM-DD HH:MM:SS">YYYY-MM-DD HH:MM:SS</SelectItem>
+                <SelectItem value="HH:MM:SS">HH:MM:SS (Time Only)</SelectItem>
+                <SelectItem value="hh:MM:SS a Z">hh:MM:SS a Z</SelectItem>
+                <SelectItem value="MM/DD/YYYY">MM/DD/YYYY (Date Only)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Custom format string */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[10px] text-white/50 uppercase">Custom Format String</span>
             <input
               type="text"
-              placeholder="e.g. 2026-07-07T20:12:35"
+              placeholder="e.g. YYYY/MM/DD HH:mm:ss a Z"
               className="w-full h-7 bg-white/5 border border-white/20 rounded px-2 text-xs text-white placeholder:text-white/25 focus:outline-none focus:border-white/40 font-mono"
-              value={w.customRecordDate ?? ''}
-              onChange={(e) => updateWidget(w.id, { customRecordDate: e.target.value })}
+              value={w.timestampFormat ?? ''}
+              onChange={(e) => updateWidget(w.id, { timestampFormat: e.target.value })}
             />
-            <span className="text-[9px] text-white/30">Overrides video metadata record date</span>
+            <span className="text-[9px] text-white/30 leading-normal mt-0.5">
+              Tokens: YYYY (year), YY (2-digit), MM (month), DD (day), HH (24h), hh (12h), mm (min), ss (sec), a (AM/PM), Z (timezone)
+            </span>
           </div>
         </div>
       )}
