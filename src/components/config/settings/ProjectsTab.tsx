@@ -440,7 +440,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                                 } catch (_) {
                                   // ignore
                                 }
-                                return `${local}${tz ? ` (${tz})` : ''}`;
+                                return `${local}${tz ? ` ${tz}` : ''}`;
                               } catch {
                                 return previewContent.videoMetadata.recordDate;
                               }
@@ -452,7 +452,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                                 const d = new Date(previewContent.videoMetadata.recordDate);
                                 if (isNaN(d.getTime())) return '';
                                 const utc = d.toLocaleString([], { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-                                return `UTC: ${utc}`;
+                                return `${utc} UTC`;
                               } catch {
                                 return '';
                               }
