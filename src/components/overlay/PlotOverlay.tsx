@@ -13,8 +13,10 @@ interface Props {
 export function PlotOverlay({ canvasW, canvasH, metricsToDraw = ['speed', 'gForce', 'altitude'] }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number>(0);
+  const metricsKey = JSON.stringify(metricsToDraw);
 
   useEffect(() => {
+    const metrics = JSON.parse(metricsKey) as MetricKey[];
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -72,7 +74,7 @@ export function PlotOverlay({ canvasW, canvasH, metricsToDraw = ['speed', 'gForc
         
         // Draw Legend
         let legendX = PLOT_X + 10;
-        metricsToDraw.forEach(metric => {
+        metrics.forEach(metric => {
           const mDef = METRICS[metric];
           if (!mDef) return;
           ctx.fillStyle = mDef.defaultColor;
@@ -89,7 +91,7 @@ export function PlotOverlay({ canvasW, canvasH, metricsToDraw = ['speed', 'gForc
         
         const frame = getInterpolatedFrame(telemetryTime);
 
-        metricsToDraw.forEach((metric) => {
+        metrics.forEach((metric) => {
           const mDef = METRICS[metric];
           if (!mDef) return;
           let minVal = Infinity;
@@ -175,7 +177,7 @@ export function PlotOverlay({ canvasW, canvasH, metricsToDraw = ['speed', 'gForc
 
     rafRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [canvasW, canvasH, JSON.stringify(metricsToDraw)]);
+  }, [canvasW, canvasH, metricsKey]);
 
   return (
     <canvas 

@@ -6,7 +6,7 @@ import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { formatTime, formatOffset } from '@/lib/utils';
 import {
-  LineChart, Line, XAxis, YAxis, ResponsiveContainer, ReferenceLine, Tooltip,
+  LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip,
 } from 'recharts';
 
 type Metric = 'gForce' | 'altitude' | 'speed';

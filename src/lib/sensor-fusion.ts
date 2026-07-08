@@ -3,7 +3,7 @@ import type { Quat, Vec3 } from './quaternion';
 import type { RawRow } from './types';
 import { getRowNumber } from './row-utils';
 import { interp } from './interpolation';
-import { latLonToXY, METERS_TO_FEET, MPS_TO_MPH } from './geo-utils';
+import { latLonToXY, MPS_TO_MPH } from './geo-utils';
 
 export interface FusedPoint {
   t: number;

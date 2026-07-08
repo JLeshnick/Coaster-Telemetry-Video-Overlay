@@ -1,8 +1,6 @@
 import { useRef, useState } from 'react';
-import { ChevronRight, Settings, Download, Map, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { ChevronRight, Map, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -27,7 +25,7 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 
 export function AppShell() {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const { step, setStep, rightPanelTab, setRightPanelTab, chartHeight } = useUIStore();
+  const { step, setStep, chartHeight } = useUIStore();
   const isReady = useTelemetryStore((s) => s.isReady);
   const trackPoints = useTelemetryStore((s) => s.trackPoints);
   const [trackOpen, setTrackOpen] = useState(false);

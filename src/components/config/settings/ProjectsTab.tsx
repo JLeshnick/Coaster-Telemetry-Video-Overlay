@@ -65,6 +65,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
   const [metricGroupExpanded, setMetricGroupExpanded] = useState(true);
   const [visiblePreviewMetrics, setVisiblePreviewMetrics] = useState<Set<MetricKey>>(DEFAULT_VISIBLE_METRICS);
 
+  const pStore = useProjectStore();
   const electronAPI = (window as any).electronAPI;
 
   const handleSelectProject = async (proj: LocalProject) => {
@@ -92,21 +93,29 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
     try {
       let videoDuration = 300;
       if (rawData.videoFilePath) {
-        const videoRes = await electronAPI.readFile(rawData.videoFilePath);
-        if (videoRes.success) {
-          const file = new File([videoRes.buffer], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-          pStore.setVideoFile(file);
-          pStore.setVideoFilePath(rawData.videoFilePath);
-
-          const videoUrl = URL.createObjectURL(file);
-          videoDuration = await new Promise<number>((resolve) => {
-            const v = document.createElement('video');
-            v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-            v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
-            v.src = videoUrl;
-          });
-          usePlaybackStore.getState().setDuration(videoDuration);
+        // In Electron, bypass reading video file content into memory and stream it via local file:// url.
+        const size = rawData.videoMetadata?.fileSizeBytes || 0;
+        const file = new File([], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+        try {
+          Object.defineProperty(file, 'path', { value: rawData.videoFilePath, writable: false });
+          Object.defineProperty(file, 'size', { value: size, writable: false });
+        } catch {
+          (file as any).path = rawData.videoFilePath;
+          (file as any).size = size;
         }
+        pStore.setVideoFilePath(rawData.videoFilePath);
+        pStore.setVideoFile(file);
+
+        const cleanPath = rawData.videoFilePath.replace(/\\/g, '/');
+        const videoUrl = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
+
+        videoDuration = await new Promise<number>((resolve) => {
+          const v = document.createElement('video');
+          v.onloadedmetadata = () => { resolve(v.duration); };
+          v.onerror = () => { resolve(300); };
+          v.src = videoUrl;
+        });
+        usePlaybackStore.getState().setDuration(videoDuration);
       }
 
       if (rawData.telemetryData) {
@@ -124,6 +133,9 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
 
       if (rawData.videoMetadata) {
         pStore.setVideoMetadata(rawData.videoMetadata);
+      }
+      if (rawData.displayTimezone) {
+        pStore.setDisplayTimezone(rawData.displayTimezone);
       }
 
       pStore.setProjectId(rawData.id);
@@ -250,10 +262,13 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                         selectedProject?.id === proj.id ? 'bg-[var(--t-primary)]' : 'bg-white/20 group-hover:bg-white/40'
                       )} />
                       <div className="min-w-0 flex-1">
-                        <span className={cn(
-                          'text-xs font-semibold transition-colors block truncate',
-                          selectedProject?.id === proj.id ? 'text-[var(--t-primary)]' : 'text-white group-hover:text-white/90'
-                        )}>{proj.name}</span>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className={cn(
+                            'text-xs font-semibold transition-colors block truncate flex-1',
+                            selectedProject?.id === proj.id ? 'text-[var(--t-primary)]' : 'text-white group-hover:text-white/90'
+                          )}>{proj.name}</span>
+                          <span className="text-[9px] text-white/30 font-mono shrink-0">{proj.id}</span>
+                        </div>
                         <span className="text-[9px] text-white/35 mt-0.5 truncate block font-normal">{proj.filePath.split('/').pop()}</span>
                         <span className="text-[9px] text-white/25 mt-0.5 block font-normal">{formatLastSaved(proj.updatedAt)}</span>
                       </div>
@@ -281,7 +296,10 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
               <div className="space-y-0.5 text-left min-w-0 flex-1">
                 <span className="text-[10px] text-white/35 uppercase tracking-widest font-semibold">Project Inspector</span>
                 <h4 className="text-xl font-bold text-white truncate">{previewContent.name}</h4>
-                <p className="text-[10px] text-white/30 truncate font-mono" title={selectedProject.filePath}>{selectedProject.filePath}</p>
+                <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                  <span className="text-[9px] text-white/35 font-mono bg-white/5 border border-white/10 px-1.5 py-0.5 rounded shrink-0">ID: {previewContent.id || selectedProject.id}</span>
+                  <p className="text-[10px] text-white/30 truncate font-mono flex-1" title={selectedProject.filePath}>{selectedProject.filePath}</p>
+                </div>
               </div>
               
               <div className="flex items-center gap-2 shrink-0">
@@ -388,16 +406,112 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                     )}
                   </div>
                 )}
-                {previewContent.videoMetadata && (previewContent.videoMetadata.cameraModel || previewContent.videoMetadata.cameraMake) && (
-                  <div className="flex items-center gap-2 mt-2 pt-2 border-t border-white/5 text-left font-normal">
-                    <Cpu className="w-3 h-3 text-white/30" />
-                    <span className="text-[10px] text-white/50">
-                      {[previewContent.videoMetadata.cameraMake, previewContent.videoMetadata.cameraModel].filter(Boolean).join(' ')}
-                    </span>
+                {previewContent.videoMetadata && (
+                  previewContent.videoMetadata.cameraModel || 
+                  previewContent.videoMetadata.cameraMake || 
+                  previewContent.videoMetadata.lensModel ||
+                  previewContent.videoMetadata.recordDate ||
+                  previewContent.videoMetadata.location
+                ) && (
+                  <div className="mt-2 pt-2 border-t border-white/5 space-y-1.5 text-left font-normal text-[10px]">
+                    {(previewContent.videoMetadata.cameraMake || previewContent.videoMetadata.cameraModel) && (
+                      <div className="flex items-center gap-1.5 text-white/50">
+                        <Cpu className="w-3.5 h-3.5 text-white/30" />
+                        <span>
+                          {[previewContent.videoMetadata.cameraMake, previewContent.videoMetadata.cameraModel].filter(Boolean).join(' ')}
+                        </span>
+                      </div>
+                    )}
                     {previewContent.videoMetadata.recordDate && (
-                      <span className="text-[10px] text-white/30 ml-auto">
-                        {new Date(previewContent.videoMetadata.recordDate).toLocaleDateString()}
-                      </span>
+                      <div className="flex items-start gap-1.5 text-white/50 pl-5">
+                        <span className="text-[9px] text-white/30 uppercase font-semibold mt-0.5">Recorded:</span>
+                        <div className="flex flex-col gap-0.5 text-[9.5px]">
+                          <span>
+                            {(() => {
+                              try {
+                                const d = new Date(previewContent.videoMetadata.recordDate);
+                                if (isNaN(d.getTime())) return previewContent.videoMetadata.recordDate;
+                                
+                                const displayTimezone = previewContent.displayTimezone || pStore.displayTimezone;
+                                
+                                const local = d.toLocaleString([], {
+                                  timeZone: displayTimezone,
+                                  year: 'numeric', month: 'short', day: 'numeric',
+                                  hour: '2-digit', minute: '2-digit'
+                                });
+                                let tz = '';
+                                try {
+                                  const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(d);
+                                  tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
+                                } catch {
+                                  // ignore
+                                }
+                                return `${local}${tz ? ` ${tz}` : ''}`;
+                              } catch {
+                                return previewContent.videoMetadata.recordDate;
+                              }
+                            })()}
+                          </span>
+                          <span className="text-white/30 text-[9px]">
+                            {(() => {
+                              try {
+                                const d = new Date(previewContent.videoMetadata.recordDate);
+                                if (isNaN(d.getTime())) return '';
+                                const utc = d.toLocaleString([], { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                return `${utc} UTC`;
+                              } catch {
+                                return '';
+                              }
+                            })()}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.lensModel && (
+                      <div className="flex items-center gap-1.5 text-white/50 pl-5">
+                        <span className="text-[9px] text-white/30 uppercase font-semibold">Lens:</span>
+                        <span>{previewContent.videoMetadata.lensModel}</span>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.location && (
+                      <div className="flex items-center gap-1.5 text-white/50 pl-5">
+                        <span className="text-[9px] text-white/30 uppercase font-semibold">Location:</span>
+                        <span className="font-mono">{previewContent.videoMetadata.location}</span>
+                      </div>
+                    )}
+                    
+                    {/* EXIF details */}
+                    {(previewContent.videoMetadata.exposureTime || 
+                      previewContent.videoMetadata.fNumber || 
+                      previewContent.videoMetadata.isoSpeed || 
+                      previewContent.videoMetadata.focalLength
+                    ) && (
+                      <div className="grid grid-cols-4 gap-2 pt-1.5 border-t border-white/5 mt-1.5 pl-5">
+                        {previewContent.videoMetadata.exposureTime && (
+                          <div>
+                            <p className="text-[8px] text-white/30 uppercase font-semibold">Shutter</p>
+                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.exposureTime}s</p>
+                          </div>
+                        )}
+                        {previewContent.videoMetadata.fNumber && (
+                          <div>
+                            <p className="text-[8px] text-white/30 uppercase font-semibold">Aperture</p>
+                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.fNumber}</p>
+                          </div>
+                        )}
+                        {previewContent.videoMetadata.isoSpeed && (
+                          <div>
+                            <p className="text-[8px] text-white/30 uppercase font-semibold">ISO</p>
+                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.isoSpeed}</p>
+                          </div>
+                        )}
+                        {previewContent.videoMetadata.focalLength && (
+                          <div>
+                            <p className="text-[8px] text-white/30 uppercase font-semibold">Focal</p>
+                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.focalLength}</p>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
@@ -442,13 +556,15 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                   {previewContent.detectedFilePaths.map((df: any, idx: number) => (
                     <div key={idx} className="flex items-start justify-between gap-3 p-2.5 bg-white/3 border border-white/5 rounded-lg group text-left">
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-white/80 truncate">{df.name}</p>
-                        <p className="text-[9px] text-white/35 font-mono break-all leading-relaxed mt-0.5">{df.path}</p>
-                        {df.sensor && (
-                          <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--t-tertiary)]/10 text-[var(--t-tertiary)] border border-[var(--t-tertiary)]/20">
-                            {df.sensor}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs font-bold text-white/80 truncate">{df.name}</p>
+                          {df.sensor && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--t-tertiary)]/10 text-[var(--t-tertiary)] border border-[var(--t-tertiary)]/20 shrink-0">
+                              {df.sensor}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[9px] text-white/35 font-mono break-all leading-relaxed mt-1">{df.path}</p>
                       </div>
                       {electronAPI?.revealFile && df.path && (
                         <button

@@ -15,7 +15,7 @@ export function UploadPanel() {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const dataInputRef = useRef<HTMLInputElement>(null);
 
-  const { videoFile, detectedFiles, isProcessing, processingProgress, error,
+  const { videoFile, detectedFiles, isProcessing, processingProgress, error, videoMetadata, displayTimezone,
     setVideoFile, setDetectedFiles, setProcessing, setError } = useProjectStore();
   const setTelemetryData = useTelemetryStore((s) => s.setData);
   const setStep = useUIStore((s) => s.setStep);
@@ -30,17 +30,43 @@ export function UploadPanel() {
         const filePath = await electronAPI.selectLocalVideo();
         if (!filePath) return;
 
-        const result = await electronAPI.readFile(filePath);
-        if (!result.success) {
-          setError(`Failed to read video file: ${result.error}`);
-          return;
+        // Fetch file size asynchronously without blocking
+        let size = 0;
+        if (electronAPI.statFile) {
+          const statResult = await electronAPI.statFile(filePath);
+          if (statResult.success) {
+            size = statResult.size;
+          }
         }
-        const file = new File([result.buffer], filePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+
+        // In Electron, we DO NOT read the entire video file over IPC!
+        // It causes major performance lag and out-of-memory crashes for large POV files.
+        // Instead, create a dummy File object, assign the path & size properties, and stream it via file:// url.
+        const file = new File([], filePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+        try {
+          Object.defineProperty(file, 'path', { value: filePath, writable: false });
+          Object.defineProperty(file, 'size', { value: size, writable: false });
+        } catch {
+          (file as any).path = filePath;
+          (file as any).size = size;
+        }
         
         setVideoFile(file);
-        // Store the actual path for export
-        useProjectStore.getState().setVideoFilePath(filePath);
+        const pStore = useProjectStore.getState();
+        pStore.setVideoFilePath(filePath);
         setError(null);
+
+        // Probe video metadata immediately
+        if (electronAPI.probeVideo) {
+          try {
+            const probeResult = await electronAPI.probeVideo(filePath);
+            if (probeResult.success) {
+              pStore.setVideoMetadata(probeResult.metadata);
+            }
+          } catch (e) {
+            console.error('Failed to probe video metadata', e);
+          }
+        }
       } else if ('showOpenFilePicker' in window) {
         const [handle] = await (window as any).showOpenFilePicker({
           types: [{ description: 'Video Files', accept: { 'video/*': ['.mp4', '.mov', '.webm'] } }],
@@ -50,10 +76,33 @@ export function UploadPanel() {
         setVideoFile(file);
         useProjectStore.getState().setVideoHandle(handle);
         setError(null);
+
+        // Web fallback metadata parsing
+        const videoUrl = URL.createObjectURL(file);
+        const v = document.createElement('video');
+        v.onloadedmetadata = () => {
+          useProjectStore.getState().setVideoMetadata({
+            width: v.videoWidth,
+            height: v.videoHeight,
+            fps: null,
+            codec: null,
+            audioCodec: null,
+            duration: v.duration,
+            fileSizeBytes: file.size,
+            cameraMake: null,
+            cameraModel: null,
+            recordDate: null,
+            location: null,
+            software: null,
+            allTags: []
+          });
+          URL.revokeObjectURL(videoUrl);
+        };
+        v.src = videoUrl;
       } else {
         videoInputRef.current?.click();
       }
-    } catch (e) {
+    } catch {
       // User cancelled
     }
   }, [setVideoFile, setError]);
@@ -70,7 +119,6 @@ export function UploadPanel() {
           const files = res.files.map((f: any) => {
             const file = new File([f.buffer], f.name, { type: 'text/csv' });
             try { Object.defineProperty(file, 'path', { value: f.path, writable: true, configurable: true }); }
-            // eslint-disable-next-line no-empty
             catch { (file as any).path = f.path; }
             return file;
           });
@@ -95,7 +143,7 @@ export function UploadPanel() {
       } else {
         dataInputRef.current?.click();
       }
-    } catch (e) {
+    } catch {
       // User cancelled
     }
   }, [setDetectedFiles, setError]);
@@ -106,6 +154,44 @@ export function UploadPanel() {
     if (f.type.startsWith('video/') || f.name.match(/\.(mov|mp4|webm)$/i)) {
       setVideoFile(f);
       setError(null);
+
+      const filePath = (f as any).path;
+      if (filePath) {
+        useProjectStore.getState().setVideoFilePath(filePath);
+        const electronAPI = (window as any).electronAPI;
+        if (electronAPI?.probeVideo) {
+          electronAPI.probeVideo(filePath).then((probeResult: any) => {
+            if (probeResult.success) {
+              useProjectStore.getState().setVideoMetadata(probeResult.metadata);
+            }
+          }).catch((e: any) => {
+            console.error('Failed to probe video metadata', e);
+          });
+        }
+      } else {
+        // Web fallback: extract dimensions/duration using video element
+        const videoUrl = URL.createObjectURL(f);
+        const v = document.createElement('video');
+        v.onloadedmetadata = () => {
+          useProjectStore.getState().setVideoMetadata({
+            width: v.videoWidth,
+            height: v.videoHeight,
+            fps: null,
+            codec: null,
+            audioCodec: null,
+            duration: v.duration,
+            fileSizeBytes: f.size,
+            cameraMake: null,
+            cameraModel: null,
+            recordDate: null,
+            location: null,
+            software: null,
+            allTags: []
+          });
+          URL.revokeObjectURL(videoUrl);
+        };
+        v.src = videoUrl;
+      }
     } else {
       setError('Please select a video file (.mp4, .mov, .webm)');
     }
@@ -194,7 +280,9 @@ export function UploadPanel() {
           trackPoints: data.trackPoints,
           duration: data.duration,
           sensorCoverage: data.sensorCoverage
-        }
+        },
+        videoMetadata: pStore.videoMetadata,
+        displayTimezone: pStore.displayTimezone
       };
 
       const electronAPI = (window as any).electronAPI;
@@ -251,10 +339,109 @@ export function UploadPanel() {
         <div className="flex flex-col items-center gap-3 text-center">
           <Film className="w-10 h-10" style={{ color: videoFile ? 'var(--t-primary)' : 'rgba(255,255,255,0.3)' }} />
           {videoFile ? (
-            <>
-              <p className="text-white font-medium">{videoFile.name}</p>
-              <p className="text-white/40 text-sm">{(videoFile.size / 1e6).toFixed(1)} MB · Click to change</p>
-            </>
+            <div className="w-full space-y-4">
+              <div>
+                <p className="text-white font-semibold truncate max-w-sm mx-auto">{videoFile.name}</p>
+                <p className="text-white/40 text-xs mt-0.5">{(videoFile.size / 1e6).toFixed(1)} MB · Click or drag to change</p>
+              </div>
+
+              {/* Merged Video Properties */}
+              {videoMetadata && (
+                <div className="border-t border-white/10 pt-3 mt-1 grid grid-cols-2 gap-x-4 gap-y-1.5 text-left text-[11px] max-w-sm mx-auto">
+                  {videoMetadata.width && videoMetadata.height && (
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Resolution</span>
+                      <span className="text-white/80 font-mono">{videoMetadata.width} × {videoMetadata.height}</span>
+                    </div>
+                  )}
+                  {videoMetadata.fps && (
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Frame Rate</span>
+                      <span className="text-white/80 font-mono">{videoMetadata.fps} fps</span>
+                    </div>
+                  )}
+                  {videoMetadata.duration && (
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Duration</span>
+                      <span className="text-white/80">
+                        {Math.floor(videoMetadata.duration / 60) > 0 
+                          ? `${Math.floor(videoMetadata.duration / 60)}m ${Math.round(videoMetadata.duration % 60)}s` 
+                          : `${videoMetadata.duration.toFixed(1)}s`}
+                      </span>
+                    </div>
+                  )}
+                  {videoMetadata.codec && (
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Codec</span>
+                      <span className="text-white/80 font-mono">{videoMetadata.codec}</span>
+                    </div>
+                  )}
+                  {(videoMetadata.cameraModel || videoMetadata.cameraMake) && (
+                    <div className="flex justify-between col-span-2 border-t border-white/5 pt-1.5 mt-0.5">
+                      <span className="text-white/40">Camera</span>
+                      <span className="text-white/80 truncate max-w-[200px]" title={[videoMetadata.cameraMake, videoMetadata.cameraModel].filter(Boolean).join(' ')}>
+                        {[videoMetadata.cameraMake, videoMetadata.cameraModel].filter(Boolean).join(' ')}
+                      </span>
+                    </div>
+                  )}
+                  {videoMetadata.recordDate && (
+                    <div className="flex justify-between col-span-2 items-start">
+                      <span className="text-white/40 mt-0.5">Recorded</span>
+                      <span className="text-white/80 text-right">
+                        {(() => {
+                          try {
+                            const date = new Date(videoMetadata.recordDate);
+                            if (isNaN(date.getTime())) return videoMetadata.recordDate;
+                            
+                            const localStr = date.toLocaleString([], {
+                              timeZone: displayTimezone,
+                              year: 'numeric', month: 'short', day: 'numeric',
+                              hour: '2-digit', minute: '2-digit'
+                            });
+                            
+                            const utcStr = date.toLocaleString([], {
+                              timeZone: 'UTC',
+                              year: 'numeric', month: 'short', day: 'numeric',
+                              hour: '2-digit', minute: '2-digit'
+                            });
+                            
+                            let tz = '';
+                            try {
+                              const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(date);
+                              tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
+                            } catch {
+                              // ignore
+                            }
+                            const tzSuffix = tz ? ` ${tz}` : '';
+
+                            return (
+                              <span className="flex flex-col">
+                                <span>{localStr}{tzSuffix}</span>
+                                <span className="text-[10px] text-white/40">{utcStr} UTC</span>
+                              </span>
+                            );
+                          } catch {
+                            return videoMetadata.recordDate;
+                          }
+                        })()}
+                      </span>
+                    </div>
+                  )}
+                  {videoMetadata.lensModel && (
+                    <div className="flex justify-between col-span-2">
+                      <span className="text-white/40">Lens</span>
+                      <span className="text-white/80 truncate max-w-[200px]" title={videoMetadata.lensModel}>{videoMetadata.lensModel}</span>
+                    </div>
+                  )}
+                  {videoMetadata.location && (
+                    <div className="flex justify-between col-span-2">
+                      <span className="text-white/40">Location</span>
+                      <span className="text-white/85 font-mono truncate max-w-[200px]" title={videoMetadata.location}>{videoMetadata.location}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           ) : (
             <>
               <p className="text-white/70">Drop video file here or click to browse</p>

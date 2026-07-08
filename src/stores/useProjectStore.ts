@@ -14,6 +14,11 @@ export interface VideoMetadata {
   recordDate: string | null;
   location: string | null;
   software: string | null;
+  lensModel?: string | null;
+  exposureTime?: string | null;
+  fNumber?: string | null;
+  isoSpeed?: string | null;
+  focalLength?: string | null;
   allTags?: Array<{ key: string; value: string }>;
 }
 
@@ -32,6 +37,7 @@ interface ProjectState {
   processingProgress: number;
   error: string | null;
   videoMetadata: VideoMetadata | null;
+  displayTimezone: string;
 
   setProjectName: (name: string | null) => void;
   setProjectId: (id: string | null) => void;
@@ -45,6 +51,7 @@ interface ProjectState {
   setProcessing: (processing: boolean, progress?: number) => void;
   setError: (error: string | null) => void;
   setVideoMetadata: (meta: VideoMetadata | null) => void;
+  setDisplayTimezone: (tz: string) => void;
   reset: () => void;
   getFile: (sensor: SensorType) => File | undefined;
 }
@@ -63,23 +70,41 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   processingProgress: 0,
   error: null,
   videoMetadata: null,
+  displayTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago',
 
   setProjectName: (name: string | null) => set({ projectName: name }),
   setProjectId: (id: string | null) => set({ projectId: id }),
   setLastSaved: (lastSaved) => set({ lastSaved }),
   setVideoFile: (file: File) => {
-    const prev = get().videoUrl;
-    if (prev) URL.revokeObjectURL(prev);
-    const url = URL.createObjectURL(file);
+    const pStore = get();
+    const prev = pStore.videoUrl;
+    if (prev && prev.startsWith('blob:')) {
+      try { URL.revokeObjectURL(prev); } catch {
+        // Ignored
+      }
+    }
+    const filePath = (file as any).path || pStore.videoFilePath;
+    let url = '';
+    if (filePath) {
+      const cleanPath = filePath.replace(/\\/g, '/');
+      url = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
+    } else {
+      url = URL.createObjectURL(file);
+    }
     set({ videoFile: file, videoUrl: url, error: null });
   },
 
   setVideoHandle: (handle: any) => set({ videoHandle: handle }),
-  setVideoFilePath: (path: string) => set({ videoFilePath: path }),
+  setVideoFilePath: (path: string) => {
+    const cleanPath = path.replace(/\\/g, '/');
+    const url = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
+    set({ videoFilePath: path, videoUrl: url });
+  },
   setProjectFilePath: (path: string | null) => set({ projectFilePath: path }),
   setDataDirHandle: (handle: any) => set({ dataDirHandle: handle }),
   setDetectedFiles: (files: DetectedFile[]) => set({ detectedFiles: files }),
   setVideoMetadata: (videoMetadata: VideoMetadata | null) => set({ videoMetadata }),
+  setDisplayTimezone: (displayTimezone: string) => set({ displayTimezone }),
 
   setProcessing: (isProcessing: boolean, processingProgress = 0) =>
     set({ isProcessing, processingProgress }),
@@ -104,6 +129,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       processingProgress: 0,
       error: null,
       videoMetadata: null,
+      displayTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago',
     });
   },
 

@@ -11,8 +11,8 @@ interface Props {
 
 export function VideoPlayer({ videoRef, showHUD = true }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
-  const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio, trimStart, trimEnd } = usePlaybackStore();
-  const { layoutMode, canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode, splitScreen } = useHUDStore();
+  const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
+  const { canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode, splitScreen } = useHUDStore();
 
   const forceCanvasLayout = allowOutsideBounds || splitScreen !== 'none';
 

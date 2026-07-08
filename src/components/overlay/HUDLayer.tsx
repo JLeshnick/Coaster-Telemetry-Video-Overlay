@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useMemo } from 'react';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
+import { useProjectStore } from '@/stores/useProjectStore';
 import { METRICS, SPARKLINE_WINDOW_S, TIMELINE_HZ, ANCHOR_POSITIONS } from '@/lib/constants';
 import type { MetricKey, TelemetryFrame, WidgetAnchor } from '@/lib/types';
 import { CircularGauge } from './CircularGauge';
@@ -19,6 +20,76 @@ import { GMeterCluster } from './GMeterCluster';
 import { RideStatsCard } from './RideStatsCard';
 import { cn, getAutoMax, getWidgetDefaultSizes } from '@/lib/utils';
 import { useWidgetInteraction } from '@/hooks/useWidgetInteraction';
+
+function formatTimestamp(
+  baseDateStr: string | null,
+  elapsedSeconds: number,
+  format: string,
+  type: 'static' | 'dynamic',
+  timezone: 'local' | 'utc'
+): string {
+  if (!baseDateStr) return '—';
+  try {
+    let date = new Date(baseDateStr);
+    if (isNaN(date.getTime())) {
+      const iso = baseDateStr.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
+      date = new Date(iso);
+      if (isNaN(date.getTime())) return baseDateStr;
+    }
+
+    if (type === 'dynamic') {
+      date.setTime(date.getTime() + elapsedSeconds * 1000);
+    }
+
+    const isUTC = timezone === 'utc';
+    const yr = isUTC ? date.getUTCFullYear() : date.getFullYear();
+    const mo = isUTC ? date.getUTCMonth() + 1 : date.getMonth() + 1;
+    const dy = isUTC ? date.getUTCDate() : date.getDate();
+    const hr24 = isUTC ? date.getUTCHours() : date.getHours();
+    const min = isUTC ? date.getUTCMinutes() : date.getMinutes();
+    const sec = isUTC ? date.getUTCSeconds() : date.getSeconds();
+
+    const hr12 = hr24 % 12 || 12;
+    const ampm = hr24 >= 12 ? 'PM' : 'AM';
+
+    let tzStr = '';
+    if (isUTC) {
+      tzStr = 'UTC';
+    } else {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
+        tzStr = parts.find(p => p.type === 'timeZoneName')?.value || '';
+      } catch {
+        const match = date.toString().match(/\(([^)]+)\)$/);
+        tzStr = match ? match[1] : '';
+      }
+    }
+
+    const pad = (n: number) => String(n).padStart(2, '0');
+
+    let result = format;
+    
+    // Normalize users typing MM for minutes (e.g. HH:MM:SS -> HH:mm:ss)
+    if (result.includes('HH:') || result.includes('hh:')) {
+      result = result.replace(/(HH|hh):MM/g, '$1:mm');
+    }
+
+    result = result.replace('YYYY', String(yr));
+    result = result.replace('YY', String(yr).slice(-2));
+    result = result.replace('MM', pad(mo));
+    result = result.replace('DD', pad(dy));
+    result = result.replace('HH', pad(hr24));
+    result = result.replace('hh', pad(hr12));
+    result = result.replace('mm', pad(min));
+    result = result.replace('ss', pad(sec));
+    result = result.replace('a', ampm);
+    result = result.replace('Z', tzStr);
+
+    return result;
+  } catch {
+    return baseDateStr;
+  }
+}
 
 function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number | null {
   if (!frame) return null;
@@ -45,9 +116,9 @@ const resizeHandles = [
 
 export function HUDLayer({ videoRef }: Props) {
   const { widgets, valueAnimation, layoutMode, canvasWidth, canvasHeight } = useHUDStore();
-  const { getFrame, getInterpolatedFrame, timeline } = useTelemetryStore();
+  const { getInterpolatedFrame, timeline } = useTelemetryStore();
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
-  const [tick, setTick] = useState(0);
+  const [, setTick] = useState(0);
   const rafRef = useRef<number>(0);
   const lastTickRef = useRef<number>(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -153,6 +224,17 @@ export function HUDLayer({ videoRef }: Props) {
         child = <SpeedBar value={value} max={resolvedMax} label={def?.label} unit={def?.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
       } else if (w.type === 'label-card') {
         child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} />;
+      } else if (w.type === 'timestamp-card') {
+        const projectStore = useProjectStore.getState();
+        const baseDate = projectStore.videoMetadata?.recordDate || null;
+        const formattedDate = formatTimestamp(
+          baseDate,
+          activeTime,
+          w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS',
+          w.timestampType ?? 'dynamic',
+          w.timestampTimezone ?? 'local'
+        );
+        child = <LabelCard text={formattedDate} subtext={w.labelSubtext} color={w.color} size={w.size} />;
       } else if (w.type === 'timer') {
         child = <RideTimer color={w.color} size={w.size} direction={w.timerDirection ?? 'up'} />;
       } else if (w.type === 'compass-rose') {
