@@ -93,7 +93,7 @@ export const usePlaybackStore = create<PlaybackState>()(
       },
 
       reset: () =>
-        set((state) => ({ 
+        set(() => ({ 
           currentTime: 0, 
           duration: 0, 
           isPlaying: false, 

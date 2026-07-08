@@ -57,7 +57,7 @@ function formatTimestamp(
       try {
         const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
         tzStr = parts.find(p => p.type === 'timeZoneName')?.value || '';
-      } catch (_) {
+      } catch {
         const match = date.toString().match(/\(([^)]+)\)$/);
         tzStr = match ? match[1] : '';
       }
@@ -141,11 +141,6 @@ function drawCard(
 }
 
 // ─── CircularGauge — matches CircularGauge.tsx exactly ───────────────────────
-
-function polarToXY(cx: number, cy: number, r: number, angleDeg: number) {
-  const rad = (angleDeg - 90) * (Math.PI / 180);
-  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
-}
 
 const ARC_START = 135;
 const ARC_SWEEP = 270;

@@ -1,4 +1,4 @@
-import { Activity, Keyboard, Save, FolderOpen, Plus, Settings, Info, Undo, Redo } from 'lucide-react';
+import { Activity, Keyboard, Save, FolderOpen, Plus, Settings, Undo, Redo } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -11,14 +11,13 @@ import { SettingsModal } from '@/components/config/SettingsModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
 import { ProjectInfoPopover } from '@/components/layout/ProjectInfoPopover';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { generateId } from '@/lib/utils';
 
 export function Header() {
   const setShowKeyboardHelp = useUIStore((s) => s.setShowKeyboardHelp);
   const setStep = useUIStore((s) => s.setStep);
   const step = useUIStore((s) => s.step);
   const projectName = useProjectStore((s) => s.projectName);
-  const { projectId, lastSaved, projectFilePath } = useProjectStore();
+  const { lastSaved, projectFilePath } = useProjectStore();
   const { undo, redo, history, future } = useHUDStore();
   const [modalMode, setModalMode] = useState<'save' | 'load' | null>(null);
   const [showSettings, setShowSettings] = useState(false);

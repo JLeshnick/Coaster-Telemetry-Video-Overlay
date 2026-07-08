@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   Settings, Folder, HardDrive, Cpu, Palette, Loader2, Activity
 } from 'lucide-react';
@@ -43,7 +43,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
 
   const electronAPI = (window as any).electronAPI;
 
-  const loadSettingsAndProjects = async () => {
+  const loadSettingsAndProjects = useCallback(async () => {
     if (!electronAPI) return;
     try {
       const activeSettings = await electronAPI.getSettings();
@@ -57,14 +57,14 @@ export function SettingsModal({ isOpen, onClose }: Props) {
     } finally {
       setLoadingProjects(false);
     }
-  };
+  }, [electronAPI]);
 
   useEffect(() => {
     if (isOpen) {
       loadSettingsAndProjects();
       setUpdateResult(null);
     }
-  }, [isOpen]);
+  }, [isOpen, loadSettingsAndProjects]);
 
   const handleSelectDir = async (key: keyof AppSettings, title: string) => {
     if (!electronAPI || !settings) return;

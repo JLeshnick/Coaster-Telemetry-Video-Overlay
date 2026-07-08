@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { X, Save, FolderOpen, Trash2, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { saveProject, loadProjects, deleteProject, ProjectData } from '@/lib/db';
+import { saveProject, loadProjects, deleteProject } from '@/lib/db';
 import { generateId } from '@/lib/utils';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useHUDStore } from '@/stores/useHUDStore';
@@ -35,7 +35,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
 
   const electronAPI = (window as any).electronAPI;
 
-  const loadProjectsList = async () => {
+  const loadProjectsList = useCallback(async () => {
     setLoading(true);
     try {
       if (electronAPI) {
@@ -52,7 +52,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [electronAPI]);
 
   useEffect(() => {
     if (isOpen) {
@@ -60,7 +60,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       setSaveName('');
       setDeleteConfirmProject(null);
     }
-  }, [isOpen]);
+  }, [isOpen, loadProjectsList]);
 
   const handleChangeProjectsDir = async () => {
     if (!electronAPI || !settings) return;
@@ -161,7 +161,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
         try {
           Object.defineProperty(file, 'path', { value: rawData.videoFilePath, writable: false });
           Object.defineProperty(file, 'size', { value: size, writable: false });
-        } catch (_) {
+        } catch {
           (file as any).path = rawData.videoFilePath;
           (file as any).size = size;
         }
@@ -203,7 +203,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
             const file = new File([], df.name, { type: 'text/csv' });
             try {
               Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true });
-            } catch (e) {
+            } catch {
               (file as any).path = df.path;
             }
             return { sensor: df.sensor as any, file };
@@ -221,7 +221,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
                 const file = new File([result.buffer], df.name, { type: 'text/csv' });
                 try {
                   Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true });
-                } catch (e) {
+                } catch {
                   (file as any).path = df.path;
                 }
                 files.push(file);

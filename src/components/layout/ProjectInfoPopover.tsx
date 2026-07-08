@@ -38,7 +38,7 @@ function formatDate(dateStr: string | null): React.ReactNode {
     try {
       const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(date);
       tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
-    } catch (_) {
+    } catch {
       // ignore
     }
     const tzSuffix = tz ? ` ${tz}` : '';
