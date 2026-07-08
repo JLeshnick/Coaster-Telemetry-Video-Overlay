@@ -30,14 +30,25 @@ export function UploadPanel() {
         const filePath = await electronAPI.selectLocalVideo();
         if (!filePath) return;
 
+        // Fetch file size asynchronously without blocking
+        let size = 0;
+        if (electronAPI.statFile) {
+          const statResult = await electronAPI.statFile(filePath);
+          if (statResult.success) {
+            size = statResult.size;
+          }
+        }
+
         // In Electron, we DO NOT read the entire video file over IPC!
         // It causes major performance lag and out-of-memory crashes for large POV files.
-        // Instead, create a dummy File object, assign the path property, and stream it via file:// url.
+        // Instead, create a dummy File object, assign the path & size properties, and stream it via file:// url.
         const file = new File([], filePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
         try {
           Object.defineProperty(file, 'path', { value: filePath, writable: false });
+          Object.defineProperty(file, 'size', { value: size, writable: false });
         } catch (_) {
           (file as any).path = filePath;
+          (file as any).size = size;
         }
         
         setVideoFile(file);

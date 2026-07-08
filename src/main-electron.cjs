@@ -2,6 +2,11 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn, execSync } = require('child_process');
+
+// Ensure Homebrew and standard macOS bin directories are in the PATH (crucial for exiftool/ffprobe on Apple Silicon)
+if (process.platform === 'darwin') {
+  process.env.PATH = `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH}`;
+}
 // Use ffmpeg-static for a reliable bundled ffmpeg binary across platforms
 let ffmpegStaticPath = null;
 try {
