@@ -155,18 +155,23 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       let videoDuration = 300;
 
       if (electronAPI && rawData.videoFilePath) {
-        // Load video file in Electron
-        const result = await electronAPI.readFile(rawData.videoFilePath);
-        if (!result.success) throw new Error(result.error);
-        const file = new File([result.buffer], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-        pStore.setVideoFile(file);
+        // In Electron, we bypass reading the file contents into memory and stream it via local file:// url.
+        const file = new File([], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+        try {
+          Object.defineProperty(file, 'path', { value: rawData.videoFilePath, writable: false });
+        } catch (_) {
+          (file as any).path = rawData.videoFilePath;
+        }
         pStore.setVideoFilePath(rawData.videoFilePath);
+        pStore.setVideoFile(file);
 
-        const videoUrl = URL.createObjectURL(file);
+        const cleanPath = rawData.videoFilePath.replace(/\\/g, '/');
+        const videoUrl = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
+
         videoDuration = await new Promise<number>((resolve) => {
           const v = document.createElement('video');
-          v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-          v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
+          v.onloadedmetadata = () => { resolve(v.duration); };
+          v.onerror = () => { resolve(300); };
           v.src = videoUrl;
         });
         usePlaybackStore.getState().setDuration(videoDuration);

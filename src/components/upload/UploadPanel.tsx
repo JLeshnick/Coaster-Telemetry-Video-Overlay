@@ -30,15 +30,17 @@ export function UploadPanel() {
         const filePath = await electronAPI.selectLocalVideo();
         if (!filePath) return;
 
-        const result = await electronAPI.readFile(filePath);
-        if (!result.success) {
-          setError(`Failed to read video file: ${result.error}`);
-          return;
+        // In Electron, we DO NOT read the entire video file over IPC!
+        // It causes major performance lag and out-of-memory crashes for large POV files.
+        // Instead, create a dummy File object, assign the path property, and stream it via file:// url.
+        const file = new File([], filePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+        try {
+          Object.defineProperty(file, 'path', { value: filePath, writable: false });
+        } catch (_) {
+          (file as any).path = filePath;
         }
-        const file = new File([result.buffer], filePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
         
         setVideoFile(file);
-        // Store the actual path for export
         const pStore = useProjectStore.getState();
         pStore.setVideoFilePath(filePath);
         setError(null);
