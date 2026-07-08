@@ -156,11 +156,14 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
 
       if (electronAPI && rawData.videoFilePath) {
         // In Electron, we bypass reading the file contents into memory and stream it via local file:// url.
+        const size = rawData.videoMetadata?.fileSizeBytes || 0;
         const file = new File([], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
         try {
           Object.defineProperty(file, 'path', { value: rawData.videoFilePath, writable: false });
+          Object.defineProperty(file, 'size', { value: size, writable: false });
         } catch (_) {
           (file as any).path = rawData.videoFilePath;
+          (file as any).size = size;
         }
         pStore.setVideoFilePath(rawData.videoFilePath);
         pStore.setVideoFile(file);
