@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useMemo } from 'react';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
+import { useProjectStore } from '@/stores/useProjectStore';
 import { METRICS, SPARKLINE_WINDOW_S, TIMELINE_HZ, ANCHOR_POSITIONS } from '@/lib/constants';
 import type { MetricKey, TelemetryFrame, WidgetAnchor } from '@/lib/types';
 import { CircularGauge } from './CircularGauge';
@@ -19,6 +20,51 @@ import { GMeterCluster } from './GMeterCluster';
 import { RideStatsCard } from './RideStatsCard';
 import { cn, getAutoMax, getWidgetDefaultSizes } from '@/lib/utils';
 import { useWidgetInteraction } from '@/hooks/useWidgetInteraction';
+
+function formatTimestamp(
+  baseDateStr: string | null,
+  elapsedSeconds: number,
+  format: string,
+  type: 'static' | 'dynamic'
+): string {
+  if (!baseDateStr) return '—';
+  try {
+    let date = new Date(baseDateStr);
+    if (isNaN(date.getTime())) {
+      const iso = baseDateStr.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
+      date = new Date(iso);
+      if (isNaN(date.getTime())) return baseDateStr;
+    }
+
+    if (type === 'dynamic') {
+      date.setTime(date.getTime() + elapsedSeconds * 1000);
+    }
+
+    const pad = (num: number) => String(num).padStart(2, '0');
+    const YYYY = String(date.getFullYear());
+    const MM = pad(date.getMonth() + 1);
+    const DD = pad(date.getDate());
+    const HH = pad(date.getHours());
+    const min = pad(date.getMinutes());
+    const sec = pad(date.getSeconds());
+
+    if (format === 'MM/DD/YYYY HH:MM:SS') {
+      return `${MM}/${DD}/${YYYY} ${HH}:${min}:${sec}`;
+    } else if (format === 'DD/MM/YYYY HH:MM:SS') {
+      return `${DD}/${MM}/${YYYY} ${HH}:${min}:${sec}`;
+    } else if (format === 'YYYY-MM-DD HH:MM:SS') {
+      return `${YYYY}-${MM}-${DD} ${HH}:${min}:${sec}`;
+    } else if (format === 'HH:MM:SS') {
+      return `${HH}:${min}:${sec}`;
+    } else if (format === 'MM/DD/YYYY') {
+      return `${MM}/${DD}/${YYYY}`;
+    }
+
+    return date.toLocaleString();
+  } catch {
+    return baseDateStr;
+  }
+}
 
 function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number | null {
   if (!frame) return null;
@@ -153,6 +199,17 @@ export function HUDLayer({ videoRef }: Props) {
         child = <SpeedBar value={value} max={resolvedMax} label={def?.label} unit={def?.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
       } else if (w.type === 'label-card') {
         child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} />;
+      } else if (w.type === 'timestamp-card') {
+        const projectStore = useProjectStore.getState();
+        const baseDate = w.customRecordDate || projectStore.videoMetadata?.recordDate || null;
+        const formattedDate = formatTimestamp(
+          baseDate,
+          activeTime,
+          w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS',
+          w.timestampType ?? 'dynamic'
+        );
+        const sub = w.labelSubtext !== undefined ? w.labelSubtext : (w.timestampType === 'dynamic' ? 'POV Timestamp' : 'Record Date');
+        child = <LabelCard text={formattedDate} subtext={sub} color={w.color} size={w.size} />;
       } else if (w.type === 'timer') {
         child = <RideTimer color={w.color} size={w.size} direction={w.timerDirection ?? 'up'} />;
       } else if (w.type === 'compass-rose') {

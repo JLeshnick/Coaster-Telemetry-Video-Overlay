@@ -339,10 +339,83 @@ export function UploadPanel() {
         <div className="flex flex-col items-center gap-3 text-center">
           <Film className="w-10 h-10" style={{ color: videoFile ? 'var(--t-primary)' : 'rgba(255,255,255,0.3)' }} />
           {videoFile ? (
-            <>
-              <p className="text-white font-medium">{videoFile.name}</p>
-              <p className="text-white/40 text-sm">{(videoFile.size / 1e6).toFixed(1)} MB · Click to change</p>
-            </>
+            <div className="w-full space-y-4">
+              <div>
+                <p className="text-white font-semibold truncate max-w-sm mx-auto">{videoFile.name}</p>
+                <p className="text-white/40 text-xs mt-0.5">{(videoFile.size / 1e6).toFixed(1)} MB · Click or drag to change</p>
+              </div>
+
+              {/* Merged Video Properties */}
+              {videoMetadata && (
+                <div className="border-t border-white/10 pt-3 mt-1 grid grid-cols-2 gap-x-4 gap-y-1.5 text-left text-[11px] max-w-sm mx-auto">
+                  {videoMetadata.width && videoMetadata.height && (
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Resolution</span>
+                      <span className="text-white/80 font-mono">{videoMetadata.width} × {videoMetadata.height}</span>
+                    </div>
+                  )}
+                  {videoMetadata.fps && (
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Frame Rate</span>
+                      <span className="text-white/80 font-mono">{videoMetadata.fps} fps</span>
+                    </div>
+                  )}
+                  {videoMetadata.duration && (
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Duration</span>
+                      <span className="text-white/80">
+                        {Math.floor(videoMetadata.duration / 60) > 0 
+                          ? `${Math.floor(videoMetadata.duration / 60)}m ${Math.round(videoMetadata.duration % 60)}s` 
+                          : `${videoMetadata.duration.toFixed(1)}s`}
+                      </span>
+                    </div>
+                  )}
+                  {videoMetadata.codec && (
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Codec</span>
+                      <span className="text-white/80 font-mono">{videoMetadata.codec}</span>
+                    </div>
+                  )}
+                  {(videoMetadata.cameraModel || videoMetadata.cameraMake) && (
+                    <div className="flex justify-between col-span-2 border-t border-white/5 pt-1.5 mt-0.5">
+                      <span className="text-white/40">Camera</span>
+                      <span className="text-white/80 truncate max-w-[200px]" title={[videoMetadata.cameraMake, videoMetadata.cameraModel].filter(Boolean).join(' ')}>
+                        {[videoMetadata.cameraMake, videoMetadata.cameraModel].filter(Boolean).join(' ')}
+                      </span>
+                    </div>
+                  )}
+                  {videoMetadata.recordDate && (
+                    <div className="flex justify-between col-span-2">
+                      <span className="text-white/40">Recorded</span>
+                      <span className="text-white/80">
+                        {(() => {
+                          try {
+                            return new Date(videoMetadata.recordDate).toLocaleString([], {
+                              year: 'numeric', month: 'short', day: 'numeric',
+                              hour: '2-digit', minute: '2-digit'
+                            });
+                          } catch {
+                            return videoMetadata.recordDate;
+                          }
+                        })()}
+                      </span>
+                    </div>
+                  )}
+                  {videoMetadata.lensModel && (
+                    <div className="flex justify-between col-span-2">
+                      <span className="text-white/40">Lens</span>
+                      <span className="text-white/80 truncate max-w-[200px]" title={videoMetadata.lensModel}>{videoMetadata.lensModel}</span>
+                    </div>
+                  )}
+                  {videoMetadata.location && (
+                    <div className="flex justify-between col-span-2">
+                      <span className="text-white/40">Location</span>
+                      <span className="text-white/85 font-mono truncate max-w-[200px]" title={videoMetadata.location}>{videoMetadata.location}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           ) : (
             <>
               <p className="text-white/70">Drop video file here or click to browse</p>
@@ -351,83 +424,6 @@ export function UploadPanel() {
           )}
         </div>
       </div>
-
-      {/* Video Metadata Preview */}
-      {videoMetadata && (
-        <div className="glass-panel rounded-xl p-4 border border-white/10 space-y-3 bg-white/5 animate-in fade-in duration-200 text-left">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white/90 pb-2 border-b border-white/5">
-            <Film className="w-4 h-4 text-[var(--t-primary)]" />
-            <span>Detected Video Properties</span>
-          </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-            {videoMetadata.width && videoMetadata.height && (
-              <div className="flex justify-between">
-                <span className="text-white/40">Resolution</span>
-                <span className="text-white/80 font-mono">{videoMetadata.width} × {videoMetadata.height}</span>
-              </div>
-            )}
-            {videoMetadata.fps && (
-              <div className="flex justify-between">
-                <span className="text-white/40">Frame Rate</span>
-                <span className="text-white/80 font-mono">{videoMetadata.fps} fps</span>
-              </div>
-            )}
-            {videoMetadata.duration && (
-              <div className="flex justify-between">
-                <span className="text-white/40">Duration</span>
-                <span className="text-white/80">
-                  {Math.floor(videoMetadata.duration / 60) > 0 
-                    ? `${Math.floor(videoMetadata.duration / 60)}m ${Math.round(videoMetadata.duration % 60)}s` 
-                    : `${videoMetadata.duration.toFixed(1)}s`}
-                </span>
-              </div>
-            )}
-            {videoMetadata.codec && (
-              <div className="flex justify-between">
-                <span className="text-white/40">Codec</span>
-                <span className="text-white/80 font-mono">{videoMetadata.codec}</span>
-              </div>
-            )}
-            {videoMetadata.cameraModel && (
-              <div className="flex justify-between col-span-2 border-t border-white/5 pt-2 mt-1">
-                <span className="text-white/40">Camera</span>
-                <span className="text-white/80">
-                  {videoMetadata.cameraMake ? `${videoMetadata.cameraMake} ` : ''}{videoMetadata.cameraModel}
-                </span>
-              </div>
-            )}
-            {videoMetadata.recordDate && (
-              <div className="flex justify-between col-span-2">
-                <span className="text-white/40">Recorded</span>
-                <span className="text-white/80">
-                  {(() => {
-                    try {
-                      return new Date(videoMetadata.recordDate).toLocaleString([], {
-                        year: 'numeric', month: 'short', day: 'numeric',
-                        hour: '2-digit', minute: '2-digit'
-                      });
-                    } catch {
-                      return videoMetadata.recordDate;
-                    }
-                  })()}
-                </span>
-              </div>
-            )}
-            {videoMetadata.lensModel && (
-              <div className="flex justify-between col-span-2">
-                <span className="text-white/40">Lens</span>
-                <span className="text-white/80">{videoMetadata.lensModel}</span>
-              </div>
-            )}
-            {videoMetadata.location && (
-              <div className="flex justify-between col-span-2">
-                <span className="text-white/40">Location</span>
-                <span className="text-white/80 font-mono">{videoMetadata.location}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Data folder upload */}
       <div

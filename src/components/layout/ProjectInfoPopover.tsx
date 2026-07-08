@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, X, Film, Cpu, Calendar, MapPin, FileJson, FolderOpen, Layers, ExternalLink, ChevronDown, ChevronUp, Tag } from 'lucide-react';
+import { Info, X, Film, Calendar, FileJson, FolderOpen, Layers, ExternalLink, ChevronDown, ChevronUp, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
@@ -194,13 +194,13 @@ export function ProjectInfoPopover() {
                 </div>
               </div>
 
-              {/* Video file */}
+              {/* Video Info */}
               {videoFilePath && (
                 <div className="space-y-1">
                   <p className="text-[9px] text-white/30 uppercase tracking-widest font-semibold flex items-center gap-1.5">
-                    <Film className="w-3 h-3" /> Video File
+                    <Film className="w-3 h-3" /> Video
                   </p>
-                  <div className="bg-white/3 border border-white/6 rounded-xl p-3">
+                  <div className="bg-white/3 border border-white/6 rounded-xl p-3 space-y-0">
                     <div className="flex items-start justify-between gap-2 mb-2 pb-2 border-b border-white/5">
                       <p className="text-[10px] text-white/70 font-mono break-all leading-relaxed flex-1">{videoFilePath}</p>
                       <button
@@ -215,17 +215,6 @@ export function ProjectInfoPopover() {
                     <InfoRow label="Resolution" value={resolution} mono />
                     <InfoRow label="Frame Rate" value={fpsLabel} mono />
                     <InfoRow label="Codec" value={meta?.codec} mono />
-                  </div>
-                </div>
-              )}
-
-              {/* Camera info */}
-              {(cameraLabel || meta?.recordDate || meta?.software || meta?.lensModel || meta?.exposureTime || meta?.fNumber || meta?.isoSpeed || meta?.focalLength) && (
-                <div className="space-y-1">
-                  <p className="text-[9px] text-white/30 uppercase tracking-widest font-semibold flex items-center gap-1.5">
-                    <Cpu className="w-3 h-3" /> Recording Device
-                  </p>
-                  <div className="bg-white/3 border border-white/6 rounded-xl p-3 space-y-0">
                     {cameraLabel && <InfoRow label="Camera" value={cameraLabel} />}
                     {meta?.lensModel && <InfoRow label="Lens" value={meta.lensModel} />}
                     {meta?.recordDate && <InfoRow label="Recorded" value={formatDate(meta.recordDate)} />}

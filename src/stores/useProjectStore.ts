@@ -76,7 +76,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const pStore = get();
     const prev = pStore.videoUrl;
     if (prev && prev.startsWith('blob:')) {
-      try { URL.revokeObjectURL(prev); } catch (_) {}
+      try { URL.revokeObjectURL(prev); } catch (_) {
+        // Ignored
+      }
     }
     const filePath = (file as any).path || pStore.videoFilePath;
     let url = '';
