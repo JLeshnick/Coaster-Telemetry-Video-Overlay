@@ -109,7 +109,7 @@ export interface MergeInputs {
   fusedData?: FusedPoint[] | null;
 }
 
-export function buildTimeline(inputs: MergeInputs, videoDuration?: number): {
+export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
   timeline: TelemetryFrame[];
   chartData: ChartPoint[];
   trackPoints: TrackPoint[];

@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
-import type { MetricKey, RawRow, TelemetryFrame, WidgetType } from './types';
+import type { MetricKey, TelemetryFrame, WidgetType } from './types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -26,8 +26,6 @@ export function clamp(v: number, min: number, max: number): number {
 export function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
-
-import { getRowNumber } from './row-utils';
 
 export function generateId(): string {
   return Math.random().toString(36).slice(2, 9);

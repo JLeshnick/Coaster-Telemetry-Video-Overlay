@@ -99,7 +99,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
         try {
           Object.defineProperty(file, 'path', { value: rawData.videoFilePath, writable: false });
           Object.defineProperty(file, 'size', { value: size, writable: false });
-        } catch (_) {
+        } catch {
           (file as any).path = rawData.videoFilePath;
           (file as any).size = size;
         }
@@ -437,7 +437,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                                 try {
                                   const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(d);
                                   tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
-                                } catch (_) {
+                                } catch {
                                   // ignore
                                 }
                                 return `${local}${tz ? ` ${tz}` : ''}`;

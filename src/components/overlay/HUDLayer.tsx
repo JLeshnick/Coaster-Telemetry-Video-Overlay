@@ -59,7 +59,7 @@ function formatTimestamp(
       try {
         const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
         tzStr = parts.find(p => p.type === 'timeZoneName')?.value || '';
-      } catch (_) {
+      } catch {
         const match = date.toString().match(/\(([^)]+)\)$/);
         tzStr = match ? match[1] : '';
       }
@@ -116,9 +116,9 @@ const resizeHandles = [
 
 export function HUDLayer({ videoRef }: Props) {
   const { widgets, valueAnimation, layoutMode, canvasWidth, canvasHeight } = useHUDStore();
-  const { getFrame, getInterpolatedFrame, timeline } = useTelemetryStore();
+  const { getInterpolatedFrame, timeline } = useTelemetryStore();
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
-  const [tick, setTick] = useState(0);
+  const [, setTick] = useState(0);
   const rafRef = useRef<number>(0);
   const lastTickRef = useRef<number>(0);
   const containerRef = useRef<HTMLDivElement>(null);

@@ -46,7 +46,7 @@ export function UploadPanel() {
         try {
           Object.defineProperty(file, 'path', { value: filePath, writable: false });
           Object.defineProperty(file, 'size', { value: size, writable: false });
-        } catch (_) {
+        } catch {
           (file as any).path = filePath;
           (file as any).size = size;
         }
@@ -102,7 +102,7 @@ export function UploadPanel() {
       } else {
         videoInputRef.current?.click();
       }
-    } catch (e) {
+    } catch {
       // User cancelled
     }
   }, [setVideoFile, setError]);
@@ -119,7 +119,6 @@ export function UploadPanel() {
           const files = res.files.map((f: any) => {
             const file = new File([f.buffer], f.name, { type: 'text/csv' });
             try { Object.defineProperty(file, 'path', { value: f.path, writable: true, configurable: true }); }
-            // eslint-disable-next-line no-empty
             catch { (file as any).path = f.path; }
             return file;
           });
@@ -144,7 +143,7 @@ export function UploadPanel() {
       } else {
         dataInputRef.current?.click();
       }
-    } catch (e) {
+    } catch {
       // User cancelled
     }
   }, [setDetectedFiles, setError]);
@@ -410,7 +409,7 @@ export function UploadPanel() {
                             try {
                               const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(date);
                               tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
-                            } catch (_) {
+                            } catch {
                               // ignore
                             }
                             const tzSuffix = tz ? ` ${tz}` : '';

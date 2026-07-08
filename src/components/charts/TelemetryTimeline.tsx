@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback } from 'react';
 import {
   ComposedChart, Line, XAxis, YAxis, ReferenceLine, ReferenceDot, ResponsiveContainer,
   CartesianGrid, Tooltip,
@@ -73,7 +73,6 @@ export function TelemetryTimeline() {
     });
   }, []);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleClick = useCallback((e: any) => {
     if (!e?.activePayload?.length) return;
     const dataTime = e.activePayload[0].payload.t;
