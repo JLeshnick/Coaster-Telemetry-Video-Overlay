@@ -262,10 +262,13 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                         selectedProject?.id === proj.id ? 'bg-[var(--t-primary)]' : 'bg-white/20 group-hover:bg-white/40'
                       )} />
                       <div className="min-w-0 flex-1">
-                        <span className={cn(
-                          'text-xs font-semibold transition-colors block truncate',
-                          selectedProject?.id === proj.id ? 'text-[var(--t-primary)]' : 'text-white group-hover:text-white/90'
-                        )}>{proj.name}</span>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className={cn(
+                            'text-xs font-semibold transition-colors block truncate flex-1',
+                            selectedProject?.id === proj.id ? 'text-[var(--t-primary)]' : 'text-white group-hover:text-white/90'
+                          )}>{proj.name}</span>
+                          <span className="text-[9px] text-white/30 font-mono shrink-0">{proj.id}</span>
+                        </div>
                         <span className="text-[9px] text-white/35 mt-0.5 truncate block font-normal">{proj.filePath.split('/').pop()}</span>
                         <span className="text-[9px] text-white/25 mt-0.5 block font-normal">{formatLastSaved(proj.updatedAt)}</span>
                       </div>
@@ -293,7 +296,10 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
               <div className="space-y-0.5 text-left min-w-0 flex-1">
                 <span className="text-[10px] text-white/35 uppercase tracking-widest font-semibold">Project Inspector</span>
                 <h4 className="text-xl font-bold text-white truncate">{previewContent.name}</h4>
-                <p className="text-[10px] text-white/30 truncate font-mono" title={selectedProject.filePath}>{selectedProject.filePath}</p>
+                <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                  <span className="text-[9px] text-white/35 font-mono bg-white/5 border border-white/10 px-1.5 py-0.5 rounded shrink-0">ID: {previewContent.id || selectedProject.id}</span>
+                  <p className="text-[10px] text-white/30 truncate font-mono flex-1" title={selectedProject.filePath}>{selectedProject.filePath}</p>
+                </div>
               </div>
               
               <div className="flex items-center gap-2 shrink-0">
@@ -550,13 +556,15 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                   {previewContent.detectedFilePaths.map((df: any, idx: number) => (
                     <div key={idx} className="flex items-start justify-between gap-3 p-2.5 bg-white/3 border border-white/5 rounded-lg group text-left">
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-white/80 truncate">{df.name}</p>
-                        <p className="text-[9px] text-white/35 font-mono break-all leading-relaxed mt-0.5">{df.path}</p>
-                        {df.sensor && (
-                          <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--t-tertiary)]/10 text-[var(--t-tertiary)] border border-[var(--t-tertiary)]/20">
-                            {df.sensor}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs font-bold text-white/80 truncate">{df.name}</p>
+                          {df.sensor && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--t-tertiary)]/10 text-[var(--t-tertiary)] border border-[var(--t-tertiary)]/20 shrink-0">
+                              {df.sensor}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[9px] text-white/35 font-mono break-all leading-relaxed mt-1">{df.path}</p>
                       </div>
                       {electronAPI?.revealFile && df.path && (
                         <button
