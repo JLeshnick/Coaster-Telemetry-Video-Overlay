@@ -385,15 +385,40 @@ export function UploadPanel() {
                     </div>
                   )}
                   {videoMetadata.recordDate && (
-                    <div className="flex justify-between col-span-2">
-                      <span className="text-white/40">Recorded</span>
-                      <span className="text-white/80">
+                    <div className="flex justify-between col-span-2 items-start">
+                      <span className="text-white/40 mt-0.5">Recorded</span>
+                      <span className="text-white/80 text-right">
                         {(() => {
                           try {
-                            return new Date(videoMetadata.recordDate).toLocaleString([], {
+                            const date = new Date(videoMetadata.recordDate);
+                            if (isNaN(date.getTime())) return videoMetadata.recordDate;
+                            
+                            const localStr = date.toLocaleString([], {
                               year: 'numeric', month: 'short', day: 'numeric',
                               hour: '2-digit', minute: '2-digit'
                             });
+                            
+                            const utcStr = date.toLocaleString([], {
+                              timeZone: 'UTC',
+                              year: 'numeric', month: 'short', day: 'numeric',
+                              hour: '2-digit', minute: '2-digit'
+                            });
+                            
+                            let tz = '';
+                            try {
+                              const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
+                              tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
+                            } catch (_) {
+                              // ignore
+                            }
+                            const tzSuffix = tz ? ` (${tz})` : '';
+
+                            return (
+                              <span className="flex flex-col">
+                                <span>{localStr}{tzSuffix}</span>
+                                <span className="text-[10px] text-white/40">UTC: {utcStr}</span>
+                              </span>
+                            );
                           } catch {
                             return videoMetadata.recordDate;
                           }

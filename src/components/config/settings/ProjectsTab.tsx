@@ -410,19 +410,44 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                         <span>
                           {[previewContent.videoMetadata.cameraMake, previewContent.videoMetadata.cameraModel].filter(Boolean).join(' ')}
                         </span>
-                        {previewContent.videoMetadata.recordDate && (
-                          <span className="text-white/35 ml-auto font-mono text-[9px]">
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.recordDate && (
+                      <div className="flex items-start gap-1.5 text-white/50 pl-5">
+                        <span className="text-[9px] text-white/30 uppercase font-semibold mt-0.5">Recorded:</span>
+                        <div className="flex flex-col gap-0.5 text-[9.5px]">
+                          <span>
                             {(() => {
                               try {
-                                return new Date(previewContent.videoMetadata.recordDate).toLocaleDateString([], {
-                                  month: 'short', day: 'numeric', year: 'numeric'
-                                });
+                                const d = new Date(previewContent.videoMetadata.recordDate);
+                                if (isNaN(d.getTime())) return previewContent.videoMetadata.recordDate;
+                                const local = d.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                let tz = '';
+                                try {
+                                  const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(d);
+                                  tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
+                                } catch (_) {
+                                  // ignore
+                                }
+                                return `${local}${tz ? ` (${tz})` : ''}`;
                               } catch {
                                 return previewContent.videoMetadata.recordDate;
                               }
                             })()}
                           </span>
-                        )}
+                          <span className="text-white/30 text-[9px]">
+                            {(() => {
+                              try {
+                                const d = new Date(previewContent.videoMetadata.recordDate);
+                                if (isNaN(d.getTime())) return '';
+                                const utc = d.toLocaleString([], { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                return `UTC: ${utc}`;
+                              } catch {
+                                return '';
+                              }
+                            })()}
+                          </span>
+                        </div>
                       </div>
                     )}
                     {previewContent.videoMetadata.lensModel && (

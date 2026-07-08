@@ -17,10 +17,30 @@ function formatBytes(bytes: number | null): string {
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return '—';
   try {
-    return new Date(dateStr).toLocaleString([], {
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return dateStr;
+    
+    const localStr = date.toLocaleString([], {
       year: 'numeric', month: 'short', day: 'numeric',
       hour: '2-digit', minute: '2-digit'
     });
+    
+    const utcStr = date.toLocaleString([], {
+      timeZone: 'UTC',
+      year: 'numeric', month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit'
+    });
+    
+    let tz = '';
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
+      tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
+    } catch (_) {
+      // ignore
+    }
+    const tzSuffix = tz ? ` (${tz})` : '';
+
+    return `${localStr}${tzSuffix} (UTC: ${utcStr})`;
   } catch {
     return dateStr;
   }

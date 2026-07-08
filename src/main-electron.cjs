@@ -584,7 +584,14 @@ ipcMain.handle('video:probe', async (event, videoFilePath) => {
         const audioCodec = getExifVal('AudioFormat', 'AudioCodecID', 'AudioCodec');
         const cameraMake = getExifVal('Make', 'CameraMake', 'DeviceManufacturer');
         const cameraModel = getExifVal('Model', 'CameraModel', 'DeviceModel');
-        const rawRecordDate = getExifVal('CreateDate', 'DateTimeOriginal', 'MediaCreateDate', 'CreationDate');
+        const rawRecordDate = getExifVal(
+          'SubSecDateTimeOriginal',
+          'DateTimeOriginal',
+          'CreationDate',
+          'GPSDateTime',
+          'CreateDate',
+          'MediaCreateDate'
+        );
         
         let recordDate = null;
         if (rawRecordDate) {
