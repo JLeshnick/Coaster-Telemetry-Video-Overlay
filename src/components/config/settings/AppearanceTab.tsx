@@ -1,15 +1,20 @@
 import { useThemeStore, THEMES } from '@/stores/useThemeStore';
+import { useProjectStore } from '@/stores/useProjectStore';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 export function AppearanceTab() {
   const { themeId, setTheme } = useThemeStore();
+  const { displayTimezone, setDisplayTimezone } = useProjectStore();
+  
+  const systemTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago';
 
   return (
     <div className="flex-1 overflow-y-auto p-6 font-sans">
       <div className="max-w-3xl space-y-6 text-left">
         <div className="space-y-1">
-          <h3 className="text-base font-bold text-white">Appearance</h3>
-          <p className="text-xs text-white/45 font-normal">Customize the color theme and visual style of Coaster HUD Studio.</p>
+          <h3 className="text-base font-bold text-white">Appearance & Localisation</h3>
+          <p className="text-xs text-white/45 font-normal">Customize the visual theme and project display timezone preferences.</p>
         </div>
 
         {/* Theme Grid */}
@@ -61,6 +66,55 @@ export function AppearanceTab() {
               Active theme: <span className="font-bold text-white">{THEMES.find(t => t.id === themeId)?.name}</span>
             </p>
             <p className="text-[10px] text-white/35 mt-0.5">{THEMES.find(t => t.id === themeId)?.description}</p>
+          </div>
+        </div>
+
+        {/* Timezone Selection */}
+        <div className="space-y-3 font-normal pt-4 border-t border-white/8">
+          <div>
+            <h4 className="text-xs font-bold text-white">Project Display Timezone</h4>
+            <p className="text-[10.5px] text-white/40 mt-0.5 leading-normal">
+              Select the timezone to display and format all video recording dates and HUD overlay timestamps.
+              Defaults to your local computer's timezone.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3.5 max-w-md">
+            <Select 
+              value={displayTimezone} 
+              onValueChange={(v) => setDisplayTimezone(v)}
+            >
+              <SelectTrigger className="w-full h-8 text-xs border-white/20 bg-white/5 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-[#08070f] border-white/15 text-white">
+                <SelectItem value={systemTimezone}>System Default ({systemTimezone})</SelectItem>
+                <SelectItem value="UTC">UTC (Coordinated Universal Time)</SelectItem>
+                <SelectItem value="America/New_York">US Eastern Time (EST/EDT)</SelectItem>
+                <SelectItem value="America/Chicago">US Central Time (CST/CDT)</SelectItem>
+                <SelectItem value="America/Denver">US Mountain Time (MST/MDT)</SelectItem>
+                <SelectItem value="America/Los_Angeles">US Pacific Time (PST/PDT)</SelectItem>
+                <SelectItem value="Europe/London">Greenwich Mean Time / BST (London)</SelectItem>
+                <SelectItem value="Europe/Paris">Central European Time (CET/CEST)</SelectItem>
+                <SelectItem value="Asia/Tokyo">Japan Standard Time (JST)</SelectItem>
+                <SelectItem value="Australia/Sydney">Australian Eastern Time (AEST/AEDT)</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* Custom Timezone Input */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] text-white/50 uppercase font-semibold">Custom Timezone ID</span>
+              <input
+                type="text"
+                placeholder="e.g. Europe/Berlin, America/Phoenix"
+                className="w-full h-8 bg-white/5 border border-white/20 rounded px-2.5 text-xs text-white placeholder:text-white/25 focus:outline-none focus:border-white/40 font-mono"
+                value={displayTimezone}
+                onChange={(e) => setDisplayTimezone(e.target.value)}
+              />
+              <span className="text-[9px] text-white/30">
+                Must be a valid IANA Time Zone database name.
+              </span>
+            </div>
           </div>
         </div>
       </div>

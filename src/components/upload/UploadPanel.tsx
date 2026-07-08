@@ -15,7 +15,7 @@ export function UploadPanel() {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const dataInputRef = useRef<HTMLInputElement>(null);
 
-  const { videoFile, detectedFiles, isProcessing, processingProgress, error, videoMetadata,
+  const { videoFile, detectedFiles, isProcessing, processingProgress, error, videoMetadata, displayTimezone,
     setVideoFile, setDetectedFiles, setProcessing, setError } = useProjectStore();
   const setTelemetryData = useTelemetryStore((s) => s.setData);
   const setStep = useUIStore((s) => s.setStep);
@@ -282,7 +282,8 @@ export function UploadPanel() {
           duration: data.duration,
           sensorCoverage: data.sensorCoverage
         },
-        videoMetadata: pStore.videoMetadata
+        videoMetadata: pStore.videoMetadata,
+        displayTimezone: pStore.displayTimezone
       };
 
       const electronAPI = (window as any).electronAPI;
@@ -394,6 +395,7 @@ export function UploadPanel() {
                             if (isNaN(date.getTime())) return videoMetadata.recordDate;
                             
                             const localStr = date.toLocaleString([], {
+                              timeZone: displayTimezone,
                               year: 'numeric', month: 'short', day: 'numeric',
                               hour: '2-digit', minute: '2-digit'
                             });
@@ -406,7 +408,7 @@ export function UploadPanel() {
                             
                             let tz = '';
                             try {
-                              const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
+                              const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(date);
                               tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
                             } catch (_) {
                               // ignore

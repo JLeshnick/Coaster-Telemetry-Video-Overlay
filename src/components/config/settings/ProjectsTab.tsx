@@ -65,6 +65,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
   const [metricGroupExpanded, setMetricGroupExpanded] = useState(true);
   const [visiblePreviewMetrics, setVisiblePreviewMetrics] = useState<Set<MetricKey>>(DEFAULT_VISIBLE_METRICS);
 
+  const pStore = useProjectStore();
   const electronAPI = (window as any).electronAPI;
 
   const handleSelectProject = async (proj: LocalProject) => {
@@ -132,6 +133,9 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
 
       if (rawData.videoMetadata) {
         pStore.setVideoMetadata(rawData.videoMetadata);
+      }
+      if (rawData.displayTimezone) {
+        pStore.setDisplayTimezone(rawData.displayTimezone);
       }
 
       pStore.setProjectId(rawData.id);
@@ -421,10 +425,17 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                               try {
                                 const d = new Date(previewContent.videoMetadata.recordDate);
                                 if (isNaN(d.getTime())) return previewContent.videoMetadata.recordDate;
-                                const local = d.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                
+                                const displayTimezone = previewContent.displayTimezone || pStore.displayTimezone;
+                                
+                                const local = d.toLocaleString([], {
+                                  timeZone: displayTimezone,
+                                  year: 'numeric', month: 'short', day: 'numeric',
+                                  hour: '2-digit', minute: '2-digit'
+                                });
                                 let tz = '';
                                 try {
-                                  const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(d);
+                                  const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(d);
                                   tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
                                 } catch (_) {
                                   // ignore
