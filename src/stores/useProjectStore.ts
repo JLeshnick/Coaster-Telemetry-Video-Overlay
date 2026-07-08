@@ -73,14 +73,28 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   setProjectId: (id: string | null) => set({ projectId: id }),
   setLastSaved: (lastSaved) => set({ lastSaved }),
   setVideoFile: (file: File) => {
-    const prev = get().videoUrl;
-    if (prev) URL.revokeObjectURL(prev);
-    const url = URL.createObjectURL(file);
+    const pStore = get();
+    const prev = pStore.videoUrl;
+    if (prev && prev.startsWith('blob:')) {
+      try { URL.revokeObjectURL(prev); } catch (_) {}
+    }
+    const filePath = (file as any).path || pStore.videoFilePath;
+    let url = '';
+    if (filePath) {
+      const cleanPath = filePath.replace(/\\/g, '/');
+      url = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
+    } else {
+      url = URL.createObjectURL(file);
+    }
     set({ videoFile: file, videoUrl: url, error: null });
   },
 
   setVideoHandle: (handle: any) => set({ videoHandle: handle }),
-  setVideoFilePath: (path: string) => set({ videoFilePath: path }),
+  setVideoFilePath: (path: string) => {
+    const cleanPath = path.replace(/\\/g, '/');
+    const url = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
+    set({ videoFilePath: path, videoUrl: url });
+  },
   setProjectFilePath: (path: string | null) => set({ projectFilePath: path }),
   setDataDirHandle: (handle: any) => set({ dataDirHandle: handle }),
   setDetectedFiles: (files: DetectedFile[]) => set({ detectedFiles: files }),

@@ -92,21 +92,26 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
     try {
       let videoDuration = 300;
       if (rawData.videoFilePath) {
-        const videoRes = await electronAPI.readFile(rawData.videoFilePath);
-        if (videoRes.success) {
-          const file = new File([videoRes.buffer], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-          pStore.setVideoFile(file);
-          pStore.setVideoFilePath(rawData.videoFilePath);
-
-          const videoUrl = URL.createObjectURL(file);
-          videoDuration = await new Promise<number>((resolve) => {
-            const v = document.createElement('video');
-            v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-            v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
-            v.src = videoUrl;
-          });
-          usePlaybackStore.getState().setDuration(videoDuration);
+        // In Electron, bypass reading video file content into memory and stream it via local file:// url.
+        const file = new File([], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+        try {
+          Object.defineProperty(file, 'path', { value: rawData.videoFilePath, writable: false });
+        } catch (_) {
+          (file as any).path = rawData.videoFilePath;
         }
+        pStore.setVideoFilePath(rawData.videoFilePath);
+        pStore.setVideoFile(file);
+
+        const cleanPath = rawData.videoFilePath.replace(/\\/g, '/');
+        const videoUrl = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
+
+        videoDuration = await new Promise<number>((resolve) => {
+          const v = document.createElement('video');
+          v.onloadedmetadata = () => { resolve(v.duration); };
+          v.onerror = () => { resolve(300); };
+          v.src = videoUrl;
+        });
+        usePlaybackStore.getState().setDuration(videoDuration);
       }
 
       if (rawData.telemetryData) {

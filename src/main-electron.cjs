@@ -548,6 +548,101 @@ ipcMain.handle('projects:delete', async (event, filePath) => {
 ipcMain.handle('video:probe', async (event, videoFilePath) => {
   if (!videoFilePath) return { success: false, error: 'No path provided' };
   try {
+    // 1) Try using exiftool if available on the system
+    let useExiftool = false;
+    try {
+      execSync('exiftool -ver', { timeout: 2000, stdio: 'ignore' });
+      useExiftool = true;
+    } catch (_) {}
+
+    if (useExiftool) {
+      try {
+        const quotedInput = `"${videoFilePath}"`;
+        // -json: output JSON
+        // -n: numeric coordinates and values
+        // -a: print duplicate tags
+        // -u: print unknown tags
+        // -U: print unknown maker notes
+        // -ee: extract embedded documents (like GPS tracks)
+        const cmd = `exiftool -json -n -a -u -U -ee ${quotedInput}`;
+        const output = execSync(cmd, { timeout: 10000, maxBuffer: 12 * 1024 * 1024 }).toString();
+        const rawExif = JSON.parse(output);
+        const exif = rawExif[0] || {};
+
+        const getExifVal = (...keys) => keys.map(k => exif[k]).find(v => v !== undefined && v !== null && String(v).trim() !== '') || null;
+
+        const w = getExifVal('ImageWidth', 'SourceImageWidth', 'TrackWidth', 'VideoWidth');
+        const h = getExifVal('ImageHeight', 'SourceImageHeight', 'TrackHeight', 'VideoHeight');
+        const duration = getExifVal('Duration', 'PlayDuration', 'MediaDuration');
+        const fps = getExifVal('VideoFrameRate', 'FrameRate');
+        const codec = getExifVal('CompressorID', 'VideoCodec', 'CompressorName', 'FileType');
+        const audioCodec = getExifVal('AudioFormat', 'AudioCodecID', 'AudioCodec');
+        const cameraMake = getExifVal('Make', 'CameraMake', 'DeviceManufacturer');
+        const cameraModel = getExifVal('Model', 'CameraModel', 'DeviceModel');
+        const rawRecordDate = getExifVal('CreateDate', 'DateTimeOriginal', 'MediaCreateDate', 'CreationDate');
+        
+        let recordDate = null;
+        if (rawRecordDate) {
+          const s = String(rawRecordDate).trim();
+          if (/^\d{4}:\d{2}:\d{2}/.test(s)) {
+            recordDate = s.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
+          } else {
+            recordDate = s;
+          }
+        }
+
+        const lat = getExifVal('GPSLatitude');
+        const lon = getExifVal('GPSLongitude');
+        let location = null;
+        if (lat !== null && lon !== null) {
+          location = `${parseFloat(lat).toFixed(6)}, ${parseFloat(lon).toFixed(6)}`;
+        }
+
+        const lensModel = getExifVal('LensModel', 'Lens', 'LensType');
+        const exposureTime = getExifVal('ExposureTime', 'ShutterSpeed');
+        const fNum = getExifVal('FNumber', 'ApertureValue');
+        const fNumber = fNum ? `f/${fNum}` : null;
+        const isoSpeed = getExifVal('ISO', 'ISOSpeed');
+        const focal = getExifVal('FocalLength');
+        const focalLength = focal ? `${focal} mm` : null;
+        const software = getExifVal('Software', 'Encoder', 'WritingApp');
+
+        // Build allTags list for the UI
+        const allTags = Object.entries(exif).map(([key, value]) => ({ key, value: String(value) }));
+
+        let fileSizeBytes = null;
+        try { fileSizeBytes = fs.statSync(videoFilePath).size; } catch (_) {}
+
+        const metadata = {
+          width: w ? parseInt(w) : null,
+          height: h ? parseInt(h) : null,
+          fps: fps ? Math.round(parseFloat(fps) * 100) / 100 : null,
+          codec: codec ? String(codec).toUpperCase() : null,
+          audioCodec: audioCodec ? String(audioCodec).toUpperCase() : null,
+          duration: duration ? parseFloat(duration) : null,
+          fileSizeBytes: fileSizeBytes || (getExifVal('FileSize') ? parseInt(getExifVal('FileSize')) : null),
+          cameraMake,
+          cameraModel,
+          recordDate,
+          location,
+          software,
+          lensModel,
+          exposureTime: exposureTime ? String(exposureTime) : null,
+          fNumber,
+          isoSpeed: isoSpeed ? String(isoSpeed) : null,
+          focalLength,
+          allTags
+        };
+
+        if (metadata.width && metadata.height) {
+          return { success: true, metadata };
+        }
+      } catch (e) {
+        console.error('[video:probe] exiftool failed, falling back to ffprobe/mdls:', e.message);
+      }
+    }
+
+    // 2) Fallback to ffprobe & mdls
     const ffmpeg = getFFmpegPath();
     const isWin = process.platform === 'win32';
     const ffprobeName = isWin ? 'ffprobe.exe' : 'ffprobe';
