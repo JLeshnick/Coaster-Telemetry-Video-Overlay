@@ -11,30 +11,39 @@ export const CHART_HEIGHT_PX: Record<ChartHeight, number> = {
 
 interface UIState {
   step: WorkflowStep;
-  rightPanelTab: 'hud' | 'track' | 'export';
   syncPanelTab: 'offset' | 'point' | 'auto';
   isFullscreen: boolean;
   showKeyboardHelp: boolean;
   chartHeight: ChartHeight;
   trackColorBy: 'speed' | 'gForce';
+  /** True once an export has completed this session (drives the sidebar checkmark). */
+  exportCompleted: boolean;
+  /**
+   * Which HUD preview engine to use in the editor.
+   * 'canvas' renders via the same drawHUD used by export (true WYSIWYG);
+   * 'react' is the legacy per-component overlay. Escape hatch during rollout.
+   */
+  previewRenderer: 'react' | 'canvas';
 
   setStep: (step: WorkflowStep) => void;
-  setRightPanelTab: (tab: UIState['rightPanelTab']) => void;
   setSyncPanelTab: (tab: UIState['syncPanelTab']) => void;
   setFullscreen: (f: boolean) => void;
   setShowKeyboardHelp: (s: boolean) => void;
   setChartHeight: (h: ChartHeight) => void;
   setTrackColorBy: (colorBy: 'speed' | 'gForce') => void;
+  setExportCompleted: (c: boolean) => void;
+  setPreviewRenderer: (r: 'react' | 'canvas') => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
   step: 'start',
-  rightPanelTab: 'hud',
   syncPanelTab: 'offset',
   isFullscreen: false,
   showKeyboardHelp: false,
   chartHeight: 'md',
   trackColorBy: 'speed',
+  exportCompleted: false,
+  previewRenderer: (typeof localStorage !== 'undefined' && localStorage.getItem('preview-renderer') === 'canvas') ? 'canvas' : 'react',
 
   setStep: (step: WorkflowStep) => {
     set({ step });
@@ -42,10 +51,14 @@ export const useUIStore = create<UIState>((set) => ({
       saveActiveProject().catch((err) => console.error('Auto-save failed on step change:', err));
     });
   },
-  setRightPanelTab: (rightPanelTab: UIState['rightPanelTab']) => set({ rightPanelTab }),
   setSyncPanelTab: (syncPanelTab: UIState['syncPanelTab']) => set({ syncPanelTab }),
   setFullscreen: (isFullscreen: boolean) => set({ isFullscreen }),
   setShowKeyboardHelp: (showKeyboardHelp: boolean) => set({ showKeyboardHelp }),
   setChartHeight: (chartHeight: ChartHeight) => set({ chartHeight }),
   setTrackColorBy: (trackColorBy: 'speed' | 'gForce') => set({ trackColorBy }),
+  setExportCompleted: (exportCompleted: boolean) => set({ exportCompleted }),
+  setPreviewRenderer: (previewRenderer: 'react' | 'canvas') => {
+    try { localStorage.setItem('preview-renderer', previewRenderer); } catch { /* ignore */ }
+    set({ previewRenderer });
+  },
 }));

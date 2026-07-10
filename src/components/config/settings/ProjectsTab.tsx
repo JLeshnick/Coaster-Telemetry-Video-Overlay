@@ -313,7 +313,8 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                 </Button>
                 <Button
                   size="sm"
-                  className="bg-[var(--t-primary)] hover:bg-[var(--t-primary)]/80 text-black font-bold text-xs px-4 gap-1.5 h-8 shadow-lg"
+                  variant="primary"
+                  className="text-xs px-4 gap-1.5 h-8 shadow-lg"
                   onClick={() => handleLoadProject(selectedProject, previewContent)}
                 >
                   <Play className="w-3.5 h-3.5 fill-current" /> Load Project

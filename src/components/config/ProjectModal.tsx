@@ -5,12 +5,9 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { saveProject, loadProjects, deleteProject } from '@/lib/db';
 import { generateId } from '@/lib/utils';
 import { useProjectStore } from '@/stores/useProjectStore';
-import { useHUDStore } from '@/stores/useHUDStore';
-import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
-import { detectFiles } from '@/lib/file-detection';
-import { runPipeline } from '@/lib/data-pipeline';
+import { rehydrateProject } from '@/lib/project-loader';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 interface Props {
@@ -142,158 +139,12 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
   };
 
   const handleLoad = async (p: any) => {
-    const pStore = useProjectStore.getState();
-    try {
-      let rawData = p;
-      if (electronAPI && p.filePath) {
-        // Read file from disk
-        const res = await electronAPI.readFile(p.filePath);
-        if (!res.success) throw new Error(res.error);
-        rawData = JSON.parse(new TextDecoder().decode(res.buffer));
-      }
-
-      let videoDuration = 300;
-
-      if (electronAPI && rawData.videoFilePath) {
-        // In Electron, we bypass reading the file contents into memory and stream it via local file:// url.
-        const size = rawData.videoMetadata?.fileSizeBytes || 0;
-        const file = new File([], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-        try {
-          Object.defineProperty(file, 'path', { value: rawData.videoFilePath, writable: false });
-          Object.defineProperty(file, 'size', { value: size, writable: false });
-        } catch {
-          (file as any).path = rawData.videoFilePath;
-          (file as any).size = size;
-        }
-        pStore.setVideoFilePath(rawData.videoFilePath);
-        pStore.setVideoFile(file);
-
-        const cleanPath = rawData.videoFilePath.replace(/\\/g, '/');
-        const videoUrl = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
-
-        videoDuration = await new Promise<number>((resolve) => {
-          const v = document.createElement('video');
-          v.onloadedmetadata = () => { resolve(v.duration); };
-          v.onerror = () => { resolve(300); };
-          v.src = videoUrl;
-        });
-        usePlaybackStore.getState().setDuration(videoDuration);
-      } else if (rawData.videoHandle) {
-        if ((await rawData.videoHandle.queryPermission({ mode: 'read' })) !== 'granted') {
-           await rawData.videoHandle.requestPermission({ mode: 'read' });
-        }
-        const file = await rawData.videoHandle.getFile();
-        pStore.setVideoFile(file);
-        pStore.setVideoHandle(rawData.videoHandle);
-
-        const videoUrl = URL.createObjectURL(file);
-        videoDuration = await new Promise<number>((resolve) => {
-          const v = document.createElement('video');
-          v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-          v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
-          v.src = videoUrl;
-        });
-        usePlaybackStore.getState().setDuration(videoDuration);
-      }
-      
-      if (rawData.telemetryData) {
-        useTelemetryStore.getState().setData(rawData.telemetryData as any);
-        if (rawData.detectedFilePaths) {
-          const files = rawData.detectedFilePaths.map((df: any) => {
-            const file = new File([], df.name, { type: 'text/csv' });
-            try {
-              Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true });
-            } catch {
-              (file as any).path = df.path;
-            }
-            return { sensor: df.sensor as any, file };
-          });
-          pStore.setDetectedFiles(files);
-        }
-      } else if (electronAPI && rawData.detectedFilePaths && rawData.detectedFilePaths.length > 0) {
-        // Load CSV files in Electron
-        const files: File[] = [];
-        for (const df of rawData.detectedFilePaths) {
-          if (df.path) {
-            try {
-              const result = await electronAPI.readFile(df.path);
-              if (result.success) {
-                const file = new File([result.buffer], df.name, { type: 'text/csv' });
-                try {
-                  Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true });
-                } catch {
-                  (file as any).path = df.path;
-                }
-                files.push(file);
-              } else {
-                console.warn(`Failed to read CSV file: ${df.path}`, result.error);
-              }
-            } catch (err) {
-              console.warn(`Failed to load file at path: ${df.path}`, err);
-            }
-          }
-        }
-        const detected = detectFiles(files);
-        pStore.setDetectedFiles(detected);
-        
-        if (detected.length > 0) {
-          const data = await runPipeline(detected, videoDuration, () => {});
-          useTelemetryStore.getState().setData(data);
-        }
-      } else if (rawData.dataDirHandle) {
-        if ((await rawData.dataDirHandle.queryPermission({ mode: 'read' })) !== 'granted') {
-           await rawData.dataDirHandle.requestPermission({ mode: 'read' });
-        }
-        const files = [];
-        for await (const entry of rawData.dataDirHandle.values()) {
-           if (entry.kind === 'file') {
-              files.push(await entry.getFile());
-           }
-        }
-        const detected = detectFiles(files);
-        pStore.setDetectedFiles(detected);
-        pStore.setDataDirHandle(rawData.dataDirHandle);
-
-        if (detected.length > 0) {
-          const data = await runPipeline(detected, videoDuration, () => {});
-          useTelemetryStore.getState().setData(data);
-        }
-      }
-
-      // Restore video metadata
-      if (rawData.videoMetadata) {
-        pStore.setVideoMetadata(rawData.videoMetadata);
-      }
-      if (rawData.displayTimezone) {
-        pStore.setDisplayTimezone(rawData.displayTimezone);
-      }
-
-      pStore.setProjectId(rawData.id);
-      pStore.setProjectName(rawData.name);
-      if (p.filePath) pStore.setProjectFilePath(p.filePath);
-      pStore.setLastSaved(rawData.updatedAt);
-      localStorage.setItem('hud-storage', rawData.hudState);
-      localStorage.setItem('playback-storage', rawData.playbackState);
-      
-      useHUDStore.persist.rehydrate();
-      usePlaybackStore.persist.rehydrate();
-      
-      useUIStore.getState().setStep('sync');
-      onClose();
-    } catch (e) {
-      console.error(e);
-      setLoadErrorMsg('Failed to load project files. They may have been moved or deleted. Please re-upload them in the load screen.');
-      // Still load HUD state even if files fail
-      pStore.setProjectId(p.id || generateId());
-      pStore.setProjectName(p.name || 'Untitled');
-      pStore.setLastSaved(p.updatedAt || Date.now());
-      localStorage.setItem('hud-storage', p.hudState || '{}');
-      localStorage.setItem('playback-storage', p.playbackState || '{}');
-      useHUDStore.persist.rehydrate();
-      usePlaybackStore.persist.rehydrate();
-      useUIStore.getState().setStep('upload');
-      onClose();
+    const result = await rehydrateProject(p, { electronAPI, filePath: p.filePath });
+    if (!result.ok && result.error) {
+      setLoadErrorMsg(result.error);
     }
+    useUIStore.getState().setStep(result.landingStep);
+    onClose();
   };
 
   const handleDeleteClick = (e: React.MouseEvent, proj: any) => {

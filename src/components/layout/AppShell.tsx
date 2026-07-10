@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronRight, Map, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { Map, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -9,14 +9,16 @@ import { StatusBar } from './StatusBar';
 import { StartScreen } from '@/components/upload/StartScreen';
 import { UploadPanel } from '@/components/upload/UploadPanel';
 import { WizardSidebar } from '@/components/layout/WizardSidebar';
+import { StepNav } from '@/components/layout/StepNav';
 import { VideoPlayer } from '@/components/player/VideoPlayer';
 import { PlaybackControls } from '@/components/player/PlaybackControls';
 import { SyncPanel } from '@/components/sync/SyncPanel';
-import { TelemetryTimeline } from '@/components/charts/TelemetryTimeline';
 import { TrackControls } from '@/components/track/TrackControls';
 import { HUDConfigPanel } from '@/components/config/HUDConfigPanel';
 import { lazy, Suspense } from 'react';
 
+// Lazy-load recharts-heavy timeline + ffmpeg-heavy export so neither lands in the entry chunk.
+const TelemetryTimeline = lazy(() => import('@/components/charts/TelemetryTimeline').then(m => ({ default: m.TelemetryTimeline })));
 const ExportPanel = lazy(() => import('@/components/config/ExportPanel').then(m => ({ default: m.ExportPanel })));
 
 import { useUIStore, CHART_HEIGHT_PX } from '@/stores/useUIStore';
@@ -25,7 +27,7 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 
 export function AppShell() {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const { step, setStep, chartHeight } = useUIStore();
+  const { step, chartHeight } = useUIStore();
   const isReady = useTelemetryStore((s) => s.isReady);
   const trackPoints = useTelemetryStore((s) => s.trackPoints);
   const [trackOpen, setTrackOpen] = useState(false);
@@ -68,15 +70,7 @@ export function AppShell() {
                       <div className="w-[400px] shrink-0 border-r border-white/10 flex flex-col bg-black/20">
                         <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-white/5">
                           <h2 className="text-sm font-semibold text-white/80">Sync Telemetry</h2>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="gap-1 text-xs hover:opacity-80"
-                            style={{ color: 'var(--t-primary)' }}
-                            onClick={() => setStep('design')}
-                          >
-                            Next <ChevronRight className="w-3 h-3" />
-                          </Button>
+                          <StepNav />
                         </div>
                         <div className="flex-1 overflow-y-auto px-4 py-4">
                           <SyncPanel videoRef={videoRef} />
@@ -90,7 +84,7 @@ export function AppShell() {
                         {/* Video + controls */}
                         <div className="p-3">
                           <div className="max-w-4xl mx-auto">
-                            <VideoPlayer videoRef={videoRef} showHUD={step === 'design' || step === 'export'} />
+                            <VideoPlayer videoRef={videoRef} showHUD={step === 'design' || step === 'export'} interactive={step === 'design'} hudMode={step === 'sync' ? 'sync' : 'design'} />
                             <PlaybackControls videoRef={videoRef} />
                           </div>
                         </div>
@@ -101,7 +95,9 @@ export function AppShell() {
                             className="shrink-0 border-t border-white/10 bg-black/30 px-3 py-2"
                             style={{ height: CHART_HEIGHT_PX[chartHeight] + 36 }}
                           >
-                            <TelemetryTimeline />
+                            <Suspense fallback={<div className="flex items-center justify-center h-full text-white/30 text-sm">Loading chart…</div>}>
+                              <TelemetryTimeline />
+                            </Suspense>
                           </div>
                         )}
 
@@ -150,15 +146,7 @@ export function AppShell() {
                           <div className="flex-1 flex flex-col overflow-hidden">
                             <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
                               <h2 className="text-sm font-semibold text-white/80">HUD Designer</h2>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="gap-1 text-xs hover:opacity-80"
-                                style={{ color: 'var(--t-primary)' }}
-                                onClick={() => setStep('export')}
-                              >
-                                Export <ChevronRight className="w-3 h-3" />
-                              </Button>
+                              <StepNav />
                             </div>
                             <div className="flex-1 overflow-y-auto px-4 py-4">
                               <HUDConfigPanel />
@@ -168,8 +156,9 @@ export function AppShell() {
                         
                         {step === 'export' && (
                           <div className="flex-1 flex flex-col overflow-hidden">
-                            <div className="px-4 py-3 border-b border-white/5">
+                            <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
                               <h2 className="text-sm font-semibold text-white/80">Export Video</h2>
+                              <StepNav />
                             </div>
                             <div className="flex-1 overflow-y-auto px-4 py-4">
                               <Suspense fallback={<div className="flex items-center justify-center text-white/30 text-sm h-40">Loading Export Tools...</div>}>

@@ -4,7 +4,6 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
-import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { Button } from '@/components/ui/button';
 import { ProjectModal } from '@/components/config/ProjectModal';
 import { SettingsModal } from '@/components/config/SettingsModal';
@@ -102,57 +101,13 @@ export function Header() {
               if (electronAPI && electronAPI.loadProjectFile) {
                 const result = await electronAPI.loadProjectFile();
                 if (result && result.content) {
-                  // Rehydrate state from loaded JSON
-                  const p = result.content;
-                  const pStore = useProjectStore.getState();
-                  
-                  try {
-                    let videoDuration = 300;
-                    if (p.videoFilePath) {
-                      const res = await electronAPI.readFile(p.videoFilePath);
-                      if (res.success) {
-                        const file = new File([res.buffer], p.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-                        pStore.setVideoFile(file);
-                        pStore.setVideoFilePath(p.videoFilePath);
-
-                        const videoUrl = URL.createObjectURL(file);
-                        videoDuration = await new Promise<number>((resolve) => {
-                          const v = document.createElement('video');
-                          v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-                          v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
-                          v.src = videoUrl;
-                        });
-                        usePlaybackStore.getState().setDuration(videoDuration);
-                      }
-                    }
-
-                    if (p.telemetryData) {
-                      useTelemetryStore.getState().setData(p.telemetryData as any);
-                      if (p.detectedFilePaths) {
-                        const files = p.detectedFilePaths.map((df: any) => {
-                          const file = new File([], df.name, { type: 'text/csv' });
-                          try { Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true }); }
-                          catch { (file as any).path = df.path; }
-                          return { sensor: df.sensor, file };
-                        });
-                        pStore.setDetectedFiles(files);
-                      }
-                    }
-
-                    pStore.setProjectId(p.id);
-                    pStore.setProjectName(p.name);
-                    pStore.setProjectFilePath(result.filePath);
-                    pStore.setLastSaved(p.updatedAt);
-                    localStorage.setItem('hud-storage', p.hudState);
-                    localStorage.setItem('playback-storage', p.playbackState);
-                    
-                    useHUDStore.persist.rehydrate();
-                    usePlaybackStore.persist.rehydrate();
-                    
-                    useUIStore.getState().setStep('sync');
-                  } catch (err) {
-                    console.error('Failed to load project native', err);
-                  }
+                  const { rehydrateProject } = await import('@/lib/project-loader');
+                  const res = await rehydrateProject(result.content, {
+                    electronAPI,
+                    alreadyResolved: true,
+                    filePath: result.filePath,
+                  });
+                  useUIStore.getState().setStep(res.landingStep);
                 }
               } else {
                 setModalMode('load');

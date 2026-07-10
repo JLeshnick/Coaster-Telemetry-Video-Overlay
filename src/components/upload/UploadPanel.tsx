@@ -523,10 +523,10 @@ export function UploadPanel() {
       )}
 
       <Button
+        variant="primary"
         onClick={handleProcess}
         disabled={!canProcess}
-        className="w-full text-black font-semibold py-3 rounded-xl disabled:opacity-40 transition-colors"
-        style={{ background: 'var(--t-primary)' }}
+        className="w-full py-3 rounded-xl disabled:opacity-40 transition-colors"
       >
         {isProcessing ? 'Processing...' : 'Load & Process'}
         {!isProcessing && <Upload className="w-4 h-4 ml-2" />}

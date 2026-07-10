@@ -2,34 +2,34 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useHUDStore } from '@/stores/useHUDStore';
 import { Upload, Clock, LayoutTemplate, Film, ChevronRight, Check } from 'lucide-react';
 import type { WorkflowStep } from '@/lib/types';
+import { WORKFLOW_STEPS } from '@/lib/workflow';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 
-interface Step {
-  id: WorkflowStep;
-  label: string;
-  icon: React.ElementType;
-  description: string;
-}
-
-const STEPS: Step[] = [
-  { id: 'upload', label: 'Media', icon: Upload, description: 'Import video and telemetry' },
-  { id: 'sync', label: 'Sync', icon: Clock, description: 'Align data timeline to video' },
-  { id: 'design', label: 'Design', icon: LayoutTemplate, description: 'Customize HUD overlays' },
-  { id: 'export', label: 'Export', icon: Film, description: 'Render final video' },
-];
+const STEP_ICONS: Record<Exclude<WorkflowStep, 'start'>, React.ElementType> = {
+  upload: Upload,
+  sync: Clock,
+  design: LayoutTemplate,
+  export: Film,
+};
 
 export function WizardSidebar() {
-  const { step, setStep } = useUIStore();
+  const { step, setStep, exportCompleted } = useUIStore();
   const isReady = useTelemetryStore((s) => s.isReady);
   const isVideoLoaded = useProjectStore((s) => s.videoFile !== null);
-  const syncOffset = usePlaybackStore((s) => s.syncOffset);
   const syncPoint = usePlaybackStore((s) => s.syncPoint);
+  const syncConfirmed = usePlaybackStore((s) => s.syncConfirmed);
+  const hasVisibleWidgets = useHUDStore((s) => s.widgets.some((w) => w.visible));
 
   const isUploadDone = isReady && isVideoLoaded;
-  const isSyncDone = isReady && (syncOffset !== 0 || syncPoint !== null);
+  // A confirmed alignment counts as done even when the offset is a legitimate 0.0s.
+  // Fall back to syncPoint for older projects saved before syncConfirmed existed.
+  const isSyncDone = isReady && (syncConfirmed || syncPoint !== null);
+  const isDesignDone = isReady && hasVisibleWidgets;
+  const isExportDone = isReady && exportCompleted;
 
   return (
     <div className="w-64 shrink-0 bg-black/40 border-r border-white/10 flex flex-col backdrop-blur-sm z-20">
@@ -37,15 +37,19 @@ export function WizardSidebar() {
         <h2 className="text-xs font-bold text-white/40 uppercase tracking-wider mb-4">Workflow</h2>
         <TooltipProvider>
           <div className="space-y-2">
-            {STEPS.map((s, idx) => {
-              if (s.id === 'start') return null;
+            {WORKFLOW_STEPS.map((s, idx) => {
               const active = step === s.id;
-              
+              const Icon = STEP_ICONS[s.id];
+
               // Steps after upload require data to be loaded (isReady)
               const disabled = idx > 0 && !isReady;
-              const past = STEPS.findIndex(x => x.id === step) > idx;
+              const past = WORKFLOW_STEPS.findIndex(x => x.id === step) > idx;
 
-              const isDone = s.id === 'upload' ? isUploadDone : s.id === 'sync' ? isSyncDone : false;
+              const isDone =
+                s.id === 'upload' ? isUploadDone
+                : s.id === 'sync' ? isSyncDone
+                : s.id === 'design' ? isDesignDone
+                : isExportDone;
 
               const buttonEl = (
                 <button
@@ -68,7 +72,7 @@ export function WizardSidebar() {
                     "mt-0.5 shrink-0 w-8 h-8 rounded-lg flex items-center justify-center transition-colors",
                     active ? "bg-[var(--t-btn-hover)] text-[var(--t-primary)]" : (past ? "bg-white/10 text-white/80" : "bg-black/30 text-white/40")
                   )}>
-                    <s.icon className="w-4 h-4" />
+                    <Icon className="w-4 h-4" />
                   </div>
                   
                   <div className="flex-1 min-w-0">

@@ -2,17 +2,25 @@ import { useEffect } from 'react';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useHUDStore } from '@/stores/useHUDStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { HUDLayer } from '@/components/overlay/HUDLayer';
+import { HUDCanvasLayer } from '@/components/overlay/HUDCanvasLayer';
+import { HUDInteractionLayer } from '@/components/overlay/HUDInteractionLayer';
 
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   showHUD?: boolean;
+  /** Enable widget selection/drag/resize (design step only). */
+  interactive?: boolean;
+  /** 'sync' shows the minimal alignment overlay; 'design' shows the full HUD. */
+  hudMode?: 'sync' | 'design';
 }
 
-export function VideoPlayer({ videoRef, showHUD = true }: Props) {
+export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hudMode = 'design' }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
   const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
   const { canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode, splitScreen } = useHUDStore();
+  const previewRenderer = useUIStore((s) => s.previewRenderer);
 
   const forceCanvasLayout = allowOutsideBounds || splitScreen !== 'none';
 
@@ -139,7 +147,16 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
           preload="metadata"
           playsInline
         />
-        {showHUD && <HUDLayer videoRef={videoRef} />}
+        {/* Sync step: always show the minimal canvas alignment overlay. */}
+        {hudMode === 'sync' && <HUDCanvasLayer videoRef={videoRef} hudMode="sync" />}
+
+        {/* Design/export: full HUD via the selected renderer. */}
+        {showHUD && hudMode !== 'sync' && (previewRenderer === 'canvas'
+          ? <>
+              <HUDCanvasLayer videoRef={videoRef} hudMode="design" />
+              {interactive && <HUDInteractionLayer />}
+            </>
+          : <HUDLayer videoRef={videoRef} />)}
       </div>
     </div>
   );
