@@ -1,12 +1,15 @@
 import { useThemeStore, THEMES } from '@/stores/useThemeStore';
 import { useProjectStore } from '@/stores/useProjectStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 export function AppearanceTab() {
   const { themeId, setTheme } = useThemeStore();
   const { displayTimezone, setDisplayTimezone } = useProjectStore();
-  
+  const previewRenderer = useUIStore((s) => s.previewRenderer);
+  const setPreviewRenderer = useUIStore((s) => s.setPreviewRenderer);
+
   const systemTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago';
 
   return (
@@ -15,6 +18,34 @@ export function AppearanceTab() {
         <div className="space-y-1">
           <h3 className="text-base font-bold text-white">Appearance & Localisation</h3>
           <p className="text-xs text-white/45 font-normal">Customize the visual theme and project display timezone preferences.</p>
+        </div>
+
+        {/* HUD Preview Engine */}
+        <div className="space-y-3 font-normal">
+          <h4 className="text-[10px] font-bold text-white/40 uppercase tracking-widest">HUD Preview Engine</h4>
+          <div className="grid grid-cols-2 gap-2.5">
+            {([
+              { id: 'canvas', label: 'Canvas (WYSIWYG)', desc: 'Preview uses the exact export renderer' },
+              { id: 'react', label: 'Legacy (React)', desc: 'Original per-widget overlay' },
+            ] as const).map((opt) => {
+              const isActive = previewRenderer === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => setPreviewRenderer(opt.id)}
+                  className={cn(
+                    'flex flex-col items-start gap-0.5 p-3.5 rounded-xl border text-left transition-all cursor-pointer',
+                    isActive
+                      ? 'border-[var(--t-primary)]/50 bg-[var(--t-primary)]/8'
+                      : 'border-white/6 bg-white/3 hover:border-white/15 hover:bg-white/6'
+                  )}
+                >
+                  <span className={cn('text-xs font-semibold', isActive ? 'text-white' : 'text-white/80')}>{opt.label}</span>
+                  <span className="text-[10px] text-white/40">{opt.desc}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Theme Grid */}

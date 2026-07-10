@@ -108,6 +108,8 @@
     --t-text-muted: #94a3b8;
     --t-card:       #111118;
     --t-border-card: rgba(255,255,255,0.1);
+    --t-on-primary: #08131a;
+    --t-success:    #4ade80;
 }
 
 [data-theme="neon"] {
@@ -131,6 +133,8 @@
     --t-text-muted: #86efac;
     --t-card:       #0a120a;
     --t-border-card: rgba(163,230,53,0.15);
+    --t-on-primary: #0a1400;
+    --t-success:    #4ade80;
 }
 
 [data-theme="racing"] {
@@ -154,6 +158,8 @@
     --t-text-muted: #fdba74;
     --t-card:       #160d06;
     --t-border-card: rgba(249,115,22,0.15);
+    --t-on-primary: #170a00;
+    --t-success:    #4ade80;
 }
 
 [data-theme="ice"] {
@@ -177,6 +183,8 @@
     --t-text-muted: #bae6fd;
     --t-card:       #060d18;
     --t-border-card: rgba(56,189,248,0.15);
+    --t-on-primary: #04121c;
+    --t-success:    #4ade80;
 }
 
 [data-theme="void"] {
@@ -200,6 +208,8 @@
     --t-text-muted: #cbd5e1;
     --t-card:       #0a0a0a;
     --t-border-card: rgba(255,255,255,0.1);
+    --t-on-primary: #0a0a0a;
+    --t-success:    #4ade80;
 }
 
 [data-theme="amber"] {
@@ -223,6 +233,8 @@
     --t-text-muted: #fde68a;
     --t-card:       #140f00;
     --t-border-card: rgba(251,191,36,0.15);
+    --t-on-primary: #140f00;
+    --t-success:    #4ade80;
 }
 
 [data-theme="light"] {
@@ -246,6 +258,8 @@
     --t-text-muted: #64748b;
     --t-card:       #ffffff;
     --t-border-card: rgba(15, 23, 42, 0.08);
+    --t-on-primary: #ffffff;
+    --t-success:    #16a34a;
 }
 
 [data-theme="synthwave"] {
@@ -269,6 +283,8 @@
     --t-text-muted: #f472b6;
     --t-card:       #120921;
     --t-border-card: rgba(255,0,127,0.15);
+    --t-on-primary: #1a0010;
+    --t-success:    #50fa7b;
 }
 
 [data-theme="dracula"] {
@@ -292,6 +308,8 @@
     --t-text-muted: #aeafad;
     --t-card:       #282a36;
     --t-border-card: rgba(189,147,249,0.15);
+    --t-on-primary: #1e1f29;
+    --t-success:    #50fa7b;
 }
 
 [data-theme="forest"] {
@@ -315,6 +333,8 @@
     --t-text-muted: #a7f3d0;
     --t-card:       #08140c;
     --t-border-card: rgba(16,185,129,0.15);
+    --t-on-primary: #04140a;
+    --t-success:    #34d399;
 }
 
 [data-theme="midnight"] {
@@ -338,6 +358,8 @@
     --t-text-muted: #93c5fd;
     --t-card:       #060b18;
     --t-border-card: rgba(59,130,246,0.15);
+    --t-on-primary: #ffffff;
+    --t-success:    #4ade80;
 }
 
 @layer base {

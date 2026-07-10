@@ -11,9 +11,10 @@ import { PresetBar } from './PresetBar';
 
 export function HUDConfigPanel() {
   const {
-    widgets, addWidget, valueAnimation, setValueAnimation, layoutMode
+    widgets, addWidget, valueAnimation, setValueAnimation, layoutMode, moveWidgetToIndex
   } = useHUDStore();
   const [addMetric, setAddMetric] = useState<MetricKey>('speed');
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
 
   return (
     <div className="space-y-6">
@@ -54,8 +55,21 @@ export function HUDConfigPanel() {
           {widgets.length === 0 && (
             <p className="text-sm text-white/30 py-2">No widgets. Add one.</p>
           )}
-          {widgets.map((w) => (
-            <WidgetRow key={w.id} widget={w} layoutMode={layoutMode} />
+          {widgets.map((w, i) => (
+            <div
+              key={w.id}
+              draggable
+              onDragStart={() => setDragIndex(i)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {
+                if (dragIndex !== null && dragIndex !== i) moveWidgetToIndex(dragIndex, i);
+                setDragIndex(null);
+              }}
+              onDragEnd={() => setDragIndex(null)}
+              className={dragIndex === i ? 'opacity-50' : ''}
+            >
+              <WidgetRow widget={w} layoutMode={layoutMode} index={i} total={widgets.length} />
+            </div>
           ))}
         </div>
       </div>

@@ -1,11 +1,12 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Download, AlertCircle, Video, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useVideoExport, ExportFormat } from '@/hooks/useVideoExport';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { useUIStore } from '@/stores/useUIStore';
 
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -17,6 +18,11 @@ export function ExportPanel({ videoRef }: Props) {
   const [quality, setQuality] = useState('18'); // CRF 18 or 12 Mbps
   const syncOffset = usePlaybackStore((s) => s.syncOffset);
   const { status, progress, downloadUrl, startExport, cancelExport, errorMessage } = useVideoExport({ videoRef, syncOffset });
+  const setExportCompleted = useUIStore((s) => s.setExportCompleted);
+
+  useEffect(() => {
+    if (status === 'done') setExportCompleted(true);
+  }, [status, setExportCompleted]);
 
   const { trimStart, trimEnd, duration: videoDuration } = usePlaybackStore();
   const exportDuration = (trimEnd || videoDuration) - trimStart;
@@ -153,8 +159,9 @@ export function ExportPanel({ videoRef }: Props) {
               <p>{errorMessage || 'Export failed. Try closing other tabs or exporting a shorter segment.'}</p>
             </div>
           )}
-          <Button 
-            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-lg shadow-blue-500/20"
+          <Button
+            variant="primary"
+            className="w-full"
             onClick={() => startExport(Number(fps), format, Number(quality))}
           >
             <Video className="w-4 h-4 mr-2" />
@@ -173,9 +180,9 @@ export function ExportPanel({ videoRef }: Props) {
             <span>{progress}%</span>
           </div>
           <div className="h-2 bg-black/40 rounded-full overflow-hidden border border-white/10">
-            <div 
-              className="h-full bg-blue-500 transition-all duration-300"
-              style={{ width: `${progress}%` }}
+            <div
+              className="h-full transition-all duration-300"
+              style={{ width: `${progress}%`, background: 'var(--t-process-bar)' }}
             />
           </div>
           <Button 
@@ -190,7 +197,7 @@ export function ExportPanel({ videoRef }: Props) {
         </div>
       ) : status === 'done' ? (
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-green-400 text-sm">
+          <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--t-success)' }}>
             <Download className="w-4 h-4" />
             Export complete!
           </div>
@@ -200,13 +207,13 @@ export function ExportPanel({ videoRef }: Props) {
               download={`coaster-overlay.${format}`}
               className="block w-full"
             >
-              <Button className="w-full bg-green-600 hover:bg-green-500 text-white font-semibold gap-2">
+              <Button variant="primary" className="w-full gap-2">
                 <Download className="w-4 h-4" />
                 Download Video
               </Button>
             </a>
           ) : (
-            <p className="text-xs text-white/60 bg-green-400/10 p-2 rounded">
+            <p className="text-xs text-white/60 p-2 rounded" style={{ background: 'color-mix(in srgb, var(--t-success) 12%, transparent)' }}>
               Video was successfully saved directly to your disk!
             </p>
           )}

@@ -1,13 +1,15 @@
-import { Trash2, Eye, EyeOff } from 'lucide-react';
+import { Trash2, Eye, EyeOff, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { METRICS } from '@/lib/constants';
-import { getAutoMax, getCompatibleWidgetTypes } from '@/lib/utils';
+import { getAutoMax, getCompatibleWidgetTypes, cn } from '@/lib/utils';
 import type { MetricKey, WidgetAnchor, WidgetType, HUDWidget } from '@/lib/types';
 
 interface WidgetRowProps {
   widget: HUDWidget;
   layoutMode: 'docked' | 'freeform' | 'grid';
+  index: number;
+  total: number;
 }
 
 const ANCHOR_LABELS: Record<WidgetAnchor, string> = {
@@ -33,16 +35,25 @@ const WIDGET_TYPE_LABELS: Record<WidgetType, string> = {
   'timestamp-card': 'Timestamp/Date Card',
 };
 
-export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
-  const { removeWidget, updateWidget, toggleWidget } = useHUDStore();
+export function WidgetRow({ widget: w, layoutMode, index, total }: WidgetRowProps) {
+  const { removeWidget, updateWidget, toggleWidget, reorderWidget, selectedWidgetId, setSelectedWidgetId } = useHUDStore();
   const def = METRICS[w.metric];
   if (!def) return null;
 
+  const selected = selectedWidgetId === w.id;
+
   return (
-    <div className="glass-panel rounded-lg p-2 space-y-2">
+    <div
+      className={cn(
+        'glass-panel rounded-lg p-2 space-y-2 border transition-colors cursor-pointer',
+        selected ? 'border-[var(--t-primary)]/60 bg-[var(--t-btn-bg)]' : 'border-transparent'
+      )}
+      onClick={() => setSelectedWidgetId(w.id)}
+    >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <label className="relative w-3.5 h-3.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform" style={{ background: w.color }} title="Change Color">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <GripVertical className="w-3.5 h-3.5 text-white/25 shrink-0 cursor-grab" aria-hidden />
+          <label className="relative w-3.5 h-3.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform" style={{ background: w.color }} title="Change Color" onClick={(e) => e.stopPropagation()}>
             <input
               type="color"
               value={w.color}
@@ -52,7 +63,23 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
           </label>
           <span className="text-sm text-white font-medium truncate">{def.label}</span>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={() => reorderWidget(w.id, 'up')}
+            disabled={index === 0}
+            className="text-white/40 hover:text-white transition-colors disabled:opacity-20 disabled:cursor-not-allowed"
+            title="Bring forward (up)"
+          >
+            <ChevronUp className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => reorderWidget(w.id, 'down')}
+            disabled={index === total - 1}
+            className="text-white/40 hover:text-white transition-colors disabled:opacity-20 disabled:cursor-not-allowed"
+            title="Send back (down)"
+          >
+            <ChevronDown className="w-3.5 h-3.5" />
+          </button>
           <button onClick={() => toggleWidget(w.id)} className="text-white/40 hover:text-white transition-colors" title="Toggle visibility">
             {w.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
           </button>
@@ -125,7 +152,7 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
                 onChange={(e) => updateWidget(w.id, { height: Number(e.target.value) })}
               />
               <label className="flex items-center gap-1 ml-2 cursor-pointer select-none">
-                <input type="checkbox" checked={w.lockAspectRatio ?? true} onChange={(e) => updateWidget(w.id, { lockAspectRatio: e.target.checked })} className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0" />
+                <input type="checkbox" checked={w.lockAspectRatio ?? true} onChange={(e) => updateWidget(w.id, { lockAspectRatio: e.target.checked })} className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 accent-[var(--t-primary)] focus:ring-0" />
                 <span className="text-[10px] text-white/50">Lock Ratio</span>
               </label>
             </div>
@@ -149,7 +176,7 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
                 type="checkbox"
                 checked={w.autoMax ?? true}
                 onChange={(e) => updateWidget(w.id, { autoMax: e.target.checked })}
-                className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 accent-[var(--t-primary)] focus:ring-0"
               />
               <span className="text-[10px] text-white/50">Auto</span>
             </label>
@@ -205,7 +232,7 @@ export function WidgetRow({ widget: w, layoutMode }: WidgetRowProps) {
                         updateWidget(w.id, { plotMetrics: current.filter(m => m !== metric) });
                       }
                     }}
-                    className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                    className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 accent-[var(--t-primary)] focus:ring-0"
                   />
                   <span className="text-[10px] text-white/70">{METRICS[metric].label}</span>
                 </label>

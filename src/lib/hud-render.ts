@@ -15,79 +15,11 @@
 
 import { METRICS, TIMELINE_HZ, SPARKLINE_WINDOW_S } from '@/lib/constants';
 import { getAutoMax } from '@/lib/utils';
+import { formatTimestamp } from '@/lib/format-timestamp';
+import { computeWidgetBox } from '@/lib/hud-geometry';
 import type { TelemetryFrame, MetricKey, ChartPoint, TrackPoint } from '@/lib/types';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { useProjectStore } from '@/stores/useProjectStore';
-
-function formatTimestamp(
-  baseDateStr: string | null,
-  elapsedSeconds: number,
-  format: string,
-  type: 'static' | 'dynamic',
-  timezone: 'local' | 'utc'
-): string {
-  if (!baseDateStr) return '—';
-  try {
-    let date = new Date(baseDateStr);
-    if (isNaN(date.getTime())) {
-      const iso = baseDateStr.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
-      date = new Date(iso);
-      if (isNaN(date.getTime())) return baseDateStr;
-    }
-
-    if (type === 'dynamic') {
-      date.setTime(date.getTime() + elapsedSeconds * 1000);
-    }
-
-    const isUTC = timezone === 'utc';
-    const yr = isUTC ? date.getUTCFullYear() : date.getFullYear();
-    const mo = isUTC ? date.getUTCMonth() + 1 : date.getMonth() + 1;
-    const dy = isUTC ? date.getUTCDate() : date.getDate();
-    const hr24 = isUTC ? date.getUTCHours() : date.getHours();
-    const min = isUTC ? date.getUTCMinutes() : date.getMinutes();
-    const sec = isUTC ? date.getUTCSeconds() : date.getSeconds();
-
-    const hr12 = hr24 % 12 || 12;
-    const ampm = hr24 >= 12 ? 'PM' : 'AM';
-
-    let tzStr = '';
-    if (isUTC) {
-      tzStr = 'UTC';
-    } else {
-      try {
-        const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
-        tzStr = parts.find(p => p.type === 'timeZoneName')?.value || '';
-      } catch {
-        const match = date.toString().match(/\(([^)]+)\)$/);
-        tzStr = match ? match[1] : '';
-      }
-    }
-
-    const pad = (n: number) => String(n).padStart(2, '0');
-
-    let result = format;
-    
-    // Normalize users typing MM for minutes (e.g. HH:MM:SS -> HH:mm:ss)
-    if (result.includes('HH:') || result.includes('hh:')) {
-      result = result.replace(/(HH|hh):MM/g, '$1:mm');
-    }
-
-    result = result.replace('YYYY', String(yr));
-    result = result.replace('YY', String(yr).slice(-2));
-    result = result.replace('MM', pad(mo));
-    result = result.replace('DD', pad(dy));
-    result = result.replace('HH', pad(hr24));
-    result = result.replace('hh', pad(hr12));
-    result = result.replace('mm', pad(min));
-    result = result.replace('ss', pad(sec));
-    result = result.replace('a', ampm);
-    result = result.replace('Z', tzStr);
-
-    return result;
-  } catch {
-    return baseDateStr;
-  }
-}
 
 // ─── Shared helpers ──────────────────────────────────────────────────────────
 
@@ -1167,6 +1099,63 @@ function drawRideStatsCard(
   ctx.restore();
 }
 
+// ─── Sync-mode alignment overlay ───────────────────────────────────────────────
+
+/**
+ * Minimal telemetry overlay shown DURING the sync step (not the full designed HUD).
+ * A compact glass readout of live speed + G at the current telemetryTime, so the
+ * user can align the data to the footage by watching values move on the frame.
+ */
+export function drawSyncOverlay(
+  ctx: CanvasRenderingContext2D,
+  frame: TelemetryFrame | null,
+  canvasW: number,
+  canvasH: number,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+) {
+  if (!frame) return;
+
+  const scale = Math.max(0.75, Math.min(1.6, canvasW / 900));
+  const pad = 12 * scale;
+  const cardW = 150 * scale;
+  const cardH = 76 * scale;
+  const bx = pad;
+  const by = pad;
+
+  drawCard(ctx, bx, by, cardW, cardH, 12 * scale, '#22d3ee', backgroundSource, canvasW, canvasH);
+
+  const speed = frame.speed ?? null;
+  const g = frame.gForce ?? null;
+  const cx = bx + cardW / 2;
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // "SYNC PREVIEW" caption
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.font = `bold ${8 * scale}px "JetBrains Mono", monospace`;
+  ctx.fillText('SYNC PREVIEW', cx, by + 12 * scale);
+
+  // Speed
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${20 * scale}px "JetBrains Mono", monospace`;
+  ctx.fillText(speed !== null ? `${speed.toFixed(1)}` : '--', bx + cardW * 0.32, by + cardH * 0.55);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.font = `${8 * scale}px "JetBrains Mono", monospace`;
+  ctx.fillText('MPH', bx + cardW * 0.32, by + cardH * 0.82);
+
+  // G
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${20 * scale}px "JetBrains Mono", monospace`;
+  ctx.fillText(g !== null ? `${g.toFixed(2)}` : '--', bx + cardW * 0.72, by + cardH * 0.55);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.font = `${8 * scale}px "JetBrains Mono", monospace`;
+  ctx.fillText('G', bx + cardW * 0.72, by + cardH * 0.82);
+
+  ctx.restore();
+}
+
 // ─── Main drawHUD export ──────────────────────────────────────────────────────
 
 export function drawHUD(
@@ -1188,84 +1177,17 @@ export function drawHUD(
 ) {
   if (!frame) return;
 
-  const PADDING = 16 * widgetScale;
-  const ANCHOR_X: Record<string, number> = {
-    left:   PADDING,
-    center: canvasW / 2,
-    right:  canvasW - PADDING,
-  };
-  const ANCHOR_Y: Record<string, number> = {
-    top:    PADDING,
-    mid:    canvasH / 2,
-    bottom: canvasH - PADDING,
-  };
+  const editorCanvasW = useHUDStore.getState().canvasWidth || 1920;
+  const editorCanvasH = useHUDStore.getState().canvasHeight || 1080;
 
   for (const w of widgets) {
     if (!w.visible) continue;
     const def = METRICS[w.metric];
     if (!def) continue;
 
-    let wW: number;
-    let wH: number;
-
-    if (w.width && w.height) {
-      wW = layoutMode === 'docked' ? w.width * widgetScale : w.width;
-      wH = layoutMode === 'docked' ? w.height * widgetScale : w.height;
-    } else {
-      const sc = widgetScale;
-      if (w.type === 'track-map') {
-        wW = (w.size === 'sm' ? 112 : w.size === 'lg' ? 240 : 160) * sc;
-        wH = wW;
-      } else if (w.type === 'plot') {
-        wW = (w.size === 'sm' ? 600 : w.size === 'lg' ? 1400 : 900) * sc;
-        wH = (w.size === 'sm' ? 100 : w.size === 'lg' ? 200  : 140) * sc;
-      } else if (w.type === 'gauge') {
-        wW = (w.size === 'sm' ? 80 : w.size === 'lg' ? 136 : 104) * sc;
-        wH = wW;
-      } else if (w.type === 'readout') {
-        wW = (w.size === 'lg' ? 120 : w.size === 'sm' ? 80 : 100) * sc;
-        wH = wW;
-      } else if (w.type === 'friction-circle') {
-        wW = (w.size === 'sm' ? 80 : w.size === 'lg' ? 160 : 120) * sc;
-        wH = wW;
-      } else if (w.type === 'orientation') {
-        wW = (w.size === 'sm' ? 72 : w.size === 'lg' ? 128 : 100) * sc;
-        wH = wW;
-      } else if (w.type === 'speed-bar') {
-        wW = (w.size === 'lg' ? 240 : w.size === 'sm' ? 160 : 192) * sc;
-        wH = (w.size === 'lg' ? 80  : w.size === 'sm' ? 52  : 64)  * sc;
-      } else if (w.type === 'sparkline') {
-        wW = (w.size === 'lg' ? 160 : w.size === 'sm' ? 100 : 120) * sc;
-        wH = (w.size === 'lg' ? 100 : w.size === 'sm' ? 64  : 80)  * sc;
-      } else if (w.type === 'compass-rose') {
-        wW = (w.size === 'sm' ? 80 : w.size === 'lg' ? 160 : 120) * sc;
-        wH = wW;
-      } else if (w.type === 'g-meter-cluster') {
-        wW = (w.size === 'sm' ? 120 : w.size === 'lg' ? 220 : 170) * sc;
-        wH = (w.size === 'sm' ? 70  : w.size === 'lg' ? 120 : 96) * sc;
-      } else if (w.type === 'ride-stats-card') {
-        wW = (w.size === 'sm' ? 180 : w.size === 'lg' ? 320 : 250) * sc;
-        wH = (w.size === 'sm' ? 80  : w.size === 'lg' ? 150 : 110) * sc;
-      } else {
-        wW = (w.size === 'lg' ? 120 : w.size === 'sm' ? 80 : 100) * sc;
-        wH = wW;
-      }
-    }
-
-    // ── Widget position ──────────────────────────────────────────────────────
-    let bx = 0, by = 0;
-    if (layoutMode === 'docked') {
-      const [vPos, hPos] = w.anchor.split('-');
-      const baseX = ANCHOR_X[hPos];
-      const baseY = ANCHOR_Y[vPos];
-      bx = hPos === 'right' ? baseX - wW : hPos === 'center' ? baseX - wW / 2 : baseX;
-      by = vPos === 'bottom' ? baseY - wH : vPos === 'mid'    ? baseY - wH / 2 : baseY;
-    } else {
-      const editorCanvasW = useHUDStore.getState().canvasWidth || 1920;
-      const editorCanvasH = useHUDStore.getState().canvasHeight || 1080;
-      bx = ((w.x ?? 0) / editorCanvasW) * canvasW - wW / 2;
-      by = ((w.y ?? 0) / editorCanvasH) * canvasH - wH / 2;
-    }
+    const { bx, by, wW, wH } = computeWidgetBox(
+      w, layoutMode, canvasW, canvasH, editorCanvasW, editorCanvasH, widgetScale,
+    );
 
     const value       = frame[w.metric as keyof TelemetryFrame] as number | null;
     const autoMax     = w.autoMax ?? true;
