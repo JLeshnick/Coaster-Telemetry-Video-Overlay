@@ -345,7 +345,7 @@ export function AppShell() {
         {/* Expanded Visualization Modal */}
         <Dialog open={expandedView !== null} onOpenChange={(open) => !open && setExpandedView(null)}>
           <DialogContent
-            className="bg-[var(--t-bg)] border border-[var(--t-border-card)] text-white w-[90vw] max-w-[90vw] h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl rounded-xl z-50"
+            className="bg-[var(--t-bg)] border border-[var(--t-border-card)] text-white w-[90vw] max-w-[90vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden shadow-2xl rounded-xl z-50"
             showCloseButton={false}
           >
             <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-[var(--t-border)] bg-[var(--t-card)] shrink-0 sm:text-left">
