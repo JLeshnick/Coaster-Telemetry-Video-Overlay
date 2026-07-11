@@ -16,7 +16,6 @@ export function Header() {
   const setShowKeyboardHelp = useUIStore((s) => s.setShowKeyboardHelp);
   const setStep = useUIStore((s) => s.setStep);
   const step = useUIStore((s) => s.step);
-  const sidebarWidth = useUIStore((s) => s.sidebarWidth);
   const projectName = useProjectStore((s) => s.projectName);
   const { lastSaved, projectFilePath } = useProjectStore();
   const { undo, redo, history, future } = useHUDStore();
@@ -73,12 +72,16 @@ export function Header() {
   return (
     <>
       <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-black/40 backdrop-blur-sm shrink-0">
-        <div className="flex items-center gap-3 w-64 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <Activity className="w-5 h-5" style={{ color: 'var(--t-primary)' }} />
-          <div className="flex flex-col">
-            <h1 className="font-bold text-sm tracking-wide leading-tight">Coaster HUD Studio</h1>
-            <ProjectInfoPopover />
-          </div>
+          <h1 className="text-base font-semibold tracking-tight text-white flex items-center">
+            Coaster HUD Studio
+            {projectName && (
+              <span className="ml-3 px-2 py-0.5 rounded-full bg-white/10 text-xs font-medium text-white/70">
+                {projectName}
+              </span>
+            )}
+          </h1>
         </div>
 
         {/* Middle: Step Navigation Ribbon */}
@@ -87,7 +90,7 @@ export function Header() {
         </div>
 
         {/* Right side: File ops & actions */}
-        <div className="flex items-center justify-end gap-2 shrink-0 border-l border-white/10 px-4" style={{ width: sidebarWidth }}>
+        <div className="flex items-center justify-end gap-2 shrink-0 border-l border-white/10 pl-4">
           <Button
             variant="outline"
             size="sm"
@@ -167,9 +170,6 @@ export function Header() {
           </Button>
           
           <div className="w-px h-4 bg-white/20 mx-1" />
-          
-          {/* Project info popover */}
-          <ProjectInfoPopover />
           <Button
             variant="ghost"
             size="sm"

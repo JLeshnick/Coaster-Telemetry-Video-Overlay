@@ -8,7 +8,6 @@ import { Header } from './Header';
 import { StatusBar } from './StatusBar';
 import { StartScreen } from '@/components/upload/StartScreen';
 import { UploadPanel } from '@/components/upload/UploadPanel';
-import { StepNav } from '@/components/layout/StepNav';
 import { VideoPlayer } from '@/components/player/VideoPlayer';
 import { PlaybackControls } from '@/components/player/PlaybackControls';
 import { SyncPanel } from '@/components/sync/SyncPanel';
@@ -62,75 +61,80 @@ export function AppShell() {
                 {(step === 'sync' || step === 'design' || step === 'export') && (
                   <div className="flex-1 flex overflow-hidden">
 
-                    {/* Center: Video, chart, track */}
-                    <div className="flex-1 flex flex-col overflow-hidden min-w-0" style={{ background: 'var(--t-bg)' }}>
-                      {/* Video + controls */}
-                      <div className="p-3 flex-1 overflow-hidden min-h-0 flex flex-col justify-center">
-                        <div className="max-w-4xl w-full mx-auto flex flex-col h-full justify-center">
-                          <VideoPlayer videoRef={videoRef} showHUD={step === 'design' || step === 'export'} interactive={step === 'design'} hudMode={step === 'sync' ? 'sync' : 'design'} />
-                          <PlaybackControls videoRef={videoRef} />
+                    {/* Center: scrollable column — video, chart, track */}
+                    <div className="flex-1 overflow-y-auto min-w-0" style={{ background: 'var(--t-bg)' }}>
+                      <div className="flex flex-col">
+                        {/* Video + controls */}
+                        <div className="p-3">
+                          <div className="max-w-4xl mx-auto">
+                            <VideoPlayer videoRef={videoRef} showHUD={step === 'design' || step === 'export'} interactive={step === 'design'} hudMode={step === 'sync' ? 'sync' : 'design'} />
+                            <PlaybackControls videoRef={videoRef} />
+                          </div>
                         </div>
+
+                        {/* Telemetry chart */}
+                        {isReady && (
+                          <div
+                            className="shrink-0 border-t border-white/10 bg-black/30 relative"
+                            style={{ height: isChartCollapsed ? 0 : CHART_HEIGHT_PX[chartHeight] + 36 }}
+                          >
+                            <button
+                              className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-black/60 hover:bg-black/80 border border-white/10 rounded-full text-[10px] text-white/50 hover:text-white/80 transition-colors z-30"
+                              onClick={() => setIsChartCollapsed(!isChartCollapsed)}
+                            >
+                              {isChartCollapsed ? 'Show Telemetry' : 'Hide Telemetry'}
+                            </button>
+
+                            {!isChartCollapsed && (
+                              <div className="px-3 py-2 w-full h-full">
+                                <Suspense fallback={<div className="flex items-center justify-center h-full text-white/30 text-sm">Loading chart…</div>}>
+                                  <TelemetryTimeline />
+                                </Suspense>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* 3D Track map */}
+                        {isReady && (
+                          <div className="shrink-0 border-t border-white/10">
+                            <button
+                              className="w-full flex items-center justify-between px-3 py-2 bg-black/20 hover:bg-black/30 transition-colors text-sm text-white/60 hover:text-white/90"
+                              onClick={() => setTrackOpen((o) => !o)}
+                            >
+                              <div className="flex items-center gap-2">
+                                <Map className="w-3.5 h-3.5" style={{ color: 'var(--t-secondary)' }} />
+                                <span>3D Track Map</span>
+                                {trackPoints.length > 0 && (
+                                  <span className="text-xs text-white/30">{trackPoints.length} GPS pts</span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {trackOpen && trackPoints.length > 0 && (
+                                  <button
+                                    className="text-xs text-white/40 hover:text-white/80 px-2 py-0.5 rounded border border-white/10 hover:border-white/30 transition-colors"
+                                    onClick={(e) => { e.stopPropagation(); setTrackModalOpen(true); }}
+                                  >
+                                    Expand ↗
+                                  </button>
+                                )}
+                                {trackOpen
+                                  ? <ChevronUp className="w-3.5 h-3.5" />
+                                  : <ChevronDown className="w-3.5 h-3.5" />}
+                              </div>
+                            </button>
+                            {trackOpen && (
+                              <div className="h-80 bg-black/40 px-2 pb-2">
+                                <TrackControls videoRef={videoRef} />
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-
-                      {/* Telemetry chart */}
-                      {isReady && (
-                        <div className="shrink-0 border-t border-white/10 bg-black/30 flex flex-col relative">
-                          <button
-                            className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-black/60 hover:bg-black/80 border border-white/10 rounded-full text-[10px] text-white/50 hover:text-white/80 transition-colors z-30"
-                            onClick={() => setIsChartCollapsed(!isChartCollapsed)}
-                          >
-                            {isChartCollapsed ? 'Show Telemetry' : 'Hide Telemetry'}
-                          </button>
-                          
-                          {!isChartCollapsed && (
-                            <div className="px-3 py-2 w-full">
-                              <Suspense fallback={<div className="flex items-center justify-center h-full text-white/30 text-sm">Loading chart…</div>}>
-                                <TelemetryTimeline />
-                              </Suspense>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* 3D Track map */}
-                      {isReady && !isChartCollapsed && (
-                        <div className="shrink-0 border-t border-white/10">
-                          <button
-                            className="w-full flex items-center justify-between px-3 py-2 bg-black/20 hover:bg-black/30 transition-colors text-sm text-white/60 hover:text-white/90"
-                            onClick={() => setTrackOpen((o) => !o)}
-                          >
-                            <div className="flex items-center gap-2">
-                              <Map className="w-3.5 h-3.5" style={{ color: 'var(--t-secondary)' }} />
-                              <span>3D Track Map</span>
-                              {trackPoints.length > 0 && (
-                                <span className="text-xs text-white/30">{trackPoints.length} GPS pts</span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {trackOpen && trackPoints.length > 0 && (
-                                <button
-                                  className="text-xs text-white/40 hover:text-white/80 px-2 py-0.5 rounded border border-white/10 hover:border-white/30 transition-colors"
-                                  onClick={(e) => { e.stopPropagation(); setTrackModalOpen(true); }}
-                                >
-                                  Expand ↗
-                                </button>
-                              )}
-                              {trackOpen
-                                ? <ChevronUp className="w-3.5 h-3.5" />
-                                : <ChevronDown className="w-3.5 h-3.5" />}
-                            </div>
-                          </button>
-                          {trackOpen && (
-                            <div className="h-64 bg-black/40 px-2 pb-2">
-                              <TrackControls videoRef={videoRef} />
-                            </div>
-                          )}
-                        </div>
-                      )}
                     </div>
 
                     {/* Resizer Handle */}
-                    <div 
+                    <div
                       className="w-1 cursor-col-resize hover:bg-[var(--t-primary)]/50 active:bg-[var(--t-primary)] transition-colors shrink-0 z-40 bg-white/5"
                       onPointerDown={(e) => {
                         e.preventDefault();
@@ -161,7 +165,7 @@ export function AppShell() {
                           </div>
                         </div>
                       )}
-                      
+
                       {step === 'design' && (
                         <div className="flex-1 flex flex-col overflow-hidden">
                           <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
@@ -172,7 +176,7 @@ export function AppShell() {
                           </div>
                         </div>
                       )}
-                      
+
                       {step === 'export' && (
                         <div className="flex-1 flex flex-col overflow-hidden">
                           <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
