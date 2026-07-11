@@ -11,6 +11,21 @@ interface Props {
   precision?: number;
   fontColor?: string;
   bgColor?: string;
+  opacity?: number;
+}
+
+function hexToRgba(hex: string | undefined, alpha: number | undefined): string | undefined {
+  if (!hex) return undefined;
+  if (!hex.startsWith('#')) return hex;
+  const a = alpha ?? 0.88;
+  let c = hex.substring(1);
+  if (c.length === 3) {
+    c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+  }
+  const r = parseInt(c.substring(0, 2), 16);
+  const g = parseInt(c.substring(2, 4), 16);
+  const b = parseInt(c.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
 const SIZES = {
@@ -34,7 +49,7 @@ function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg
   return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`;
 }
 
-export function CircularGauge({ value, label, unit, max, color, size = 'md', valueAnimation = 'smooth', precision = 1, fontColor, bgColor }: Props) {
+export function CircularGauge({ value, label, unit, max, color, size = 'md', valueAnimation = 'smooth', precision = 1, fontColor, bgColor, opacity }: Props) {
   const { r, sw, outer, fontSize, labelSize } = SIZES[size];
   const cx = outer / 2, cy = outer / 2;
 
@@ -47,13 +62,23 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md', val
   const displayVal = value !== null ? value.toFixed(precision) : '--';
   const isBouncy = valueAnimation === 'bouncy';
 
+  const isTransparent = opacity === 0;
+
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.3 }}
-      className="glass rounded-2xl flex flex-col items-center justify-center select-none"
-      style={{ width: outer, height: outer, background: bgColor }}
+      className={`${isTransparent ? '' : 'glass'} rounded-2xl flex flex-col items-center justify-center select-none`}
+      style={{ 
+        width: outer, 
+        height: outer, 
+        background: isTransparent ? 'transparent' : hexToRgba(bgColor, opacity),
+        border: isTransparent ? 'none' : undefined,
+        backdropFilter: isTransparent ? 'none' : undefined,
+        WebkitBackdropFilter: isTransparent ? 'none' : undefined,
+        boxShadow: isTransparent ? 'none' : undefined
+      }}
     >
       <svg width={outer} height={outer} style={{ position: 'absolute' }}>
         {/* Track */}

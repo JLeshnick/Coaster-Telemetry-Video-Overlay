@@ -10,6 +10,21 @@ interface Props {
   precision?: number;
   fontColor?: string;
   bgColor?: string;
+  opacity?: number;
+}
+
+function hexToRgba(hex: string | undefined, alpha: number | undefined): string | undefined {
+  if (!hex) return undefined;
+  if (!hex.startsWith('#')) return hex;
+  const a = alpha ?? 0.88;
+  let c = hex.substring(1);
+  if (c.length === 3) {
+    c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+  }
+  const r = parseInt(c.substring(0, 2), 16);
+  const g = parseInt(c.substring(2, 4), 16);
+  const b = parseInt(c.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
 const SIZES = {
@@ -18,17 +33,25 @@ const SIZES = {
   lg: { val: '2.2rem', label: '0.8rem' },
 };
 
-export function NumericReadout({ value, label, unit, color, size = 'md', valueAnimation = 'smooth', precision = 1, fontColor, bgColor }: Props) {
+export function NumericReadout({ value, label, unit, color, size = 'md', valueAnimation = 'smooth', precision = 1, fontColor, bgColor, opacity }: Props) {
   const { val: valSize, label: labelSize } = SIZES[size];
   const displayVal = value !== null ? value.toFixed(precision) : '--';
   const isBouncy = valueAnimation === 'bouncy';
+
+  const isTransparent = opacity === 0;
 
   return (
     <motion.div 
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="glass rounded-xl px-4 py-3 flex flex-col items-center gap-1 min-w-[5rem] shadow-lg border border-white/10"
-      style={{ boxShadow: `0 4px 16px ${color}20`, background: bgColor }}
+      className={`${isTransparent ? '' : 'glass'} rounded-xl px-4 py-3 flex flex-col items-center gap-1 min-w-[5rem] shadow-lg border border-white/10`}
+      style={{ 
+        boxShadow: isTransparent ? 'none' : `0 4px 16px ${color}20`, 
+        background: isTransparent ? 'transparent' : hexToRgba(bgColor, opacity),
+        border: isTransparent ? 'none' : undefined,
+        backdropFilter: isTransparent ? 'none' : undefined,
+        WebkitBackdropFilter: isTransparent ? 'none' : undefined
+      }}
     >
       {isBouncy ? (
         <motion.span 

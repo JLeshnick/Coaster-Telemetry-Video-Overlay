@@ -25,6 +25,20 @@ import { useProjectStore } from '@/stores/useProjectStore';
 
 /** Glass card — matches `.glass` CSS class:
  *  linear-gradient(135deg, rgba(255,255,255,0.05) → t-panel) + border */
+function hexToRgba(hex: string | undefined, alpha: number | undefined): string | undefined {
+  if (!hex) return undefined;
+  if (!hex.startsWith('#')) return hex;
+  const a = alpha ?? 0.88;
+  let c = hex.substring(1);
+  if (c.length === 3) {
+    c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+  }
+  const r = parseInt(c.substring(0, 2), 16);
+  const g = parseInt(c.substring(2, 4), 16);
+  const b = parseInt(c.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
 function drawCard(
   ctx: CanvasRenderingContext2D,
   x: number, y: number, w: number, h: number,
@@ -33,8 +47,11 @@ function drawCard(
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
   canvasH?: number,
-  bgColor?: string
+  bgColor?: string,
+  opacity?: number
 ) {
+  if (opacity === 0) return; // Fully transparent - skip card background and borders
+
   ctx.save();
 
   // Glassmorphism blur & saturation
@@ -53,14 +70,27 @@ function drawCard(
 
   // Glassmorphism gradient: matches `.glass` linear-gradient
   if (bgColor) {
-    ctx.fillStyle = bgColor;
+    ctx.fillStyle = hexToRgba(bgColor, opacity) || bgColor;
   } else {
     const grad = ctx.createLinearGradient(x, y, x + w, y + h); // 135 deg approx
     grad.addColorStop(0, 'rgba(255,255,255,0.05)');
     grad.addColorStop(1, 'rgba(10,10,20,0.88)');
     ctx.fillStyle = grad;
   }
+
+  // Draw drop shadow matching standard widget styles
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.37)';
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 8;
+
   ctx.fill();
+
+  // Reset shadow for borders and subsequent canvas operations
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
 
   // Border: 1px rgba(255,255,255,0.12) matches --t-border default
   ctx.strokeStyle = 'rgba(255,255,255,0.12)';
@@ -110,7 +140,8 @@ function drawCircularGauge(
   canvasW?: number,
   canvasH?: number,
   fontColor?: string,
-  bgColor?: string
+  bgColor?: string,
+  opacity?: number
 ) {
   const bucket = wW <= 88 ? 'sm' : wW <= 118 ? 'md' : 'lg';
   const { r: baseR, sw: baseSw, outer: baseOuter, valPx: baseVal, labelPx: baseLabel } = GAUGE_SIZES[bucket];
@@ -124,7 +155,7 @@ function drawCircularGauge(
   const cx = bx + wW / 2;
   const cy = by + wH / 2;
 
-  drawCard(ctx, bx, by, wW, wH, 16 * scale, color, backgroundSource, canvasW, canvasH, bgColor);
+  drawCard(ctx, bx, by, wW, wH, 16 * scale, color, backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   ctx.save();
   ctx.lineCap = 'round';
@@ -191,7 +222,8 @@ function drawNumericReadout(
   canvasW?: number,
   canvasH?: number,
   fontColor?: string,
-  bgColor?: string
+  bgColor?: string,
+  opacity?: number
 ) {
   const bucket = wW <= 88 ? 'sm' : wW <= 108 ? 'md' : 'lg';
   const { valPx: baseVal, labPx: baseLab, outer } = READOUT_SIZES[bucket];
@@ -199,7 +231,7 @@ function drawNumericReadout(
   const valPx  = baseVal * scale;
   const labPx  = baseLab * scale;
 
-  drawCard(ctx, bx, by, wW, wH, 12 * scale, color, backgroundSource, canvasW, canvasH, bgColor);
+  drawCard(ctx, bx, by, wW, wH, 12 * scale, color, backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   const cx      = bx + wW / 2;
   const displayVal = value !== null ? value.toFixed(precision) : '--';
@@ -732,9 +764,10 @@ function drawLabelCard(
   canvasW?: number,
   canvasH?: number,
   fontColor?: string,
-  bgColor?: string
+  bgColor?: string,
+  opacity?: number
 ) {
-  drawCard(ctx, bx, by, wW, wH, 14, color, backgroundSource, canvasW, canvasH, bgColor);
+  drawCard(ctx, bx, by, wW, wH, 14, color, backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   const scale  = wW / 240;
   const mainPx = 18 * scale;
@@ -1219,9 +1252,9 @@ export function drawHUD(
     } else if (w.type === 'track-map') {
       drawTrackMapOverlay(ctx, trackPoints, telemetryTime, bx, by, wW, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'gauge') {
-      drawCircularGauge(ctx, bx, by, wW, wH, value, def.label, def.unit, resolvedMax, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor);
+      drawCircularGauge(ctx, bx, by, wW, wH, value, def.label, def.unit, resolvedMax, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
     } else if (w.type === 'readout') {
-      drawNumericReadout(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor);
+      drawNumericReadout(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
     } else if (w.type === 'speed-bar') {
       drawSpeedBar(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, resolvedMax, precision, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'friction-circle') {
@@ -1237,7 +1270,7 @@ export function drawHUD(
         .map(f => (f[w.metric as keyof TelemetryFrame] as number | null) ?? null);
       drawMiniSparkline(ctx, bx, by, wW, wH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'label-card') {
-      drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor);
+      drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
     } else if (w.type === 'timestamp-card') {
       const projectStore = useProjectStore.getState();
       const baseDate = projectStore.videoMetadata?.recordDate || null;
@@ -1249,7 +1282,7 @@ export function drawHUD(
         w.timestampType ?? 'dynamic',
         w.timestampTimezone ?? 'local'
       );
-      drawLabelCard(ctx, bx, by, wW, wH, formattedDate, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor);
+      drawLabelCard(ctx, bx, by, wW, wH, formattedDate, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
     } else if (w.type === 'timer') {
       drawRideTimer(ctx, bx, by, wW, wH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'compass-rose') {

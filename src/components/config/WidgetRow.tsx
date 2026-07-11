@@ -213,43 +213,133 @@ export function WidgetRow({ widget: w, layoutMode, index, total }: WidgetRowProp
         )}
       </div>
 
-      {/* Widget Custom Colors Row */}
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center pt-2 border-t border-white/5 text-left" onClick={(e) => e.stopPropagation()}>
-        <span className="text-[10px] text-white/40 uppercase tracking-wider font-semibold">Custom Style</span>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-white/60">Accent:</span>
-          <label className="relative w-4.5 h-4.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform" style={{ background: w.color }} title="Accent Color">
-            <input
-              type="color"
-              value={w.color}
-              onChange={(e) => updateWidget(w.id, { color: e.target.value })}
-              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-            />
-          </label>
+      {/* Widget Custom Colors tuning panel (shows when selected) */}
+      {selected && (
+        <div className="pt-3.5 border-t border-white/10 space-y-3 text-left font-sans" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-white/45 uppercase tracking-wider font-bold">Widget Theme Tuning</span>
+            <button
+              onClick={() => updateWidget(w.id, {
+                color: def.defaultColor,
+                fontColor: '#ffffff',
+                bgColor: '#0a0a14',
+                opacity: 0.88
+              })}
+              className="text-[10px] text-[var(--t-primary)] hover:underline cursor-pointer"
+            >
+              Reset to Defaults
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            {/* Accent Color */}
+            <div className="space-y-1">
+              <span className="text-[10px] text-white/50 block">Accent</span>
+              <div className="flex items-center gap-1.5">
+                <label className="relative w-5 h-5 rounded border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm">
+                  <span className="absolute inset-0" style={{ background: w.color }} />
+                  <input
+                    type="color"
+                    value={w.color}
+                    onChange={(e) => updateWidget(w.id, { color: e.target.value })}
+                    className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                  />
+                </label>
+                <input
+                  type="text"
+                  maxLength={7}
+                  className="w-full h-6 bg-white/5 border border-white/15 rounded px-1.5 text-[10px] text-white font-mono uppercase focus:outline-none focus:border-white/30"
+                  value={w.color}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val.startsWith('#')) {
+                      updateWidget(w.id, { color: val });
+                    }
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Font Color */}
+            <div className="space-y-1">
+              <span className="text-[10px] text-white/50 block">Font</span>
+              <div className="flex items-center gap-1.5">
+                <label className="relative w-5 h-5 rounded border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm">
+                  <span className="absolute inset-0" style={{ background: w.fontColor ?? '#ffffff' }} />
+                  <input
+                    type="color"
+                    value={w.fontColor ?? '#ffffff'}
+                    onChange={(e) => updateWidget(w.id, { fontColor: e.target.value })}
+                    className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                  />
+                </label>
+                <input
+                  type="text"
+                  maxLength={7}
+                  className="w-full h-6 bg-white/5 border border-white/15 rounded px-1.5 text-[10px] text-white font-mono uppercase focus:outline-none focus:border-white/30"
+                  value={w.fontColor ?? '#ffffff'}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val.startsWith('#')) {
+                      updateWidget(w.id, { fontColor: val });
+                    }
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Background Color */}
+            <div className="space-y-1">
+              <span className="text-[10px] text-white/50 block">Background</span>
+              <div className="flex items-center gap-1.5">
+                <label className="relative w-5 h-5 rounded border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm">
+                  <span className="absolute inset-0" style={{ background: w.bgColor ?? '#0a0a14' }} />
+                  <input
+                    type="color"
+                    value={w.bgColor ?? '#0a0a14'}
+                    onChange={(e) => updateWidget(w.id, { bgColor: e.target.value })}
+                    className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                  />
+                </label>
+                <input
+                  type="text"
+                  maxLength={7}
+                  className="w-full h-6 bg-white/5 border border-white/15 rounded px-1.5 text-[10px] text-white font-mono uppercase focus:outline-none focus:border-white/30"
+                  value={w.bgColor ?? '#0a0a14'}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val.startsWith('#')) {
+                      updateWidget(w.id, { bgColor: val });
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Transparency Slider */}
+          <div className="space-y-1">
+            <div className="flex justify-between text-[10px] text-white/55">
+              <span>Backplate Opacity</span>
+              <span className="font-mono font-bold">{Math.round((w.opacity ?? 0.88) * 100)}%</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="2"
+                className="w-full accent-[var(--t-primary)] h-1 rounded-lg cursor-pointer bg-white/10"
+                value={Math.round((w.opacity ?? 0.88) * 100)}
+                onChange={(e) => updateWidget(w.id, { opacity: Number(e.target.value) / 100 })}
+              />
+              <span className="text-[9px] text-white/40 font-mono w-8 text-right">
+                {(w.opacity ?? 0.88).toFixed(2)}
+              </span>
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-white/60">Font:</span>
-          <label className="relative w-4.5 h-4.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform" style={{ background: w.fontColor ?? '#ffffff' }} title="Font Color">
-            <input
-              type="color"
-              value={w.fontColor ?? '#ffffff'}
-              onChange={(e) => updateWidget(w.id, { fontColor: e.target.value })}
-              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-            />
-          </label>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-white/60">BG:</span>
-          <label className="relative w-4.5 h-4.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform" style={{ background: w.bgColor ?? 'rgba(10, 10, 20, 0.88)' }} title="Background Color">
-            <input
-              type="color"
-              value={w.bgColor && w.bgColor.startsWith('#') ? w.bgColor : '#0a0a14'}
-              onChange={(e) => updateWidget(w.id, { bgColor: e.target.value })}
-              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-            />
-          </label>
-        </div>
-      </div>
+      )}
 
       {w.type === 'plot' && (
         <div className="flex flex-col gap-1 pt-2 border-t border-white/5">

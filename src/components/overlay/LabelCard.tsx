@@ -7,6 +7,21 @@ interface Props {
   size?: 'sm' | 'md' | 'lg';
   fontColor?: string;
   bgColor?: string;
+  opacity?: number;
+}
+
+function hexToRgba(hex: string | undefined, alpha: number | undefined): string | undefined {
+  if (!hex) return undefined;
+  if (!hex.startsWith('#')) return hex;
+  const a = alpha ?? 0.88;
+  let c = hex.substring(1);
+  if (c.length === 3) {
+    c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+  }
+  const r = parseInt(c.substring(0, 2), 16);
+  const g = parseInt(c.substring(2, 4), 16);
+  const b = parseInt(c.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
 const SIZES = {
@@ -15,20 +30,25 @@ const SIZES = {
   lg: { main: '1.55rem', sub: '0.8rem',  px: '1.25rem', py: '0.75rem' },
 };
 
-export function LabelCard({ text, subtext, color, size = 'md', fontColor, bgColor }: Props) {
+export function LabelCard({ text, subtext, color, size = 'md', fontColor, bgColor, opacity }: Props) {
   const sz = SIZES[size];
   const displayText = text || 'Custom Label';
+
+  const isTransparent = opacity === 0;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="glass rounded-xl flex flex-col items-center justify-center shadow-lg border border-white/10 text-center"
+      className={`${isTransparent ? '' : 'glass'} rounded-xl flex flex-col items-center justify-center shadow-lg border border-white/10 text-center`}
       style={{
         padding: `${sz.py} ${sz.px}`,
-        boxShadow: `0 4px 20px ${color}25`,
-        borderColor: `${color}30`,
-        background: bgColor,
+        boxShadow: isTransparent ? 'none' : `0 4px 20px ${color}25`,
+        borderColor: isTransparent ? 'transparent' : `${color}30`,
+        border: isTransparent ? 'none' : undefined,
+        backdropFilter: isTransparent ? 'none' : undefined,
+        WebkitBackdropFilter: isTransparent ? 'none' : undefined,
+        background: isTransparent ? 'transparent' : hexToRgba(bgColor, opacity),
       }}
     >
       <span
