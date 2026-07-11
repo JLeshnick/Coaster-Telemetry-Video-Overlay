@@ -217,7 +217,7 @@ export function AppShell() {
                       </div>
 
                       {/* Center: pill toggle — absolutely centered in the bar */}
-                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
                         <button
                           className="pointer-events-auto flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[var(--t-bg-alt)] border border-[var(--t-border)] text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)] transition-all select-none cursor-pointer"
                           onClick={() => setIsChartCollapsed(!isChartCollapsed)}
