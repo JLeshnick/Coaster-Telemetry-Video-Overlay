@@ -133,11 +133,10 @@ export function TelemetryTimeline() {
   return (
     <div className="flex flex-row gap-4 h-full select-none pt-6 pl-2">
       {/* Chart */}
-      <div className="flex-1 min-w-0 relative">
+      <div className="flex-1 min-w-0 relative h-full">
         <div
           ref={containerRef}
-          className="min-h-0 select-none relative"
-          style={{ height: heightPx }}
+          className="min-h-0 select-none relative h-full"
         >
         {chartData.length > 0 && (
           <div className="absolute inset-0 pointer-events-none z-20" style={{ left: 45, right: 15 }}>

@@ -10,13 +10,13 @@ import { HUDInteractionLayer } from '@/components/overlay/HUDInteractionLayer';
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   showHUD?: boolean;
-  /** Enable widget selection/drag/resize (design step only). */
   interactive?: boolean;
-  /** 'sync' shows the minimal alignment overlay; 'design' shows the full HUD. */
   hudMode?: 'sync' | 'design';
+  /** When provided, caps the video element height so it can fill a flex container */
+  maxVideoHeight?: number;
 }
 
-export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hudMode = 'design' }: Props) {
+export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hudMode = 'design', maxVideoHeight }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
   const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
   const { canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode, splitScreen } = useHUDStore();
@@ -113,22 +113,25 @@ export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hud
       videoStyle = { left: 0, top: 0, width: '100%', height: '100%' };
     }
   } else {
-    videoStyle = { maxHeight: '62vh' };
-    videoClass = "block max-w-full relative z-10";
+    videoStyle = { maxHeight: '100%', maxWidth: '100%' };
+    videoClass = "block relative z-10";
   }
 
   return (
-    <div className="flex justify-center w-full">
+    <div className="flex items-center justify-center w-full h-full min-h-0 relative">
       <div 
-        className="relative bg-black rounded-xl overflow-hidden shadow-2xl transition-all duration-300"
+        className="relative bg-black rounded-xl overflow-hidden shadow-2xl transition-all duration-300 flex items-center justify-center"
         style={forceCanvasLayout ? {
           aspectRatio: `${canvasWidth} / ${canvasHeight}`,
-          maxHeight: '62vh',
-          height: '62vh',
+          maxHeight: '100%',
+          maxWidth: '100%',
+          width: 'auto',
+          height: 'auto',
           backgroundColor: canvasBgColor || 'transparent',
-          width: 'auto'
         } : {
-          display: 'inline-block'
+          display: 'inline-block',
+          maxHeight: '100%',
+          maxWidth: '100%',
         }}
       >
         {forceCanvasLayout && marginFillMode === 'blur' && (
@@ -162,3 +165,4 @@ export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hud
     </div>
   );
 }
+
