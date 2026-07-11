@@ -214,7 +214,7 @@ export function ExportPanel({ videoRef }: Props) {
 
       {/* Full-Screen Blurring Exporting Overlay */}
       {status !== 'idle' && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#080810]/80 backdrop-blur-xl animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center export-backdrop backdrop-blur-xl animate-in fade-in duration-300">
           <div className="w-full max-w-lg glass rounded-2xl p-6 border border-white/10 shadow-2xl mx-4 space-y-6 text-center relative overflow-hidden">
             
             {/* Header / Icon */}

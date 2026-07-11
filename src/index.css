@@ -456,8 +456,11 @@
     background-color: var(--t-slider-thumb) !important;
     border-color: var(--t-slider-thumb) !important;
   }
-  [data-slot="slider-range"] {
+  [data-slot="slider-track"] {
     background-color: var(--t-slider-track) !important;
+  }
+  [data-slot="slider-range"] {
+    background-color: var(--t-slider-thumb) !important;
   }
 
   .glass {
@@ -539,6 +542,14 @@
   .recharts-wrapper *:focus-visible {
     outline: none !important;
     box-shadow: none !important;
+  }
+
+  /* Export Overlay Backdrop styling */
+  .export-backdrop {
+    background-color: rgba(8, 8, 16, 0.8) !important;
+  }
+  [data-theme="light"] .export-backdrop {
+    background-color: rgba(241, 245, 249, 0.8) !important;
   }
 }
 
