@@ -53,6 +53,14 @@ const PRESET_THEMES: ThemePreset[] = [
     fontColor: '#f1f5f9',
     bgColor: '#090d16',
     opacity: 0.80
+  },
+  {
+    id: 'clean-light',
+    name: 'Clean Light',
+    color: '#0284c7',
+    fontColor: '#0f172a',
+    bgColor: '#ffffff',
+    opacity: 0.65
   }
 ];
 
