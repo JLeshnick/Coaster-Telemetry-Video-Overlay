@@ -6,40 +6,55 @@ async function getPreviousTag() {
   const repo = 'JLeshnick/Coaster-Telemetry-Video-Overlay';
   const url = `https://api.github.com/repos/${repo}/releases`;
   
+  console.log(`[Release Notes] Fetching releases from GitHub API: ${url}`);
   try {
     const headers = {
       'User-Agent': 'release-notes-generator'
     };
     if (process.env.GITHUB_TOKEN) {
+      console.log('[Release Notes] GITHUB_TOKEN is present in env.');
       headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
+    } else {
+      console.log('[Release Notes] WARNING: GITHUB_TOKEN is NOT present in env.');
     }
     const response = await fetch(url, { headers });
+    console.log(`[Release Notes] GitHub API response status: ${response.status}`);
     if (response.ok) {
       const releases = await response.json();
+      console.log(`[Release Notes] Retrieved ${releases.length} releases from GitHub API.`);
+      
       // Find the latest release that was successfully published and is not a fallback/empty release
-      const latestGoodRelease = releases.find(r => 
-        !r.draft && 
-        !r.prerelease && 
-        r.body && 
-        !r.body.includes('Initial release reference')
-      );
+      const latestGoodRelease = releases.find(r => {
+        const isDraft = r.draft;
+        const isPrerelease = r.prerelease;
+        const hasBody = !!r.body;
+        const isFallback = r.body && r.body.includes('Initial release reference');
+        console.log(`[Release Notes] Checking release ${r.tag_name}: draft=${isDraft}, prerelease=${isPrerelease}, hasBody=${hasBody}, isFallback=${isFallback}`);
+        return !isDraft && !isPrerelease && hasBody && !isFallback;
+      });
+      
       if (latestGoodRelease) {
-        console.log(`Found latest successfully published release tag on GitHub: ${latestGoodRelease.tag_name}`);
+        console.log(`[Release Notes] Selected tag: ${latestGoodRelease.tag_name}`);
         return latestGoodRelease.tag_name;
+      } else {
+        console.log('[Release Notes] No previously published good release found in the API list.');
       }
     } else {
-      console.log(`GitHub API returned status ${response.status}. Falling back to git describe.`);
+      const errText = await response.text().catch(() => 'No response body');
+      console.log(`[Release Notes] GitHub API failed: ${response.status} - ${errText}`);
     }
   } catch (err) {
-    console.log('Failed to fetch releases from GitHub API, falling back to git describe:', err.message);
+    console.log('[Release Notes] Failed to fetch releases from GitHub API, falling back to git describe:', err.message);
   }
 
   try {
     // Fallback: Finds the closest tag before HEAD
+    console.log('[Release Notes] Running git describe to find previous tag...');
     const tag = execSync('git describe --tags --abbrev=0 HEAD^', { encoding: 'utf8' }).trim();
+    console.log(`[Release Notes] Git describe returned tag: ${tag}`);
     return tag;
   } catch (err) {
-    console.log('No previous tag found via git describe:', err.message);
+    console.log('[Release Notes] No previous tag found via git describe:', err.message);
     return null;
   }
 }
@@ -47,6 +62,7 @@ async function getPreviousTag() {
 function getCommitLogs(prevTag) {
   try {
     const range = prevTag ? `${prevTag}..HEAD` : 'HEAD~10..HEAD'; // Fallback to last 10 commits if no previous tag
+    console.log(`[Release Notes] Fetching commit logs for range: ${range}`);
     const logOutput = execSync(`git log ${range} --pretty=format:"%s%n%b%n---COMMIT---"`, { encoding: 'utf8' });
     
     const rawCommits = logOutput
@@ -54,6 +70,7 @@ function getCommitLogs(prevTag) {
       .map(c => c.trim())
       .filter(Boolean);
       
+    console.log(`[Release Notes] Raw git log returned ${rawCommits.length} commits.`);
     return rawCommits.map(c => {
       const lines = c.split('\n');
       const subject = lines[0];
@@ -61,14 +78,16 @@ function getCommitLogs(prevTag) {
       return { subject, body };
     });
   } catch (err) {
-    console.error('Error getting commit logs:', err.message);
+    console.error('[Release Notes] Error getting commit logs:', err.message);
     return [];
   }
 }
 
 async function generateReleaseNotes() {
   const prevTag = await getPreviousTag();
+  console.log(`[Release Notes] Final resolved previous tag: ${prevTag}`);
   const commits = getCommitLogs(prevTag);
+  console.log(`[Release Notes] Commits to process: ${commits.length}`);
   
   const features = [];
   const fixes = [];
@@ -79,23 +98,27 @@ async function generateReleaseNotes() {
   commits.forEach(({ subject, body }) => {
     // Skip version bump commits to keep release notes clean
     if (subject.startsWith('chore: bump version to')) {
+      console.log(`[Release Notes] Skipping version bump commit: ${subject}`);
       return;
     }
 
     const isBreaking = subject.includes('!') || body.includes('BREAKING CHANGE');
-    
     const formattedCommit = `- ${subject}`;
     
     if (isBreaking) {
+      console.log(`[Release Notes] Categorized as BREAKING: ${subject}`);
       breaking.push(formattedCommit);
     } else if (subject.match(/^feat(\(.*\))?:/i)) {
+      console.log(`[Release Notes] Categorized as FEATURE: ${subject}`);
       features.push(formattedCommit);
     } else if (subject.match(/^fix(\(.*\))?:/i)) {
+      console.log(`[Release Notes] Categorized as FIX: ${subject}`);
       fixes.push(formattedCommit);
     } else if (subject.match(/^perf(\(.*\))?:/i)) {
+      console.log(`[Release Notes] Categorized as PERF: ${subject}`);
       perf.push(formattedCommit);
     } else {
-      // Group chores, refactors, docs, etc. under maintenance
+      console.log(`[Release Notes] Categorized as MAINTENANCE: ${subject}`);
       maintenance.push(formattedCommit);
     }
   });
@@ -154,6 +177,7 @@ async function generateReleaseNotes() {
   }
   
   if (!hasUpdates) {
+    console.log('[Release Notes] No updates categorized. Falling back to default message.');
     md += `- Initial release reference and automated packaging setup.\n\n`;
   }
   
@@ -176,7 +200,7 @@ async function generateReleaseNotes() {
   md += `*Note: The desktop app includes automatic background updates on startup using electron-updater. Please keep the update metadata files (.yml and .blockmap) uploaded to ensure auto-update continues to work smoothly.*`;
   
   fs.writeFileSync('release_notes.md', md);
-  console.log('Successfully generated release_notes.md');
+  console.log('[Release Notes] Successfully generated release_notes.md');
 }
 
 generateReleaseNotes().catch(err => {
