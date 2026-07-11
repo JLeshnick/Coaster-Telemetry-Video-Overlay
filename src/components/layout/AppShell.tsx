@@ -36,12 +36,28 @@ export function AppShell() {
   const {
     step, isChartCollapsed, sidebarWidth,
     dataPanelHeight, setIsChartCollapsed, setSidebarWidth, setDataPanelHeight,
+    showTrimOverlay, setShowTrimOverlay
   } = useUIStore();
 
   const isReady = useTelemetryStore((s) => s.isReady);
   const trackPoints = useTelemetryStore((s) => s.trackPoints);
   const [dataPanelTab, setDataPanelTab] = useState<DataPanelTab>('telemetry');
   const [expandedView, setExpandedView] = useState<'telemetry' | 'track' | null>(null);
+  const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('right');
+
+  const handleTabChange = (tab: DataPanelTab) => {
+    if (tab !== dataPanelTab) {
+      setSlideDirection(tab === 'track' ? 'right' : 'left');
+      setDataPanelTab(tab);
+    }
+  };
+
+  const handleExpandedViewChange = (view: 'telemetry' | 'track') => {
+    if (view !== expandedView) {
+      setSlideDirection(view === 'track' ? 'right' : 'left');
+      setExpandedView(view);
+    }
+  };
 
   // Initialize CSS variable for data panel height
   useEffect(() => {
@@ -162,22 +178,22 @@ export function AppShell() {
                         {!isChartCollapsed && (
                           <div className="flex items-center bg-[var(--t-bg-alt)] rounded-full p-0.5 border border-[var(--t-border)] gap-0.5 w-fit">
                             <button
-                              onClick={() => setDataPanelTab('telemetry')}
-                              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all border ${
+                              onClick={() => handleTabChange('telemetry')}
+                              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all border cursor-pointer ${
                                 dataPanelTab === 'telemetry'
                                   ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
-                                  : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)]'
+                                  : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)]'
                               }`}
                             >
                               <BarChart2 className="w-3 h-3" />
                               Telemetry
                             </button>
                             <button
-                              onClick={() => setDataPanelTab('track')}
-                              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all border ${
+                              onClick={() => handleTabChange('track')}
+                              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all border cursor-pointer ${
                                 dataPanelTab === 'track'
                                   ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
-                                  : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)]'
+                                  : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)]'
                               }`}
                             >
                               <Map className="w-3 h-3" />
@@ -190,7 +206,7 @@ export function AppShell() {
                       {/* Center: pill toggle — absolutely centered in the bar */}
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                         <button
-                          className="pointer-events-auto flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[var(--t-bg-alt)] border border-[var(--t-border)] text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)] transition-all select-none"
+                          className="pointer-events-auto flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[var(--t-bg-alt)] border border-[var(--t-border)] text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)] transition-all select-none cursor-pointer"
                           onClick={() => setIsChartCollapsed(!isChartCollapsed)}
                         >
                           {isChartCollapsed ? '▲ Show Data' : '▼ Hide Data'}
@@ -198,7 +214,19 @@ export function AppShell() {
                       </div>
 
                       {/* Right: expand button for active tab */}
-                      <div className="flex-1 flex justify-end z-10">
+                      <div className="flex-1 flex justify-end items-center z-10 gap-2">
+                        {!isChartCollapsed && dataPanelTab === 'telemetry' && trackPoints.length > 0 && (
+                          <button
+                            className={`text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                              showTrimOverlay 
+                                ? 'border-[var(--t-primary)]/35 text-[var(--t-primary)] bg-[var(--t-primary)]/10 hover:bg-[var(--t-primary)]/20' 
+                                : 'border-[var(--t-border)] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)]'
+                            }`}
+                            onClick={() => setShowTrimOverlay(!showTrimOverlay)}
+                          >
+                            {showTrimOverlay ? 'Hide Trim Blur' : 'Show Trim Blur'}
+                          </button>
+                        )}
                         {!isChartCollapsed && trackPoints.length > 0 && (
                           <button
                             className="text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] px-2 py-0.5 rounded border border-[var(--t-border)] hover:bg-[var(--t-btn-hover)] transition-colors cursor-pointer"
@@ -215,7 +243,7 @@ export function AppShell() {
                       className="chart-collapse overflow-hidden relative shrink-0"
                       style={{ height: isChartCollapsed ? 0 : 'var(--data-panel-height, 200px)' }}
                     >
-                      <div key={dataPanelTab} className="w-full h-full animate-slide-in-right">
+                      <div key={dataPanelTab} className={`w-full h-full ${slideDirection === 'right' ? 'animate-slide-in-right' : 'animate-slide-in-left'}`}>
                         {dataPanelTab === 'telemetry' ? (
                           <div className="px-3 py-2 w-full h-full">
                             <Suspense fallback={<div className="flex items-center justify-center h-full text-white/30 text-sm">Loading chart…</div>}>
@@ -308,38 +336,67 @@ export function AppShell() {
             showCloseButton={false}
           >
             <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-[var(--t-border)] shrink-0 sm:text-left">
-              <DialogTitle className="flex items-center gap-2 text-[var(--t-text)] font-semibold text-base">
-                {expandedView === 'track' ? (
-                  <>
-                    <Map className="w-4 h-4 text-[var(--t-secondary)]" />
-                    <span>3D Track Map</span>
-                    {trackPoints.length > 0 && (
-                      <span className="text-xs text-[var(--t-text-muted)] font-normal ml-1">({trackPoints.length} GPS points)</span>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <BarChart2 className="w-4 h-4 text-[var(--t-primary)]" />
-                    <span>Telemetry Traces</span>
-                  </>
+              <div className="flex items-center gap-4 z-10">
+                <DialogTitle className="flex items-center gap-2 text-[var(--t-text)] font-semibold text-sm">
+                  <span>Expanded View:</span>
+                </DialogTitle>
+                <div className="flex items-center bg-[var(--t-bg-alt)] rounded-full p-0.5 border border-[var(--t-border)] gap-0.5 w-fit">
+                  <button
+                    onClick={() => handleExpandedViewChange('telemetry')}
+                    className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all border cursor-pointer ${
+                      expandedView === 'telemetry'
+                        ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
+                        : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)]'
+                    }`}
+                  >
+                    <BarChart2 className="w-3 h-3" />
+                    Telemetry
+                  </button>
+                  <button
+                    onClick={() => handleExpandedViewChange('track')}
+                    className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all border cursor-pointer ${
+                      expandedView === 'track'
+                        ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
+                        : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)]'
+                    }`}
+                  >
+                    <Map className="w-3 h-3" />
+                    Track Map
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 z-10">
+                {expandedView === 'telemetry' && (
+                  <button
+                    className={`text-[10px] px-2 py-1 rounded border transition-colors cursor-pointer ${
+                      showTrimOverlay 
+                        ? 'border-[var(--t-primary)]/35 text-[var(--t-primary)] bg-[var(--t-primary)]/10 hover:bg-[var(--t-primary)]/20' 
+                        : 'border-[var(--t-border)] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)]'
+                    }`}
+                    onClick={() => setShowTrimOverlay(!showTrimOverlay)}
+                  >
+                    {showTrimOverlay ? 'Hide Trim Blur' : 'Show Trim Blur'}
+                  </button>
                 )}
-              </DialogTitle>
-              <Button
-                variant="ghost" size="sm"
-                className="text-[var(--t-text-muted)] hover:text-[var(--t-text)] gap-1 h-8 px-2 cursor-pointer"
-                onClick={() => setExpandedView(null)}
-              >
-                <X className="w-4 h-4" /> Close
-              </Button>
+                <Button
+                  variant="ghost" size="sm"
+                  className="text-[var(--t-text-muted)] hover:text-[var(--t-text)] gap-1 h-8 px-2 cursor-pointer border border-transparent hover:border-[var(--t-border)]"
+                  onClick={() => setExpandedView(null)}
+                >
+                  <X className="w-4 h-4" /> Close
+                </Button>
+              </div>
             </DialogHeader>
-            <div className="flex-1 min-h-0 p-4 bg-[var(--t-bg)]">
-              {expandedView === 'track' ? (
-                <TrackControls fullHeight videoRef={videoRef} />
-              ) : (
-                <Suspense fallback={<div className="flex items-center justify-center h-full text-[var(--t-text-muted)] text-sm">Loading chart…</div>}>
-                  <TelemetryTimeline />
-                </Suspense>
-              )}
+            <div className="flex-1 min-h-0 bg-[var(--t-bg)] relative">
+              <div key={expandedView} className={`w-full h-full p-4 ${slideDirection === 'right' ? 'animate-slide-in-right' : 'animate-slide-in-left'}`}>
+                {expandedView === 'track' ? (
+                  <TrackControls fullHeight videoRef={videoRef} />
+                ) : (
+                  <Suspense fallback={<div className="flex items-center justify-center h-full text-[var(--t-text-muted)] text-sm">Loading chart…</div>}>
+                    <TelemetryTimeline />
+                  </Suspense>
+                )}
+              </div>
             </div>
           </DialogContent>
         </Dialog>

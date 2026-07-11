@@ -62,7 +62,7 @@ export function TelemetryTimeline() {
   const chartData = useTelemetryStore((s) => s.chartData);
   const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
   const { currentTime, syncOffset, setCurrentTime, trimStart, trimEnd, duration, isScrubbing } = usePlaybackStore();
-  const { chartHeight, setChartHeight } = useUIStore();
+  const { chartHeight, setChartHeight, showTrimOverlay } = useUIStore();
   const [visible, setVisible] = useState<Set<MetricKey>>(new Set(DEFAULT_VISIBLE));
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -140,7 +140,7 @@ export function TelemetryTimeline() {
         {chartData.length > 0 && (
           <div className="absolute inset-0 pointer-events-none z-20" style={{ left: 45, right: 15 }}>
             {/* Trim Start Mask */}
-            {trimStartPct > 0 && (
+            {showTrimOverlay && trimStartPct > 0 && (
               <div 
                 className="absolute top-0 bottom-0 left-0 bg-white/5 backdrop-blur-[2px] border-r border-red-500" 
                 style={{ width: `${trimStartPct * 100}%` }} 
@@ -148,7 +148,7 @@ export function TelemetryTimeline() {
             )}
             
             {/* Trim End Mask */}
-            {trimEndPct < 1 && (
+            {showTrimOverlay && trimEndPct < 1 && (
               <div 
                 className="absolute top-0 bottom-0 border-l border-red-500 bg-white/5 backdrop-blur-[2px]" 
                 style={{ right: -15, width: `calc(${(1 - trimEndPct) * 100}% + 15px)` }} 
