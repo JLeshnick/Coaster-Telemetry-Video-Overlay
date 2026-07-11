@@ -1,4 +1,4 @@
-import { beforeEach, vi } from 'vitest';
+import { vi } from 'vitest';
 
 // Mock localStorage globally for tests, preventing Node 22's experimental localStorage from throwing errors in jsdom
 const localStorageMock = (() => {

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Palette, Save, Trash2, RotateCcw } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Save, Trash2, RotateCcw } from 'lucide-react';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { Button } from '@/components/ui/button';
 import { METRICS } from '@/lib/constants';

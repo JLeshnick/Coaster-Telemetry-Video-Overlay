@@ -19,7 +19,6 @@ const TelemetryTimeline = lazy(() => import('@/components/charts/TelemetryTimeli
 const ExportPanel = lazy(() => import('@/components/config/ExportPanel').then(m => ({ default: m.ExportPanel })));
 
 import { useUIStore } from '@/stores/useUIStore';
-import type { WorkflowStep } from '@/lib/types';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 

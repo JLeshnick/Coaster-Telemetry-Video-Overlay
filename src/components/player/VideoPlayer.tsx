@@ -16,7 +16,7 @@ interface Props {
   maxVideoHeight?: number;
 }
 
-export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hudMode = 'design', maxVideoHeight }: Props) {
+export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hudMode = 'design' }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
   const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
   const videoAspectRatio = usePlaybackStore((s) => s.videoAspectRatio);
