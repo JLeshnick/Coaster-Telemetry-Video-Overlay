@@ -61,7 +61,7 @@ const HEIGHT_LABELS: Record<ChartHeight, string> = { sm: 'S', md: 'M', lg: 'L', 
 export function TelemetryTimeline() {
   const chartData = useTelemetryStore((s) => s.chartData);
   const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
-  const { currentTime, syncOffset, setCurrentTime } = usePlaybackStore();
+  const { currentTime, syncOffset, setCurrentTime, trimStart, trimEnd, duration } = usePlaybackStore();
   const { chartHeight, setChartHeight } = useUIStore();
   const [visible, setVisible] = useState<Set<MetricKey>>(new Set(DEFAULT_VISIBLE));
   const containerRef = useRef<HTMLDivElement>(null);
@@ -111,6 +111,19 @@ export function TelemetryTimeline() {
   const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
 
   const heightPx = CHART_HEIGHT_PX[chartHeight];
+
+  // Map absolute times to X-axis percentages for native overlay rendering
+  const minT = chartData.length > 0 ? chartData[0].t : 0;
+  const maxT = chartData.length > 0 ? chartData[chartData.length - 1].t : 1;
+  const getPct = (t: number) => {
+    if (maxT === minT) return 0;
+    return Math.max(0, Math.min(1, (t - minT) / (maxT - minT)));
+  };
+
+  const playheadPct = getPct(telemetryTime);
+  const trimStartPct = getPct(Math.max(0, trimStart - syncOffset));
+  const limitEnd = trimEnd || duration;
+  const trimEndPct = getPct(Math.max(0, limitEnd - syncOffset));
 
   return (
     <div className="flex flex-col gap-1.5 h-full select-none">
@@ -163,6 +176,34 @@ export function TelemetryTimeline() {
           e.currentTarget.releasePointerCapture(e.pointerId);
         }}
       >
+        {chartData.length > 0 && (
+          <div className="absolute inset-0 pointer-events-none z-10" style={{ left: 45, right: 15 }}>
+            {/* Trim Start Mask */}
+            {trimStartPct > 0 && (
+              <div 
+                className="absolute top-0 bottom-0 left-0 bg-black/50 backdrop-blur-[1px] border-r border-red-500/50" 
+                style={{ width: `${trimStartPct * 100}%` }} 
+              />
+            )}
+            
+            {/* Trim End Mask */}
+            {trimEndPct < 1 && (
+              <div 
+                className="absolute top-0 bottom-0 right-0 bg-black/50 backdrop-blur-[1px] border-l border-red-500/50" 
+                style={{ width: `${(1 - trimEndPct) * 100}%` }} 
+              />
+            )}
+            
+            {/* Playhead */}
+            <div 
+              className="absolute top-0 bottom-0 w-px bg-[var(--t-playhead)] shadow-[0_0_8px_var(--t-playhead)]"
+              style={{ left: `${playheadPct * 100}%` }}
+            >
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[var(--t-playhead)] -mt-1" />
+            </div>
+          </div>
+        )}
+
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={chartData}
@@ -231,16 +272,6 @@ export function TelemetryTimeline() {
               );
             })}
 
-            {yAxisIds[0] && (
-              <ReferenceLine
-                key="playhead"
-                x={telemetryTime}
-                yAxisId={yAxisIds[0]}
-                stroke="var(--t-playhead)"
-                strokeWidth={1.5}
-                strokeDasharray="4 2"
-              />
-            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

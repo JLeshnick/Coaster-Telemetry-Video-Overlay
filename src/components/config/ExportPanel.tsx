@@ -217,31 +217,8 @@ export function ExportPanel({ videoRef }: Props) {
             {/* Header / Icon */}
             <div className="flex flex-col items-center gap-3">
               {status === 'exporting' ? (
-                <div className="w-full h-16 relative overflow-hidden flex items-center justify-center bg-black/20 rounded-xl border border-white/5 shadow-inner mask-image-linear-edges">
-                  <div className="absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#080810] to-transparent z-10" />
-                  <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#080810] to-transparent z-10" />
-                  <svg className="absolute w-[200%] h-full top-0 left-0" style={{ animation: 'slideTrack 1.5s linear infinite' }} viewBox="0 0 400 100" preserveAspectRatio="none">
-                    <path 
-                      d="M 0,50 C 33.3,0 66.6,0 100,50 C 133.3,100 166.6,100 200,50 C 233.3,0 266.6,0 300,50 C 333.3,100 366.6,100 400,50" 
-                      fill="none" 
-                      stroke="var(--t-primary)" 
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      className="opacity-70"
-                    />
-                    <path 
-                      d="M 0,55 C 33.3,5 66.6,5 100,55 C 133.3,105 166.6,105 200,55 C 233.3,5 266.6,5 300,55 C 333.3,105 366.6,105 400,55" 
-                      fill="none" 
-                      stroke="var(--t-primary)" 
-                      strokeWidth="1"
-                      className="opacity-30"
-                    />
-                  </svg>
-                  <div className="absolute left-1/2 top-[46px] -ml-4 -mt-3 w-8 h-5 bg-white rounded-t-lg z-20" style={{ animation: 'coasterBounce 1.5s ease-in-out infinite', boxShadow: '0 0 12px var(--t-primary)' }}>
-                    <div className="absolute bottom-[-3px] left-[2px] w-2.5 h-2.5 bg-gray-900 rounded-full border border-gray-600" />
-                    <div className="absolute bottom-[-3px] right-[2px] w-2.5 h-2.5 bg-gray-900 rounded-full border border-gray-600" />
-                    <div className="absolute top-[2px] left-[4px] right-[4px] h-[6px] bg-[var(--t-primary)] rounded-full opacity-80" />
-                  </div>
+                <div className="w-24 h-24 relative overflow-hidden flex items-center justify-center bg-black/20 rounded-2xl border border-white/5 shadow-inner">
+                  <img src="/coaster_animation.png" alt="Rendering..." className="w-full h-full object-contain p-2 drop-shadow-[0_0_8px_var(--t-primary)]" />
                 </div>
               ) : status === 'done' ? (
                 <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
