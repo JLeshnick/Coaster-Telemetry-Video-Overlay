@@ -59,6 +59,19 @@ export function AppShell() {
     }
   };
 
+  const [stepDirection, setStepDirection] = useState<'left' | 'right'>('right');
+  const [prevStep, setPrevStep] = useState(step);
+
+  useEffect(() => {
+    if (step !== prevStep) {
+      const order: Record<string, number> = { start: 0, upload: 1, sync: 2, design: 3, export: 4 };
+      const currentIdx = order[step] ?? 0;
+      const prevIdx = order[prevStep] ?? 0;
+      setStepDirection(currentIdx > prevIdx ? 'right' : 'left');
+      setPrevStep(step);
+    }
+  }, [step, prevStep]);
+
   // Initialize CSS variable for data panel height
   useEffect(() => {
     if (dataPanelRef.current) {
@@ -286,7 +299,7 @@ export function AppShell() {
                 className="shrink-0 border-l border-white/10 flex flex-col bg-black/20"
                 style={{ width: sidebarWidth }}
               >
-                <div key={step} className="flex-1 flex flex-col overflow-hidden animate-slide-in-right">
+                <div key={step} className={`flex-1 flex flex-col overflow-hidden ${stepDirection === 'right' ? 'animate-slide-in-right' : 'animate-slide-in-left'}`}>
                   {step === 'sync' && (
                     <div className="flex-1 flex flex-col overflow-hidden">
                       <div className="px-4 py-3 border-b border-white/5">
