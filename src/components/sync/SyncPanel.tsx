@@ -6,7 +6,7 @@ import { AccelerationPreview } from './AccelerationPreview';
 import { useUIStore } from '@/stores/useUIStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { Button } from '@/components/ui/button';
-import { Scissors, Link } from 'lucide-react';
+import { Scissors, Link, Check } from 'lucide-react';
 import { cn, formatTime } from '@/lib/utils';
 import type React from 'react';
 
@@ -16,7 +16,8 @@ interface Props {
 
 export function SyncPanel({ videoRef }: Props) {
   const { syncPanelTab, setSyncPanelTab } = useUIStore();
-  const { duration, trimStart, trimEnd, isTrimming, toggleTrimMode, syncOffset, syncPoint } = usePlaybackStore();
+  const setStep = useUIStore((s) => s.setStep);
+  const { duration, trimStart, trimEnd, isTrimming, toggleTrimMode, syncOffset, syncPoint, syncConfirmed, setSyncConfirmed } = usePlaybackStore();
 
   return (
     <div className="space-y-6">
@@ -27,10 +28,13 @@ export function SyncPanel({ videoRef }: Props) {
         <div className="glass-panel p-3.5 rounded-xl border border-white/10 flex flex-col gap-2 text-left bg-white/3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <div className={cn(
-                "w-2 h-2 rounded-full",
-                syncOffset !== 0 ? "bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.5)]" : "bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.5)]"
-              )} />
+              <div
+                className="w-2 h-2 rounded-full"
+                style={{
+                  background: syncOffset !== 0 ? 'var(--t-success)' : 'var(--t-warn)',
+                  boxShadow: `0 0 8px ${syncOffset !== 0 ? 'var(--t-success)' : 'var(--t-warn)'}`,
+                }}
+              />
               <span className="text-xs font-bold text-white uppercase tracking-wider">Sync Alignment</span>
             </div>
             <span className="text-[10px] text-white/50 font-mono bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
@@ -39,7 +43,7 @@ export function SyncPanel({ videoRef }: Props) {
           </div>
 
           <div className="text-xxs text-white/70 leading-relaxed font-normal flex items-start gap-2">
-            <Link className={cn("w-3.5 h-3.5 mt-0.5 shrink-0", syncOffset !== 0 ? "text-green-400" : "text-yellow-400")} />
+            <Link className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: syncOffset !== 0 ? 'var(--t-success)' : 'var(--t-warn)' }} />
             <div className="min-w-0 flex-1">
               {syncOffset !== 0 ? (
                 <div className="space-y-0.5">
@@ -56,7 +60,7 @@ export function SyncPanel({ videoRef }: Props) {
                 </div>
               ) : (
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-yellow-400/90">Unsynced (Default 0.0s)</p>
+                  <p className="font-semibold" style={{ color: 'var(--t-warn)' }}>Unsynced (Default 0.0s)</p>
                   <p className="text-white/50 text-[10px]">
                     Timelines match raw start points. Use the tools below to match video playhead to telemetry peaks.
                   </p>
@@ -64,6 +68,20 @@ export function SyncPanel({ videoRef }: Props) {
               )}
             </div>
           </div>
+        </div>
+
+        {/* Confirm alignment — makes a correct 0.0s offset a valid "done" state
+            and advances to Design. */}
+        <div className="flex gap-2">
+          <Button
+            variant={syncConfirmed ? 'outline' : 'primary'}
+            size="sm"
+            className={cn('flex-1 gap-1.5', syncConfirmed && 'border-white/15 text-white/70')}
+            onClick={() => { setSyncConfirmed(true); setStep('design'); }}
+          >
+            <Check className="w-3.5 h-3.5" />
+            {syncConfirmed ? 'Alignment Confirmed — Continue' : 'Confirm Alignment'}
+          </Button>
         </div>
 
         <Tabs value={syncPanelTab} onValueChange={(v) => setSyncPanelTab(v as typeof syncPanelTab)}>
@@ -88,15 +106,15 @@ export function SyncPanel({ videoRef }: Props) {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="offset" className="mt-4">
+          <TabsContent value="offset" className="mt-4 animate-slide-in-right">
             <OffsetSlider />
           </TabsContent>
 
-          <TabsContent value="point" className="mt-4">
+          <TabsContent value="point" className="mt-4 animate-slide-in-right">
             <PointSyncTool videoRef={videoRef} />
           </TabsContent>
 
-          <TabsContent value="auto" className="mt-4">
+          <TabsContent value="auto" className="mt-4 animate-slide-in-right">
             <AutoSyncTool videoRef={videoRef} />
           </TabsContent>
         </Tabs>

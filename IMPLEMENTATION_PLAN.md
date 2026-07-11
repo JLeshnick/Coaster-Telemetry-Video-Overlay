@@ -175,3 +175,28 @@ Construct a zero-terminal standalone production pipeline for macOS and Windows.
 - [x] **CI release builder** — Create `.github/workflows/release.yml` using `electron-builder` to compile macOS dmg/zip and Windows exe files.
 - [x] **Tag-triggered releases** — Automatically push built binaries as assets to GitHub Releases upon git tag push.
 - [x] **Verify updates** — Confirm that the `autoUpdater` in `main-electron.cjs` is ready to query github releases for the new build versions.
+
+---
+
+## Phase 8 — UI/Flow revamp & HUD renderer unification
+
+Full write-up: [UI_FLOW_REVAMP.md](UI_FLOW_REVAMP.md). Nine sub-phases, all implemented &
+compile-verified (see that doc for how it was verified given the blocked `npm install`).
+
+- [x] **Navigation** — shared `StepNav` (Back + Next/Export), `lib/workflow.ts` single step source, persisted `syncConfirmed`, per-step checkmarks, dead `rightPanelTab` removed.
+- [x] **Project load dedupe** — `lib/project-loader.ts` used by Header + ProjectModal; smart landing step.
+- [x] **Theming** — `--t-on-primary`/`--t-success` in all 11 themes; `primary` button variant; hardcoded colors routed through vars.
+- [x] **Editor UX + undo** — full-snapshot undo (updateWidget coalesced + layout/canvas), selection, drag-reorder, z-order; undo test.
+- [x] **Shared geometry** — `lib/hud-geometry.ts` + `lib/format-timestamp.ts`; `drawHUD` rewired (byte-identical); geometry snapshot test.
+- [x] **Canvas live renderer** — `HUDCanvasLayer` via `drawHUD` behind `previewRenderer` flag (default `react`) + Appearance toggle.
+- [x] **Canvas interaction** — `HUDInteractionLayer` reusing `useWidgetInteraction` + `computeAllBoxes`.
+- [x] **Sync live-preview** — `drawSyncOverlay`, sync step shows live telemetry on the video, "Confirm Alignment" → `syncConfirmed`.
+- [x] **Bundle** — `TelemetryTimeline` lazy-loaded out of first paint.
+
+### Still to do (next session)
+- [ ] Restore toolchain: `npm login` → `npm install` → `npm run typecheck && lint && test` (2 new tests should pass).
+- [ ] **Visual A/B soak** of the canvas renderer vs export across all widget types × layout modes.
+- [ ] After soak passes: flip `previewRenderer` default to `canvas`, then (separate revertible commit) **delete the legacy React overlays** (`HUDLayer.tsx` + 14 `overlay/*.tsx` widgets) — permanently removes the dual-renderer drift risk.
+- [ ] Bundle measurement with `rollup-plugin-visualizer` on a real `vite build`.
+- [ ] Add real `build/icon.png` (electron-builder currently warns + falls back to default).
+- [ ] Multi-select widgets (deferred).

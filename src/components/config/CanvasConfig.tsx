@@ -1,4 +1,3 @@
-import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { useHUDStore } from '@/stores/useHUDStore';
@@ -13,41 +12,47 @@ export function CanvasConfig() {
   return (
     <div className="space-y-3">
       <p className="text-xs text-white/40 uppercase tracking-wider">Layout Mode</p>
-      <div className="flex gap-2">
-        {(['docked', 'freeform', 'grid'] as const).map((m) => (
-          <Button
-            key={m}
-            variant="outline"
-            size="sm"
-            className={`border-white/20 bg-white/5 text-white/70 hover:text-white capitalize text-xs flex-1 ${
-              layoutMode === m ? 'border-[var(--t-primary)] text-[var(--t-primary)] font-semibold bg-[var(--t-btn-bg)]' : ''
-            }`}
-            onClick={() => setLayoutMode(m)}
-          >
-            {m}
-          </Button>
-        ))}
+      <div className="flex w-full bg-white/5 p-1 rounded-lg border border-white/5 gap-1">
+        {(['docked', 'freeform', 'grid'] as const).map((m) => {
+          const active = layoutMode === m;
+          return (
+            <button
+              key={m}
+              className={`flex-1 text-xs py-1.5 rounded-md transition-all border font-semibold capitalize cursor-pointer flex items-center justify-center ${
+                active 
+                  ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25' 
+                  : 'bg-transparent text-white/40 border-transparent hover:text-white/70 hover:bg-white/3'
+              }`}
+              onClick={() => setLayoutMode(m)}
+            >
+              {m}
+            </button>
+          );
+        })}
       </div>
 
       <p className="text-xs text-white/40 uppercase tracking-wider mt-4">Split-Screen Layout</p>
-      <div className="flex flex-col gap-1.5">
-        {([
+      <div className="flex flex-col gap-1 w-full bg-white/5 p-1 rounded-lg border border-white/5">
+        {[
           { value: 'none', label: 'None (Overlay)' },
           { value: 'right', label: 'Side-by-Side (Video Left / HUD Right)' },
           { value: 'bottom', label: 'Top-and-Bottom (Video Top / HUD Bottom)' }
-        ] as const).map((opt) => (
-          <Button
-            key={opt.value}
-            variant="outline"
-            size="sm"
-            className={`border-white/20 bg-white/5 text-white/70 hover:text-white text-xs w-full justify-start px-3 h-8 ${
-              splitScreen === opt.value ? 'border-[var(--t-primary)] text-[var(--t-primary)] font-semibold bg-[var(--t-btn-bg)]' : ''
-            }`}
-            onClick={() => setSplitScreen(opt.value)}
-          >
-            {opt.label}
-          </Button>
-        ))}
+        ].map((opt) => {
+          const active = splitScreen === opt.value;
+          return (
+            <button
+              key={opt.value}
+              className={`text-xs py-1.5 px-3 rounded-md transition-all border font-semibold text-left cursor-pointer flex items-center ${
+                active 
+                  ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25' 
+                  : 'bg-transparent text-white/40 border-transparent hover:text-white/70 hover:bg-white/3'
+              }`}
+              onClick={() => setSplitScreen(opt.value as any)}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
       <div className="flex items-center justify-between mt-4 mb-2">
         <Label className="text-xs text-white/40 uppercase tracking-wider">Canvas Bounds</Label>
