@@ -73,7 +73,9 @@ export function TelemetryTimeline() {
     });
   }, []);
 
-  const handleClick = useCallback((e: any) => {
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleChartPoint = useCallback((e: any) => {
     if (!e?.activePayload?.length) return;
     const dataTime = e.activePayload[0].payload.t;
     const videoTime = dataTime + syncOffset;
@@ -81,6 +83,21 @@ export function TelemetryTimeline() {
     if (video) video.currentTime = videoTime;
     setCurrentTime(videoTime);
   }, [syncOffset, setCurrentTime]);
+
+  const handleMouseDown = useCallback((e: any) => {
+    setIsDragging(true);
+    handleChartPoint(e);
+  }, [handleChartPoint]);
+
+  const handleMouseMove = useCallback((e: any) => {
+    if (isDragging) {
+      handleChartPoint(e);
+    }
+  }, [isDragging, handleChartPoint]);
+
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(false);
+  }, []);
 
   const telemetryTime = Math.max(0, currentTime - syncOffset);
   const currentFrame = getInterpolatedFrame(telemetryTime);
@@ -120,7 +137,10 @@ export function TelemetryTimeline() {
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={chartData}
-            onClick={handleClick}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
             margin={{ top: 4, right: 8, bottom: 4, left: -8 }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -174,7 +194,7 @@ export function TelemetryTimeline() {
               if (val === null || isNaN(val)) return null;
               return (
                 <ReferenceDot
-                  key={`dot-${metric}`}
+                  key={`dot-${metric}-${telemetryTime}`}
                   x={telemetryTime}
                   y={val}
                   yAxisId={yId}
@@ -188,6 +208,7 @@ export function TelemetryTimeline() {
 
             {yAxisIds[0] && (
               <ReferenceLine
+                key={`playhead-${telemetryTime}`}
                 x={telemetryTime}
                 yAxisId={yAxisIds[0]}
                 stroke="var(--t-playhead)"

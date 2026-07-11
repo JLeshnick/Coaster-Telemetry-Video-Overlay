@@ -8,6 +8,7 @@ import type { MetricKey } from '@/lib/types';
 import { WidgetRow } from './WidgetRow';
 import { CanvasConfig } from './CanvasConfig';
 import { PresetBar } from './PresetBar';
+import { WidgetThemePicker } from './WidgetThemePicker';
 
 export function HUDConfigPanel() {
   const {
@@ -23,6 +24,9 @@ export function HUDConfigPanel() {
 
       {/* Preset selection bar */}
       <PresetBar />
+
+      {/* Widget Custom Theme Presets */}
+      <WidgetThemePicker />
 
       {/* Add widget dropdown */}
       <div>

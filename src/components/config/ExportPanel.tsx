@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Download, AlertCircle, Video, X } from 'lucide-react';
+import { Download, AlertCircle, Video, X, FolderOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -209,9 +209,9 @@ export function ExportPanel({ videoRef }: Props) {
         </p>
       </div>
 
-      {/* Full-Screen Blurring Exporting Overlay */}
+      {/* Full-Screen Opaque Exporting Overlay */}
       {status !== 'idle' && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#080810]/80 backdrop-blur-xl animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#08080c] animate-in fade-in duration-300">
           <div className="w-full max-w-lg glass rounded-2xl p-6 border border-white/10 shadow-2xl mx-4 space-y-6 text-center relative overflow-hidden">
             
             {/* Header / Icon */}
@@ -251,7 +251,7 @@ export function ExportPanel({ videoRef }: Props) {
                 </div>
                 <div className="h-3 bg-black/40 rounded-full overflow-hidden border border-white/5 p-0.5">
                   <div
-                    className="h-full rounded-full transition-all duration-300"
+                    className="h-full rounded-full transition-[width] duration-75 ease-out"
                     style={{ width: `${progress}%`, background: 'var(--t-primary)' }}
                   />
                 </div>
@@ -290,7 +290,7 @@ export function ExportPanel({ videoRef }: Props) {
                 <Button 
                   variant="destructive" 
                   onClick={cancelExport}
-                  className="w-full font-semibold"
+                  className="w-full font-semibold cursor-pointer"
                 >
                   <X className="w-4 h-4 mr-2" />
                   Cancel Export
@@ -304,7 +304,7 @@ export function ExportPanel({ videoRef }: Props) {
                       <Button 
                         variant="primary" 
                         onClick={() => (window as any).electronAPI.playFile(exportedFilePath)}
-                        className="w-full gap-2 font-semibold"
+                        className="w-full gap-2 font-semibold cursor-pointer"
                       >
                         <Video className="w-4 h-4" />
                         Play Video
@@ -312,16 +312,16 @@ export function ExportPanel({ videoRef }: Props) {
                       <Button 
                         variant="outline" 
                         onClick={() => (window as any).electronAPI.revealFile(exportedFilePath)}
-                        className="w-full gap-2 font-semibold border-white/20 hover:bg-white/5 text-white"
+                        className="w-full gap-2 font-semibold border-white/20 hover:bg-white/5 text-white cursor-pointer"
                       >
-                        <Download className="w-4 h-4" />
-                        Reveal File
+                        <FolderOpen className="w-4 h-4" />
+                        Open Folder
                       </Button>
                     </div>
                   )}
                   {!exportedFilePath && downloadUrl && (
                     <a href={downloadUrl} download={`coaster-overlay.${format}`} className="block w-full">
-                      <Button variant="primary" className="w-full gap-2 font-semibold">
+                      <Button variant="primary" className="w-full gap-2 font-semibold cursor-pointer">
                         <Download className="w-4 h-4" />
                         Download Video
                       </Button>
@@ -330,9 +330,9 @@ export function ExportPanel({ videoRef }: Props) {
                   <Button 
                     variant="outline" 
                     onClick={resetExport}
-                    className="w-full font-semibold border-white/10 hover:bg-white/5 text-white"
+                    className="w-full font-semibold border-white/10 hover:bg-white/5 text-white cursor-pointer"
                   >
-                    Close Overlay
+                    Close
                   </Button>
                 </>
               )}
@@ -341,7 +341,7 @@ export function ExportPanel({ videoRef }: Props) {
                 <Button 
                   variant="outline" 
                   onClick={resetExport}
-                  className="w-full font-semibold border-white/10 hover:bg-white/5 text-white"
+                  className="w-full font-semibold border-white/10 hover:bg-white/5 text-white cursor-pointer"
                 >
                   Close
                 </Button>

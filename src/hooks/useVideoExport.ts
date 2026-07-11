@@ -250,6 +250,8 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       offscreen.width  = exportW;
       offscreen.height = exportH;
       const ctx = offscreen.getContext('2d')!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       const videoDuration = video.duration;
       const { trimStart, trimEnd } = usePlaybackStore.getState();
@@ -426,6 +428,8 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       offscreen.width  = exportW;
       offscreen.height = exportH;
       const ctx = offscreen.getContext('2d')!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       const videoDuration = video.duration;
       const { trimStart, trimEnd } = usePlaybackStore.getState();

@@ -76,6 +76,7 @@ export interface HUDWidget {
   timestampTimezone?: 'local' | 'utc';  // local system timezone or UTC timezone
   fontColor?: string;         // custom text/font color
   bgColor?: string;           // custom background color
+  opacity?: number;           // custom transparency (0 = fully transparent, 1 = solid background)
 }
 
 // Raw parsed row from a CSV file (before processing)
