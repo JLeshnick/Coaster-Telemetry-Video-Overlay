@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { ProjectModal } from '@/components/config/ProjectModal';
 import { SettingsModal } from '@/components/config/SettingsModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
-import { ProjectInfoPopover } from '@/components/layout/ProjectInfoPopover';
 import { StepNav } from '@/components/layout/StepNav';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 

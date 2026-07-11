@@ -1,11 +1,11 @@
 import { useState, useCallback, useRef } from 'react';
 import {
-  ComposedChart, Line, XAxis, YAxis, ReferenceLine, ReferenceDot, ResponsiveContainer,
+  ComposedChart, Line, XAxis, YAxis, ReferenceDot, ResponsiveContainer,
   CartesianGrid, Tooltip,
 } from 'recharts';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
-import { useUIStore, CHART_HEIGHT_PX, type ChartHeight } from '@/stores/useUIStore';
+import { useUIStore, type ChartHeight } from '@/stores/useUIStore';
 import { METRICS } from '@/lib/constants';
 import type { MetricKey } from '@/lib/types';
 import { MetricSelector } from './MetricSelector';
@@ -115,7 +115,6 @@ export function TelemetryTimeline() {
   const visibleMetrics = Array.from(visible);
   const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
 
-  const heightPx = CHART_HEIGHT_PX[chartHeight];
 
   // Map absolute times to X-axis percentages for native overlay rendering
   const minT = chartData.length > 0 ? chartData[0].t : 0;
