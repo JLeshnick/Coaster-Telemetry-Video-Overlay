@@ -26,6 +26,7 @@ interface UIState {
   previewRenderer: 'react' | 'canvas';
   sidebarWidth: number;
   isChartCollapsed: boolean;
+  dataPanelHeight: number;
 
   setStep: (step: WorkflowStep) => void;
   setSyncPanelTab: (tab: UIState['syncPanelTab']) => void;
@@ -37,6 +38,7 @@ interface UIState {
   setPreviewRenderer: (r: 'react' | 'canvas') => void;
   setSidebarWidth: (w: number) => void;
   setIsChartCollapsed: (c: boolean) => void;
+  setDataPanelHeight: (h: number) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -50,6 +52,7 @@ export const useUIStore = create<UIState>((set) => ({
   previewRenderer: (typeof localStorage !== 'undefined' && localStorage.getItem('preview-renderer') === 'canvas') ? 'canvas' : 'react',
   sidebarWidth: 420,
   isChartCollapsed: false,
+  dataPanelHeight: 200,
 
   setStep: (step: WorkflowStep) => {
     set({ step });
@@ -60,7 +63,7 @@ export const useUIStore = create<UIState>((set) => ({
   setSyncPanelTab: (syncPanelTab: UIState['syncPanelTab']) => set({ syncPanelTab }),
   setFullscreen: (isFullscreen: boolean) => set({ isFullscreen }),
   setShowKeyboardHelp: (showKeyboardHelp: boolean) => set({ showKeyboardHelp }),
-  setChartHeight: (chartHeight: ChartHeight) => set({ chartHeight }),
+  setChartHeight: (chartHeight: ChartHeight) => set(() => ({ chartHeight, dataPanelHeight: CHART_HEIGHT_PX[chartHeight] })),
   setTrackColorBy: (trackColorBy: 'speed' | 'gForce') => set({ trackColorBy }),
   setExportCompleted: (exportCompleted: boolean) => set({ exportCompleted }),
   setPreviewRenderer: (previewRenderer: 'react' | 'canvas') => {
@@ -69,4 +72,5 @@ export const useUIStore = create<UIState>((set) => ({
   },
   setSidebarWidth: (sidebarWidth: number) => set({ sidebarWidth }),
   setIsChartCollapsed: (isChartCollapsed: boolean) => set({ isChartCollapsed }),
+  setDataPanelHeight: (dataPanelHeight: number) => set({ dataPanelHeight }),
 }));

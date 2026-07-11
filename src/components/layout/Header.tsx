@@ -134,8 +134,8 @@ export function Header() {
             </span>
           )}
           
-          {/* Undo/Redo — always occupies space to prevent layout shift, invisible on other steps */}
-          <div className={`flex items-center gap-1 transition-opacity duration-150 ${step === 'design' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+          {/* Undo/Redo — always in layout, dimmed on non-design steps */}
+          <div className={`flex items-center gap-1 transition-opacity duration-200 ${step === 'design' ? 'opacity-100' : 'opacity-30 pointer-events-none'}`}>
             <Button
               variant="outline"
               size="icon"
