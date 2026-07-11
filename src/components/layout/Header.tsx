@@ -20,8 +20,15 @@ export function Header() {
   const { lastSaved, projectFilePath } = useProjectStore();
   const { undo, redo, history, future } = useHUDStore();
   const [modalMode, setModalMode] = useState<'save' | 'load' | null>(null);
+  const [lastModalMode, setLastModalMode] = useState<'save' | 'load'>('load');
   const [showSettings, setShowSettings] = useState(false);
   const [projectPath, setProjectPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (modalMode) {
+      setLastModalMode(modalMode);
+    }
+  }, [modalMode]);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -198,7 +205,7 @@ export function Header() {
 
       <ProjectModal
         isOpen={modalMode !== null}
-        mode={modalMode || 'save'}
+        mode={lastModalMode}
         onClose={() => setModalMode(null)}
       />
 
