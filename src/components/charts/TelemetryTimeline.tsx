@@ -141,7 +141,7 @@ export function TelemetryTimeline() {
             {/* Trim Start Mask */}
             {showTrimOverlay && trimStartPct > 0 && (
               <div 
-                className="absolute top-0 bottom-0 left-0 bg-[var(--t-bg-alt)]/65 backdrop-blur-[4px] border-r border-red-500/70 shadow-[0_0_12px_rgba(239,68,68,0.25)]" 
+                className="absolute top-0 bottom-0 left-0 bg-[var(--t-bg-alt)]/75 backdrop-blur-md border-r-2 border-red-500" 
                 style={{ width: `${trimStartPct * 100}%` }} 
               />
             )}
@@ -149,7 +149,7 @@ export function TelemetryTimeline() {
             {/* Trim End Mask */}
             {showTrimOverlay && trimEndPct < 1 && (
               <div 
-                className="absolute top-0 bottom-0 border-l border-red-500/70 bg-[var(--t-bg-alt)]/65 backdrop-blur-[4px]" 
+                className="absolute top-0 bottom-0 border-l-2 border-red-500 bg-[var(--t-bg-alt)]/75 backdrop-blur-md" 
                 style={{ right: -15, width: `calc(${(1 - trimEndPct) * 100}% + 15px)` }} 
               />
             )}
