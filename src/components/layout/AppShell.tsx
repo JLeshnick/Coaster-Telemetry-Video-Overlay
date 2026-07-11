@@ -41,7 +41,7 @@ export function AppShell() {
   const isReady = useTelemetryStore((s) => s.isReady);
   const trackPoints = useTelemetryStore((s) => s.trackPoints);
   const [dataPanelTab, setDataPanelTab] = useState<DataPanelTab>('telemetry');
-  const [trackModalOpen, setTrackModalOpen] = useState(false);
+  const [expandedView, setExpandedView] = useState<'telemetry' | 'track' | null>(null);
 
   // Initialize CSS variable for data panel height
   useEffect(() => {
@@ -182,9 +182,6 @@ export function AppShell() {
                             >
                               <Map className="w-3 h-3" />
                               Track Map
-                              {trackPoints.length > 0 && (
-                                <span className="text-[10px] opacity-60 ml-0.5">{trackPoints.length} pts</span>
-                              )}
                             </button>
                           </div>
                         )}
@@ -200,15 +197,15 @@ export function AppShell() {
                         </button>
                       </div>
 
-                      {/* Right: expand button for track map */}
+                      {/* Right: expand button for active tab */}
                       <div className="flex-1 flex justify-end z-10">
-                        {!isChartCollapsed && dataPanelTab === 'track' && trackPoints.length > 0 && (
+                        {!isChartCollapsed && trackPoints.length > 0 && (
                           <button
-                            className="text-[10px] text-white/40 hover:text-white/80 px-2 py-0.5 rounded border border-white/10 hover:border-white/30 transition-colors"
-                            onClick={() => setTrackModalOpen(true)}
+                            className="text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] px-2 py-0.5 rounded border border-[var(--t-border)] hover:bg-[var(--t-btn-hover)] transition-colors cursor-pointer"
+                            onClick={() => setExpandedView(dataPanelTab)}
                           >
                             Expand ↗
-                              </button>
+                          </button>
                         )}
                       </div>
                     </div>
@@ -218,33 +215,18 @@ export function AppShell() {
                       className="chart-collapse overflow-hidden relative shrink-0"
                       style={{ height: isChartCollapsed ? 0 : 'var(--data-panel-height, 200px)' }}
                     >
-                      {/* Telemetry tab */}
-                      <div
-                        className="absolute inset-0 transition-opacity duration-200"
-                        style={{
-                          opacity: dataPanelTab === 'telemetry' ? 1 : 0,
-                          pointerEvents: dataPanelTab === 'telemetry' ? 'auto' : 'none',
-                        }}
-                      >
-                        <div className="px-3 py-2 w-full h-full">
-                          <Suspense fallback={<div className="flex items-center justify-center h-full text-white/30 text-sm">Loading chart…</div>}>
-                            <TelemetryTimeline />
-                          </Suspense>
-                        </div>
-                      </div>
-
-                      {/* Track Map tab */}
-                      <div
-                        style={{
-                          position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-                          opacity: dataPanelTab === 'track' ? 1 : 0,
-                          pointerEvents: dataPanelTab === 'track' ? 'auto' : 'none',
-                          transition: 'opacity 0.2s',
-                        }}
-                      >
-                        <div className="w-full h-full px-2 pb-2 pt-1">
-                          <TrackControls videoRef={videoRef} fullHeight />
-                        </div>
+                      <div key={dataPanelTab} className="w-full h-full animate-slide-in-right">
+                        {dataPanelTab === 'telemetry' ? (
+                          <div className="px-3 py-2 w-full h-full">
+                            <Suspense fallback={<div className="flex items-center justify-center h-full text-white/30 text-sm">Loading chart…</div>}>
+                              <TelemetryTimeline />
+                            </Suspense>
+                          </div>
+                        ) : (
+                          <div className="w-full h-full px-2 pb-2 pt-1">
+                            <TrackControls videoRef={videoRef} fullHeight />
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -319,31 +301,45 @@ export function AppShell() {
 
         {step !== 'start' && <StatusBar />}
 
-        {/* Track Map fullscreen modal */}
-        <Dialog open={trackModalOpen} onOpenChange={(open) => !open && setTrackModalOpen(false)}>
+        {/* Expanded Visualization Modal */}
+        <Dialog open={expandedView !== null} onOpenChange={(open) => !open && setExpandedView(null)}>
           <DialogContent
-            className="fixed inset-0 z-50 flex flex-col w-full max-w-none rounded-none border-none p-0"
-            style={{ background: 'var(--t-bg)' }}
+            className="bg-[var(--t-card)] border border-[var(--t-border-card)] text-white w-[90vw] max-w-[90vw] h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl rounded-xl z-50"
             showCloseButton={false}
           >
-            <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-white/10 shrink-0 sm:text-left">
-              <DialogTitle className="flex items-center gap-2 text-white font-semibold text-base">
-                <Map className="w-4 h-4" style={{ color: 'var(--t-secondary)' }} />
-                <span>3D Track Map</span>
-                {trackPoints.length > 0 && (
-                  <span className="text-xs text-white/30 font-normal">{trackPoints.length} GPS points</span>
+            <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-[var(--t-border)] shrink-0 sm:text-left">
+              <DialogTitle className="flex items-center gap-2 text-[var(--t-text)] font-semibold text-base">
+                {expandedView === 'track' ? (
+                  <>
+                    <Map className="w-4 h-4 text-[var(--t-secondary)]" />
+                    <span>3D Track Map</span>
+                    {trackPoints.length > 0 && (
+                      <span className="text-xs text-[var(--t-text-muted)] font-normal ml-1">({trackPoints.length} GPS points)</span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <BarChart2 className="w-4 h-4 text-[var(--t-primary)]" />
+                    <span>Telemetry Traces</span>
+                  </>
                 )}
               </DialogTitle>
               <Button
                 variant="ghost" size="sm"
-                className="text-white/60 hover:text-white gap-1 h-8 px-2"
-                onClick={() => setTrackModalOpen(false)}
+                className="text-[var(--t-text-muted)] hover:text-[var(--t-text)] gap-1 h-8 px-2 cursor-pointer"
+                onClick={() => setExpandedView(null)}
               >
                 <X className="w-4 h-4" /> Close
               </Button>
             </DialogHeader>
-            <div className="flex-1 min-h-0 p-2">
-              <TrackControls fullHeight videoRef={videoRef} />
+            <div className="flex-1 min-h-0 p-4 bg-[var(--t-bg)]">
+              {expandedView === 'track' ? (
+                <TrackControls fullHeight videoRef={videoRef} />
+              ) : (
+                <Suspense fallback={<div className="flex items-center justify-center h-full text-[var(--t-text-muted)] text-sm">Loading chart…</div>}>
+                  <TelemetryTimeline />
+                </Suspense>
+              )}
             </div>
           </DialogContent>
         </Dialog>
