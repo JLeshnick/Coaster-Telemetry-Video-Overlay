@@ -188,6 +188,12 @@ export async function rehydrateProject(
     localStorage.setItem('playback-storage', rawData.playbackState || '{}');
     useHUDStore.persist.rehydrate();
     usePlaybackStore.persist.rehydrate();
+    
+    // Ensure playhead doesn't load before trim start
+    const pbStore = usePlaybackStore.getState();
+    if (pbStore.currentTime < pbStore.trimStart) {
+      pbStore.setCurrentTime(pbStore.trimStart);
+    }
 
     return { ok: true, landingStep: landingStepFor(rawData.playbackState) };
   } catch (e) {
@@ -200,6 +206,10 @@ export async function rehydrateProject(
     localStorage.setItem('playback-storage', payload?.playbackState || '{}');
     useHUDStore.persist.rehydrate();
     usePlaybackStore.persist.rehydrate();
+    const pbStore = usePlaybackStore.getState();
+    if (pbStore.currentTime < pbStore.trimStart) {
+      pbStore.setCurrentTime(pbStore.trimStart);
+    }
     return {
       ok: false,
       landingStep: 'upload',

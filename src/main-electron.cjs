@@ -295,12 +295,15 @@ ipcMain.handle('export:start', async (event, options) => {
     trimEnd,
     fps,
     format,
-    quality
+    quality,
+    projectName
   } = options;
 
+  const dateStr = new Date().toISOString().replace('T', '_T').replace(/[:.]/g, '-').slice(0, 20);
+  const baseName = projectName ? `${projectName.replace(/[^a-z0-9_-]/gi, '_')}_${dateStr}` : `coaster-export_${dateStr}`;
   const defaultPathStr = appSettings.defaultExportDir
-    ? path.join(appSettings.defaultExportDir, `coaster-hud-overlay.${format}`)
-    : `coaster-hud-overlay.${format}`;
+    ? path.join(appSettings.defaultExportDir, `${baseName}.${format}`)
+    : `${baseName}.${format}`;
 
   const saveResult = await dialog.showSaveDialog(mainWindow, {
     title: 'Save Exported Video',

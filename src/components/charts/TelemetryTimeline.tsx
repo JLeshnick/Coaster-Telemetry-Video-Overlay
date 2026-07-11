@@ -61,7 +61,7 @@ const HEIGHT_LABELS: Record<ChartHeight, string> = { sm: 'S', md: 'M', lg: 'L', 
 export function TelemetryTimeline() {
   const chartData = useTelemetryStore((s) => s.chartData);
   const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
-  const { currentTime, syncOffset, setCurrentTime, trimStart, trimEnd, duration } = usePlaybackStore();
+  const { currentTime, syncOffset, setCurrentTime, trimStart, trimEnd, duration, isScrubbing } = usePlaybackStore();
   const { chartHeight, setChartHeight } = useUIStore();
   const [visible, setVisible] = useState<Set<MetricKey>>(new Set(DEFAULT_VISIBLE));
   const containerRef = useRef<HTMLDivElement>(null);
@@ -90,8 +90,13 @@ export function TelemetryTimeline() {
     const minT = chartData[0].t;
     const maxT = chartData[chartData.length - 1].t;
     const dataTime = minT + pct * (maxT - minT);
-    const videoTime = dataTime + syncOffset;
+    let videoTime = dataTime + syncOffset;
     
+    // Clamp to trim bounds
+    const state = usePlaybackStore.getState();
+    const limitEnd = state.trimEnd || state.duration;
+    videoTime = Math.max(state.trimStart, Math.min(limitEnd, videoTime));
+
     setCurrentTime(videoTime);
     const video = document.querySelector('video');
     if (video) {
@@ -126,62 +131,20 @@ export function TelemetryTimeline() {
   const trimEndPct = getPct(Math.max(0, limitEnd - syncOffset));
 
   return (
-    <div className="flex flex-col gap-1.5 h-full select-none">
-      {/* Controls row */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <MetricSelector visible={visible} onChange={toggleMetric} />
-        {/* Height selector */}
-        <div className="flex gap-0.5 shrink-0">
-          {(['sm', 'md', 'lg', 'xl'] as ChartHeight[]).map((h) => (
-            <button
-              key={h}
-              onClick={() => setChartHeight(h)}
-              className={`w-6 h-5 text-xs rounded transition-colors ${
-                chartHeight === h ? 'text-white font-bold' : 'text-white/30 hover:text-white/60'
-              }`}
-              style={chartHeight === h ? { color: 'var(--t-primary)' } : {}}
-            >
-              {HEIGHT_LABELS[h]}
-            </button>
-          ))}
-        </div>
-      </div>
-
+    <div className="flex flex-row gap-4 h-full select-none pt-6 pl-2">
       {/* Chart */}
-      <div
-        ref={containerRef}
-        className="min-h-0 cursor-crosshair select-none relative"
-        style={{ height: heightPx }}
-        onPointerDown={(e) => {
-          setIsDragging(true);
-          usePlaybackStore.getState().setIsScrubbing(true);
-          e.preventDefault();
-          handleScrub(e.clientX);
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          if (isDragging) {
-            e.preventDefault();
-            handleScrub(e.clientX);
-          }
-        }}
-        onPointerUp={(e) => {
-          setIsDragging(false);
-          usePlaybackStore.getState().setIsScrubbing(false);
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }}
-        onPointerCancel={(e) => {
-          setIsDragging(false);
-          usePlaybackStore.getState().setIsScrubbing(false);
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }}
-      >
+      <div className="flex-1 min-w-0 relative">
+        <div
+          ref={containerRef}
+          className="min-h-0 select-none relative"
+          style={{ height: heightPx }}
+        >
         {chartData.length > 0 && (
-          <div className="absolute inset-0 pointer-events-none z-10" style={{ left: 45, right: 15 }}>
+          <div className="absolute inset-0 pointer-events-none z-20" style={{ left: 45, right: 15 }}>
             {/* Trim Start Mask */}
             {trimStartPct > 0 && (
               <div 
-                className="absolute top-0 bottom-0 left-0 bg-black/50 backdrop-blur-[1px] border-r border-red-500/50" 
+                className="absolute top-0 bottom-0 left-0 bg-white/5 backdrop-blur-[2px] border-r border-red-500" 
                 style={{ width: `${trimStartPct * 100}%` }} 
               />
             )}
@@ -189,8 +152,8 @@ export function TelemetryTimeline() {
             {/* Trim End Mask */}
             {trimEndPct < 1 && (
               <div 
-                className="absolute top-0 bottom-0 right-0 bg-black/50 backdrop-blur-[1px] border-l border-red-500/50" 
-                style={{ width: `${(1 - trimEndPct) * 100}%` }} 
+                className="absolute top-0 bottom-0 border-l border-red-500 bg-white/5 backdrop-blur-[2px]" 
+                style={{ right: -15, width: `calc(${(1 - trimEndPct) * 100}% + 15px)` }} 
               />
             )}
             
@@ -199,7 +162,37 @@ export function TelemetryTimeline() {
               className="absolute top-0 bottom-0 w-px bg-[var(--t-playhead)] shadow-[0_0_8px_var(--t-playhead)]"
               style={{ left: `${playheadPct * 100}%` }}
             >
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[var(--t-playhead)] -mt-1" />
+              <div 
+                className="absolute top-[-4px] left-1/2 -translate-x-1/2 w-4 h-6 bg-[var(--t-playhead)] rounded shadow-md cursor-grab active:cursor-grabbing pointer-events-auto flex items-center justify-center gap-[2px]"
+                onPointerDown={(e) => {
+                  setIsDragging(true);
+                  usePlaybackStore.getState().setIsScrubbing(true);
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleScrub(e.clientX);
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  if (isDragging) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleScrub(e.clientX);
+                  }
+                }}
+                onPointerUp={(e) => {
+                  setIsDragging(false);
+                  usePlaybackStore.getState().setIsScrubbing(false);
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }}
+                onPointerCancel={(e) => {
+                  setIsDragging(false);
+                  usePlaybackStore.getState().setIsScrubbing(false);
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }}
+              >
+                <div className="w-px h-2.5 bg-black/30" />
+                <div className="w-px h-2.5 bg-black/30" />
+              </div>
             </div>
           </div>
         )}
@@ -232,6 +225,7 @@ export function TelemetryTimeline() {
               content={<CustomTooltip />}
               isAnimationActive={false}
               cursor={{ stroke: 'rgba(255,255,255,0.15)', strokeWidth: 1 }}
+              wrapperStyle={{ zIndex: 100 }}
             />
 
             {visibleMetrics.map((metric) => {
@@ -253,7 +247,7 @@ export function TelemetryTimeline() {
             })}
 
             {/* Glowing dots tracking the playhead position on each line */}
-            {currentFrame && visibleMetrics.map((metric) => {
+            {!isScrubbing && currentFrame && visibleMetrics.map((metric) => {
               const def = METRICS[metric];
               const yId = YAXIS_MAP[metric] ?? 'speed';
               const val = currentFrame[metric as keyof typeof currentFrame] as number | null;
@@ -274,6 +268,29 @@ export function TelemetryTimeline() {
 
           </ComposedChart>
         </ResponsiveContainer>
+        </div>
+      </div>
+      
+      {/* Controls Column */}
+      <div className="w-28 shrink-0 flex flex-col gap-4">
+        {/* Height selector */}
+        <div className="flex gap-0.5 items-center bg-black/20 p-1 rounded">
+          {(['sm', 'md', 'lg', 'xl'] as ChartHeight[]).map((h) => (
+            <button
+              key={h}
+              onClick={() => setChartHeight(h)}
+              className={`flex-1 h-5 text-[10px] rounded transition-colors ${
+                chartHeight === h ? 'bg-white/10 text-white font-bold' : 'text-white/30 hover:text-white/60'
+              }`}
+              style={chartHeight === h ? { color: 'var(--t-primary)' } : {}}
+            >
+              {HEIGHT_LABELS[h]}
+            </button>
+          ))}
+        </div>
+        
+        {/* Toggles */}
+        <MetricSelector visible={visible} onChange={toggleMetric} />
       </div>
     </div>
   );

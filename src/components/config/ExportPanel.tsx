@@ -7,6 +7,8 @@ import { useVideoExport, ExportFormat } from '@/hooks/useVideoExport';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useUIStore } from '@/stores/useUIStore';
 
+import coasterAnimationUrl from '@/assets/coaster_animation.png';
+
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
 }
@@ -217,8 +219,14 @@ export function ExportPanel({ videoRef }: Props) {
             {/* Header / Icon */}
             <div className="flex flex-col items-center gap-3">
               {status === 'exporting' ? (
-                <div className="w-24 h-24 relative overflow-hidden flex items-center justify-center bg-black/20 rounded-2xl border border-white/5 shadow-inner">
-                  <img src="/coaster_animation.png" alt="Rendering..." className="w-full h-full object-contain p-2 drop-shadow-[0_0_8px_var(--t-primary)]" />
+                <div 
+                  className="w-full h-28 relative flex items-center justify-center overflow-hidden"
+                  style={{ 
+                    maskImage: 'linear-gradient(to right, transparent, black 15%, black 85%, transparent)',
+                    WebkitMaskImage: 'linear-gradient(to right, transparent, black 15%, black 85%, transparent)' 
+                  }}
+                >
+                  <img src={coasterAnimationUrl} alt="Rendering..." className="w-full h-full object-contain" />
                 </div>
               ) : status === 'done' ? (
                 <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">

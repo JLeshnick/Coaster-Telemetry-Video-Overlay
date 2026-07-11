@@ -12,7 +12,7 @@ interface Props {
 
 export function MetricSelector({ visible, onChange }: Props) {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 px-1">
+    <div className="flex flex-col gap-2 px-1">
       {CHART_METRICS.map((key) => {
         const def = METRICS[key];
         return (
