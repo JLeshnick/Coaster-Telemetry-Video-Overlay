@@ -76,11 +76,11 @@ export function TelemetryTimeline() {
 
   const [isDragging, setIsDragging] = useState(false);
 
+  const scrubTimerRef = useRef<NodeJS.Timeout | null>(null);
   const handleScrub = useCallback((clientX: number) => {
     if (!containerRef.current || !chartData.length) return;
     const rect = containerRef.current.getBoundingClientRect();
     
-    // Recharts ComposedChart spacing calibration
     const marginL = 45;
     const marginR = 15;
     const chartW = rect.width - marginL - marginR;
@@ -92,9 +92,16 @@ export function TelemetryTimeline() {
     const dataTime = minT + pct * (maxT - minT);
     const videoTime = dataTime + syncOffset;
     
-    const video = document.querySelector('video');
-    if (video) video.currentTime = videoTime;
     setCurrentTime(videoTime);
+    const video = document.querySelector('video');
+    if (video) {
+      if (!scrubTimerRef.current) {
+        video.currentTime = videoTime;
+        scrubTimerRef.current = setTimeout(() => {
+          scrubTimerRef.current = null;
+        }, 50);
+      }
+    }
   }, [chartData, syncOffset, setCurrentTime]);
 
   const telemetryTime = Math.max(0, currentTime - syncOffset);
@@ -134,6 +141,7 @@ export function TelemetryTimeline() {
         style={{ height: heightPx }}
         onPointerDown={(e) => {
           setIsDragging(true);
+          usePlaybackStore.getState().setIsScrubbing(true);
           e.preventDefault();
           handleScrub(e.clientX);
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -146,10 +154,12 @@ export function TelemetryTimeline() {
         }}
         onPointerUp={(e) => {
           setIsDragging(false);
+          usePlaybackStore.getState().setIsScrubbing(false);
           e.currentTarget.releasePointerCapture(e.pointerId);
         }}
         onPointerCancel={(e) => {
           setIsDragging(false);
+          usePlaybackStore.getState().setIsScrubbing(false);
           e.currentTarget.releasePointerCapture(e.pointerId);
         }}
       >

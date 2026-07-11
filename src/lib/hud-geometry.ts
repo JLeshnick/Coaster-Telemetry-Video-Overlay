@@ -43,8 +43,8 @@ export function computeWidgetBox(
   let wH: number;
 
   if (w.width && w.height) {
-    wW = layoutMode === 'docked' ? w.width * widgetScale : w.width;
-    wH = layoutMode === 'docked' ? w.height * widgetScale : w.height;
+    wW = w.width * widgetScale;
+    wH = w.height * widgetScale;
   } else {
     const dims = defaultDims(w);
     wW = dims.width * widgetScale;

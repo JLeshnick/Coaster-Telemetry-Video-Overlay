@@ -117,9 +117,9 @@ export function WidgetThemePicker() {
       const def = METRICS[w.metric];
       updateWidget(w.id, {
         color: def?.defaultColor || '#22d3ee',
-        fontColor: '#ffffff',
-        bgColor: '#0a0a14',
-        opacity: 0.88
+        fontColor: undefined,
+        bgColor: undefined,
+        opacity: undefined
       });
     });
   };

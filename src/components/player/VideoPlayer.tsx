@@ -63,7 +63,8 @@ export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hud
     if (!video) return;
 
     const onTime = () => {
-      const { trimStart, trimEnd } = usePlaybackStore.getState();
+      const { trimStart, trimEnd, isScrubbing } = usePlaybackStore.getState();
+      if (isScrubbing) return;
       const currentTrimEnd = trimEnd || video.duration;
       if (video.currentTime >= currentTrimEnd) {
         video.pause();

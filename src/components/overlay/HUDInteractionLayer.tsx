@@ -58,7 +58,7 @@ export function HUDInteractionLayer() {
 
   // Content-pixel boxes for hit-testing / handle placement (widgetScale = 1).
   const boxes = dims.w && dims.h
-    ? computeAllBoxes(widgets, layoutMode, dims.w, dims.h, canvasWidth, canvasHeight, 1)
+    ? computeAllBoxes(widgets, layoutMode, dims.w, dims.h, canvasWidth, canvasHeight, dims.w / canvasWidth)
     : new Map();
 
   const beginDrag = (e: React.PointerEvent, id: string) => {
