@@ -25,8 +25,8 @@ export function MetricSelector({ visible, onChange }: Props) {
             />
             <Label
               htmlFor={`metric-${key}`}
-              className="text-xs cursor-pointer"
-              style={{ color: visible.has(key) ? def.defaultColor : 'rgba(255,255,255,0.3)' }}
+              className="text-xs cursor-pointer font-medium"
+              style={{ color: visible.has(key) ? def.defaultColor : 'var(--t-text-muted)' }}
             >
               {def.label}
             </Label>

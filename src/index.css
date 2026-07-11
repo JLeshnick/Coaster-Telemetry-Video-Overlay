@@ -260,6 +260,25 @@
     --t-border-card: rgba(15, 23, 42, 0.08);
     --t-on-primary: #ffffff;
     --t-success:    #16a34a;
+
+    /* Shadcn overrides for light mode compatibility */
+    --background: oklch(0.985 0 0) !important;
+    --foreground: oklch(0.145 0 0) !important;
+    --card: oklch(1 0 0) !important;
+    --card-foreground: oklch(0.145 0 0) !important;
+    --popover: oklch(1 0 0) !important;
+    --popover-foreground: oklch(0.145 0 0) !important;
+    --primary: oklch(0.488 0.243 264.376) !important;
+    --primary-foreground: oklch(0.985 0 0) !important;
+    --secondary: oklch(0.967 0 0) !important;
+    --secondary-foreground: oklch(0.145 0 0) !important;
+    --muted: oklch(0.90 0 0) !important;
+    --muted-foreground: oklch(0.556 0 0) !important;
+    --accent: oklch(0.967 0 0) !important;
+    --accent-foreground: oklch(0.145 0 0) !important;
+    --border: oklch(0.92 0 0) !important;
+    --input: oklch(0.80 0 0) !important;
+    --ring: oklch(0.488 0.243 264.376) !important;
 }
 
 [data-theme="synthwave"] {
@@ -511,6 +530,15 @@
   .chart-collapse {
     transition: height 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     overflow: hidden;
+  }
+
+  /* Recharts Focus Outline Override */
+  .recharts-wrapper,
+  .recharts-surface,
+  .recharts-wrapper *:focus,
+  .recharts-wrapper *:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
   }
 }
 

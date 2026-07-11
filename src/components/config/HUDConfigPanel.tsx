@@ -22,79 +22,84 @@ export function HUDConfigPanel() {
       {/* Canvas configuration options */}
       <CanvasConfig />
 
-      {/* Preset selection bar */}
-      <PresetBar />
+      <div key={layoutMode} className="space-y-6 animate-slide-in-right">
+        {/* Preset selection bar */}
+        <PresetBar />
 
-      {/* Widget Custom Theme Presets */}
-      <WidgetThemePicker />
+        {/* Widget Custom Theme Presets */}
+        <WidgetThemePicker />
 
-      {/* Add widget dropdown */}
-      <div>
-        <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Add Widget</p>
-        <div className="flex gap-2">
-          <Select value={addMetric} onValueChange={(v) => setAddMetric(v as MetricKey)}>
-            <SelectTrigger className="flex-1 h-8 text-sm border-white/20 bg-white/5 text-white">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.values(METRICS).map((m) => (
-                <SelectItem key={m.key} value={m.key}>{m.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            size="sm"
-            className="h-8 bg-white/10 hover:bg-white/20 text-white border border-white/20"
-            onClick={() => addWidget(addMetric)}
-          >
-            <Plus className="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
-
-      {/* Active widgets list */}
-      <div>
-        <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Active Widgets</p>
-        <div className="space-y-2">
-          {widgets.length === 0 && (
-            <p className="text-sm text-white/30 py-2">No widgets. Add one.</p>
-          )}
-          {widgets.map((w, i) => (
-            <div
-              key={w.id}
-              draggable
-              onDragStart={() => setDragIndex(i)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => {
-                if (dragIndex !== null && dragIndex !== i) moveWidgetToIndex(dragIndex, i);
-                setDragIndex(null);
-              }}
-              onDragEnd={() => setDragIndex(null)}
-              className={dragIndex === i ? 'opacity-50' : ''}
-            >
-              <WidgetRow widget={w} layoutMode={layoutMode} index={i} total={widgets.length} />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Animation Style */}
-      <div className="border-t border-white/10 pt-4">
-        <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Value Animation Style</p>
-        <div className="flex gap-2">
-          {(['smooth', 'bouncy'] as const).map((a) => (
+        {/* Add widget dropdown */}
+        <div>
+          <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Add Widget</p>
+          <div className="flex gap-2">
+            <Select value={addMetric} onValueChange={(v) => setAddMetric(v as MetricKey)}>
+              <SelectTrigger className="flex-1 h-8 text-sm border-white/20 bg-white/5 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.values(METRICS).map((m) => (
+                  <SelectItem key={m.key} value={m.key}>{m.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button
-              key={a}
-              variant="outline"
               size="sm"
-              className={`border-white/20 bg-white/5 text-white/70 hover:text-white capitalize text-xs flex-1 ${
-                valueAnimation === a ? 'border-[var(--t-primary)] text-[var(--t-primary)] font-semibold bg-[var(--t-btn-bg)]' : ''
-              }`}
-              onClick={() => setValueAnimation(a)}
+              className="h-8 bg-white/10 hover:bg-white/20 text-white border border-white/20"
+              onClick={() => addWidget(addMetric)}
             >
-              {a}
+              <Plus className="w-4 h-4" />
             </Button>
-          ))}
+          </div>
+        </div>
+
+        {/* Active widgets list */}
+        <div>
+          <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Active Widgets</p>
+          <div className="space-y-2">
+            {widgets.length === 0 && (
+              <p className="text-sm text-white/30 py-2">No widgets. Add one.</p>
+            )}
+            {widgets.map((w, i) => (
+              <div
+                key={w.id}
+                draggable
+                onDragStart={() => setDragIndex(i)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => {
+                  if (dragIndex !== null && dragIndex !== i) moveWidgetToIndex(dragIndex, i);
+                  setDragIndex(null);
+                }}
+                onDragEnd={() => setDragIndex(null)}
+                className={dragIndex === i ? 'opacity-50' : ''}
+              >
+                <WidgetRow widget={w} layoutMode={layoutMode} index={i} total={widgets.length} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Animation Style */}
+        <div className="border-t border-white/10 pt-4">
+          <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Value Animation Style</p>
+          <div className="flex w-full bg-white/5 p-1 rounded-lg border border-white/5 gap-1">
+            {(['smooth', 'bouncy'] as const).map((a) => {
+              const active = valueAnimation === a;
+              return (
+                <button
+                  key={a}
+                  className={`flex-1 text-xs py-1.5 rounded-md transition-all border font-semibold capitalize cursor-pointer flex items-center justify-center ${
+                    active 
+                      ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25' 
+                      : 'bg-transparent text-white/40 border-transparent hover:text-white/70 hover:bg-white/3'
+                  }`}
+                  onClick={() => setValueAnimation(a)}
+                >
+                  {a}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
