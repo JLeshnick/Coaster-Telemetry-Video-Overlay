@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import {
   ComposedChart, Line, XAxis, YAxis, ReferenceDot, ResponsiveContainer,
   CartesianGrid, Tooltip,
@@ -64,6 +64,20 @@ export function TelemetryTimeline() {
   const { showTrimOverlay } = useUIStore();
   const [visible, setVisible] = useState<Set<MetricKey>>(new Set(DEFAULT_VISIBLE));
   const containerRef = useRef<HTMLDivElement>(null);
+  const [chartHeightPx, setChartHeightPx] = useState(200);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setChartHeightPx(entry.contentRect.height);
+      }
+    });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const tickCount = Math.max(3, Math.min(10, Math.floor(chartHeightPx / 40)));
 
   const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
     setVisible((prev) => {
@@ -141,7 +155,7 @@ export function TelemetryTimeline() {
           className="min-h-0 select-none relative h-full"
         >
         {chartData.length > 0 && (
-          <div className="absolute inset-0 pointer-events-none z-20" style={{ left: overlayLeft, right: 15 }}>
+          <div className="absolute inset-0 pointer-events-none z-20" style={{ left: overlayLeft, right: 15, clipPath: 'inset(0)' }}>
             {/* Trim Start Mask */}
             {showTrimOverlay && trimStartPct > 0 && (
               <div 
@@ -201,7 +215,7 @@ export function TelemetryTimeline() {
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={chartData}
-            margin={{ top: 4, right: 8, bottom: 4, left: chartLeftMargin }}
+            margin={{ top: 20, right: 8, bottom: 4, left: chartLeftMargin }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
             <XAxis
@@ -214,15 +228,26 @@ export function TelemetryTimeline() {
             {yAxisIds.map((id) => {
               const metric = visibleMetrics.find((m) => YAXIS_MAP[m] === id);
               const color = metric ? METRICS[metric].defaultColor : 'rgba(255,255,255,0.3)';
+              const unit = metric ? METRICS[metric].unit : '';
               return (
                 <YAxis
                   key={id}
                   yAxisId={id}
                   orientation="left"
                   width={35}
+                  tickCount={tickCount}
                   tick={{ fill: color, fontSize: 8 }}
                   tickLine={false}
                   axisLine={{ stroke: color, opacity: 0.15 }}
+                  label={{
+                    value: unit,
+                    position: 'top',
+                    offset: 8,
+                    fill: color,
+                    fontSize: 8,
+                    fontWeight: 'bold',
+                    style: { textAnchor: 'middle' }
+                  }}
                 />
               );
             })}
