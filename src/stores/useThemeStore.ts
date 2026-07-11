@@ -1,108 +1,103 @@
 import { create } from 'zustand';
 
-export type ThemeId = 'cyber' | 'neon' | 'racing' | 'ice' | 'void' | 'amber' | 'light' | 'synthwave' | 'dracula' | 'forest' | 'midnight';
+export type ThemeId = 'dark' | 'light';
 
 export interface Theme {
   id: ThemeId;
   name: string;
   description: string;
-  preview: string; // hex for swatch
+  preview: string;
 }
 
 export const THEMES: Theme[] = [
   {
-    id: 'cyber',
-    name: 'Cyber',
-    description: 'Cyan & purple on deep black',
-    preview: '#22d3ee',
-  },
-  {
-    id: 'neon',
-    name: 'Neon',
-    description: 'Lime green racing style',
-    preview: '#a3e635',
-  },
-  {
-    id: 'racing',
-    name: 'Racing',
-    description: 'Orange & red sports theme',
-    preview: '#f97316',
-  },
-  {
-    id: 'ice',
-    name: 'Ice',
-    description: 'Cool sky blue on dark navy',
-    preview: '#38bdf8',
-  },
-  {
-    id: 'void',
-    name: 'Void',
-    description: 'Minimal white on pure black',
-    preview: '#e5e5e5',
-  },
-  {
-    id: 'amber',
-    name: 'Amber',
-    description: 'Warm gold on dark brown',
-    preview: '#fbbf24',
+    id: 'dark',
+    name: 'Dark Mode',
+    description: 'Deep midnight theme',
+    preview: '#080810',
   },
   {
     id: 'light',
-    name: 'Light',
-    description: 'Clean light mode with blue accents',
-    preview: '#0ea5e9',
-  },
-  {
-    id: 'synthwave',
-    name: 'Synthwave',
-    description: 'Retro neon pink and violet',
-    preview: '#ff007f',
-  },
-  {
-    id: 'dracula',
-    name: 'Dracula',
-    description: 'Dracula purple, green and cyan',
-    preview: '#bd93f9',
-  },
-  {
-    id: 'forest',
-    name: 'Forest',
-    description: 'Emerald and lime forest colors',
-    preview: '#10b981',
-  },
-  {
-    id: 'midnight',
-    name: 'Midnight',
-    description: 'Deep royal blue on midnight black',
-    preview: '#3b82f6',
+    name: 'Light Mode',
+    description: 'Clean high contrast theme',
+    preview: '#f8fafc',
   },
 ];
 
 interface ThemeState {
   themeId: ThemeId;
+  accentColor: string;
   setTheme: (id: ThemeId) => void;
+  setAccentColor: (accent: string) => void;
 }
 
-function applyTheme(id: ThemeId) {
+function applyTheme(id: ThemeId, accent: string) {
   document.documentElement.setAttribute('data-theme', id);
-  try { localStorage.setItem('coaster-theme', id); } catch { /* ignore */ }
-}
+  
+  // Set CSS variables on the document element
+  const root = document.documentElement;
+  root.style.setProperty('--t-primary', accent);
+  root.style.setProperty('--t-process-bar', accent);
+  root.style.setProperty('--t-slider-thumb', accent);
+  
+  const rgb = hexToRgb(accent);
+  if (rgb) {
+    root.style.setProperty('--t-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.25)`);
+    root.style.setProperty('--t-btn-bg', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.15)`);
+    root.style.setProperty('--t-btn-hover', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.25)`);
+    root.style.setProperty('--t-slider-track', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.3)`);
+  }
 
-function loadSavedTheme(): ThemeId {
-  try {
-    const saved = localStorage.getItem('coaster-theme') as ThemeId | null;
-    if (saved && THEMES.find((t) => t.id === saved)) return saved;
+  try { 
+    localStorage.setItem('coaster-theme-mode', id); 
+    localStorage.setItem('coaster-theme-accent', accent); 
   } catch { /* ignore */ }
-  return 'cyber';
 }
 
-const initialTheme = loadSavedTheme();
-applyTheme(initialTheme);
+function hexToRgb(hex: string) {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result ? {
+    r: parseInt(result[1], 16),
+    g: parseInt(result[2], 16),
+    b: parseInt(result[3], 16)
+  } : null;
+}
+
+function loadSavedThemeMode(): ThemeId {
+  try {
+    const saved = localStorage.getItem('coaster-theme-mode') as ThemeId | null;
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch { /* ignore */ }
+  return 'dark';
+}
+
+function loadSavedAccent(mode: ThemeId): string {
+  try {
+    const saved = localStorage.getItem('coaster-theme-accent');
+    if (saved && /^#[0-9a-fA-F]{6}$/.test(saved)) return saved;
+  } catch { /* ignore */ }
+  return mode === 'light' ? '#0284c7' : '#22d3ee';
+}
+
+const initialMode = loadSavedThemeMode();
+const initialAccent = loadSavedAccent(initialMode);
+applyTheme(initialMode, initialAccent);
 
 export const useThemeStore = create<ThemeState>((set) => ({
-  themeId: initialTheme,
+  themeId: initialMode,
+  accentColor: initialAccent,
   setTheme: (id) => {
-    applyTheme(id);
-    set({ themeId: id });
+    set(() => {
+      const defaultAccent = id === 'light' ? '#0284c7' : '#22d3ee';
+      const savedAccent = localStorage.getItem('coaster-theme-accent') || defaultAccent;
+      applyTheme(id, savedAccent);
+      return { themeId: id, accentColor: savedAccent };
+    });
+  },
+  setAccentColor: (accent) => {
+    set((state) => {
+      applyTheme(state.themeId, accent);
+      return { accentColor: accent };
+    });
   },
 }));
