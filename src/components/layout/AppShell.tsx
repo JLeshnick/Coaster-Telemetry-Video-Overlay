@@ -277,7 +277,7 @@ export function AppShell() {
                 className="shrink-0 border-l border-white/10 flex flex-col bg-black/20"
                 style={{ width: sidebarWidth }}
               >
-                <div key={step} className="flex-1 flex flex-col overflow-hidden animate-fade-in">
+                <div key={step} className="flex-1 flex flex-col overflow-hidden animate-slide-in-right">
                   {step === 'sync' && (
                     <div className="flex-1 flex flex-col overflow-hidden">
                       <div className="px-4 py-3 border-b border-white/5">
