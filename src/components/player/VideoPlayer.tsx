@@ -19,6 +19,7 @@ interface Props {
 export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hudMode = 'design', maxVideoHeight }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
   const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
+  const videoAspectRatio = usePlaybackStore((s) => s.videoAspectRatio);
   const { canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode, splitScreen } = useHUDStore();
   const previewRenderer = useUIStore((s) => s.previewRenderer);
 
@@ -113,7 +114,7 @@ export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hud
       videoStyle = { left: 0, top: 0, width: '100%', height: '100%' };
     }
   } else {
-    videoStyle = { maxHeight: '100%', maxWidth: '100%' };
+    videoStyle = { maxHeight: '100%', maxWidth: '100%', display: 'block' };
     videoClass = "block relative z-10";
   }
 
@@ -129,9 +130,11 @@ export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hud
           height: 'auto',
           backgroundColor: canvasBgColor || 'transparent',
         } : {
-          display: 'inline-block',
+          aspectRatio: videoAspectRatio ? `${videoAspectRatio}` : undefined,
           maxHeight: '100%',
           maxWidth: '100%',
+          width: 'auto',
+          height: 'auto',
         }}
       >
         {forceCanvasLayout && marginFillMode === 'blur' && (
