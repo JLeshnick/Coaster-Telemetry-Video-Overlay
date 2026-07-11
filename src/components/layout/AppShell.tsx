@@ -160,13 +160,13 @@ export function AppShell() {
                       {/* Left: tab switcher (only when expanded) */}
                       <div className="flex-1 z-10">
                         {!isChartCollapsed && (
-                          <div className="flex items-center bg-black/50 rounded-full p-0.5 border border-white/8 gap-0.5 w-fit">
+                          <div className="flex items-center bg-[var(--t-bg-alt)] rounded-full p-0.5 border border-[var(--t-border)] gap-0.5 w-fit">
                             <button
                               onClick={() => setDataPanelTab('telemetry')}
-                              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all ${
+                              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all border ${
                                 dataPanelTab === 'telemetry'
-                                  ? 'bg-white/12 text-white'
-                                  : 'text-white/40 hover:text-white/70'
+                                  ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
+                                  : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)]'
                               }`}
                             >
                               <BarChart2 className="w-3 h-3" />
@@ -174,16 +174,16 @@ export function AppShell() {
                             </button>
                             <button
                               onClick={() => setDataPanelTab('track')}
-                              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all ${
+                              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all border ${
                                 dataPanelTab === 'track'
-                                  ? 'bg-white/12 text-white'
-                                  : 'text-white/40 hover:text-white/70'
+                                  ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
+                                  : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)]'
                               }`}
                             >
                               <Map className="w-3 h-3" />
                               Track Map
                               {trackPoints.length > 0 && (
-                                <span className="text-[10px] text-white/30 ml-0.5">{trackPoints.length} pts</span>
+                                <span className="text-[10px] opacity-60 ml-0.5">{trackPoints.length} pts</span>
                               )}
                             </button>
                           </div>

@@ -133,7 +133,6 @@ export function PlaybackControls({ videoRef }: Props) {
             className="w-full"
             style={{
               '--t-slider-thumb': '#fbbf24',
-              '--t-slider-track': '#fbbf24',
             } as React.CSSProperties}
           />
         </div>
