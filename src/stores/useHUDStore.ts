@@ -104,6 +104,8 @@ function makeWidget(
     width: Math.round(defaultDims.width * 2.4),
     height: Math.round(defaultDims.height * 2.4),
     lockAspectRatio: true,
+    fontColor: '#ffffff',
+    bgColor: 'rgba(10, 10, 20, 0.88)',
     ...(metric === 'timestamp' ? {
       timestampFormat: 'MM/DD/YYYY HH:mm:ss',
       timestampType: 'dynamic',

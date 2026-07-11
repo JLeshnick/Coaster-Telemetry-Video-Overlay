@@ -49,6 +49,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
   const [progress, setProgress]       = useState(0);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [exportedFilePath, setExportedFilePath] = useState<string | null>(null);
   const abortRef       = useRef(false);
   const downloadUrlRef = useRef<string | null>(null);
   const ffmpegRef      = useRef<FFmpeg | null>(null);
@@ -185,6 +186,8 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     const video = videoRef.current;
     if (!video) return;
 
+    setExportedFilePath(null);
+
     const electronAPI = (window as any).electronAPI;
 
     // =========================================================================
@@ -295,7 +298,10 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         });
 
         cleanUpDone = electronAPI.onExportDone((data: any) => {
-          if (data.exportId === exportId) resolve();
+          if (data.exportId === exportId) {
+            setExportedFilePath(data.outputVideoPath);
+            resolve();
+          }
         });
 
         cleanUpError = electronAPI.onExportError((data: any) => {
@@ -536,5 +542,12 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
   const cancelExport = useCallback(() => { abortRef.current = true; }, []);
 
-  return { status, progress, downloadUrl, startExport, cancelExport, errorMessage };
+  const resetExport = useCallback(() => {
+    setStatus('idle');
+    setProgress(0);
+    setErrorMessage(null);
+    setExportedFilePath(null);
+  }, []);
+
+  return { status, progress, downloadUrl, startExport, cancelExport, errorMessage, exportedFilePath, resetExport };
 }

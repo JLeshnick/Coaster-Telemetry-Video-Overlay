@@ -5,6 +5,8 @@ interface Props {
   subtext?: string;
   color: string;
   size?: 'sm' | 'md' | 'lg';
+  fontColor?: string;
+  bgColor?: string;
 }
 
 const SIZES = {
@@ -13,7 +15,7 @@ const SIZES = {
   lg: { main: '1.55rem', sub: '0.8rem',  px: '1.25rem', py: '0.75rem' },
 };
 
-export function LabelCard({ text, subtext, color, size = 'md' }: Props) {
+export function LabelCard({ text, subtext, color, size = 'md', fontColor, bgColor }: Props) {
   const sz = SIZES[size];
   const displayText = text || 'Custom Label';
 
@@ -26,14 +28,15 @@ export function LabelCard({ text, subtext, color, size = 'md' }: Props) {
         padding: `${sz.py} ${sz.px}`,
         boxShadow: `0 4px 20px ${color}25`,
         borderColor: `${color}30`,
+        background: bgColor,
       }}
     >
       <span
         className="font-bold text-white leading-tight tracking-wide"
         style={{
           fontSize: sz.main,
-          color,
-          textShadow: `0 0 12px ${color}60`,
+          color: fontColor ?? color,
+          textShadow: fontColor ? undefined : `0 0 12px ${color}60`,
         }}
       >
         {displayText}
@@ -41,7 +44,7 @@ export function LabelCard({ text, subtext, color, size = 'md' }: Props) {
       {subtext && (
         <span
           className="text-white/55 font-medium tracking-widest uppercase mt-0.5"
-          style={{ fontSize: sz.sub }}
+          style={{ fontSize: sz.sub, color: fontColor ? `${fontColor}8c` : undefined }}
         >
           {subtext}
         </span>

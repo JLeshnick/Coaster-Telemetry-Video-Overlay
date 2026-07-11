@@ -9,6 +9,8 @@ interface Props {
   size?: 'sm' | 'md' | 'lg';
   valueAnimation?: 'smooth' | 'bouncy';
   precision?: number;
+  fontColor?: string;
+  bgColor?: string;
 }
 
 const SIZES = {
@@ -32,7 +34,7 @@ function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg
   return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`;
 }
 
-export function CircularGauge({ value, label, unit, max, color, size = 'md', valueAnimation = 'smooth', precision = 1 }: Props) {
+export function CircularGauge({ value, label, unit, max, color, size = 'md', valueAnimation = 'smooth', precision = 1, fontColor, bgColor }: Props) {
   const { r, sw, outer, fontSize, labelSize } = SIZES[size];
   const cx = outer / 2, cy = outer / 2;
 
@@ -51,7 +53,7 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md', val
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.3 }}
       className="glass rounded-2xl flex flex-col items-center justify-center select-none"
-      style={{ width: outer, height: outer }}
+      style={{ width: outer, height: outer, background: bgColor }}
     >
       <svg width={outer} height={outer} style={{ position: 'absolute' }}>
         {/* Track */}
@@ -76,22 +78,22 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md', val
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
             className="font-bold font-mono leading-none text-white drop-shadow-md"
-            style={{ fontSize, textShadow: `0 0 10px ${color}80` }}
+            style={{ fontSize, color: fontColor, textShadow: fontColor ? undefined : `0 0 10px ${color}80` }}
           >
             {displayVal}
           </motion.span>
         ) : (
           <span 
             className="font-bold font-mono leading-none text-white drop-shadow-md"
-            style={{ fontSize, textShadow: `0 0 10px ${color}80` }}
+            style={{ fontSize, color: fontColor, textShadow: fontColor ? undefined : `0 0 10px ${color}80` }}
           >
             {displayVal}
           </span>
         )}
-        <span className="text-white/80 font-mono" style={{ fontSize: labelSize }}>
+        <span className="text-white/80 font-mono" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}cc` : undefined }}>
           {unit}
         </span>
-        <span className="text-white/40 uppercase tracking-wider font-semibold" style={{ fontSize: labelSize }}>
+        <span className="text-white/40 uppercase tracking-wider font-semibold" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}66` : undefined }}>
           {label}
         </span>
       </div>

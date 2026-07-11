@@ -142,9 +142,9 @@ export function HUDLayer({ videoRef }: Props) {
       );
     } else {
       if (w.type === 'gauge') {
-        child = <CircularGauge value={value} label={def?.label} unit={def?.unit} max={resolvedMax} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
+        child = <CircularGauge value={value} label={def?.label} unit={def?.unit} max={resolvedMax} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} fontColor={w.fontColor} bgColor={w.bgColor} />;
       } else if (w.type === 'readout') {
-        child = <NumericReadout value={value} label={def?.label} unit={def?.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
+        child = <NumericReadout value={value} label={def?.label} unit={def?.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} fontColor={w.fontColor} bgColor={w.bgColor} />;
       } else if (w.type === 'sparkline') {
         child = <MiniSparkline data={getSparklineData(w.metric)} color={w.color} label={def?.label} unit={def?.unit} currentValue={value} precision={precision} />;
       } else if (w.type === 'orientation') {
@@ -154,7 +154,7 @@ export function HUDLayer({ videoRef }: Props) {
       } else if (w.type === 'speed-bar') {
         child = <SpeedBar value={value} max={resolvedMax} label={def?.label} unit={def?.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
       } else if (w.type === 'label-card') {
-        child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} />;
+        child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} fontColor={w.fontColor} bgColor={w.bgColor} />;
       } else if (w.type === 'timestamp-card') {
         const projectStore = useProjectStore.getState();
         const baseDate = projectStore.videoMetadata?.recordDate || null;
@@ -165,7 +165,7 @@ export function HUDLayer({ videoRef }: Props) {
           w.timestampType ?? 'dynamic',
           w.timestampTimezone ?? 'local'
         );
-        child = <LabelCard text={formattedDate} subtext={w.labelSubtext} color={w.color} size={w.size} />;
+        child = <LabelCard text={formattedDate} subtext={w.labelSubtext} color={w.color} size={w.size} fontColor={w.fontColor} bgColor={w.bgColor} />;
       } else if (w.type === 'timer') {
         child = <RideTimer color={w.color} size={w.size} direction={w.timerDirection ?? 'up'} />;
       } else if (w.type === 'compass-rose') {
