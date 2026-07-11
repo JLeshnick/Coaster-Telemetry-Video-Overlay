@@ -1,3 +1,4 @@
+import React, { useRef } from 'react';
 import { Play, Pause, SkipBack, SkipForward, ChevronLeft, ChevronRight, Scissors } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
@@ -54,10 +55,18 @@ export function PlaybackControls({ videoRef }: Props) {
     videoRef.current?.pause();
   };
 
+  const scrubTimerRef = useRef<NodeJS.Timeout | null>(null);
   const onScrubChange = (value: number[]) => {
     setCurrentTime(value[0]);
     const v = videoRef.current;
-    if (v) v.currentTime = value[0];
+    if (v) {
+      if (!scrubTimerRef.current) {
+        v.currentTime = value[0];
+        scrubTimerRef.current = setTimeout(() => {
+          scrubTimerRef.current = null;
+        }, 50);
+      }
+    }
   };
 
   const onScrubEnd = (value: number[]) => {
