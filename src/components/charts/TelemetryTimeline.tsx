@@ -79,6 +79,13 @@ export function TelemetryTimeline() {
 
   const tickCount = Math.max(3, Math.min(10, Math.floor(chartHeightPx / 40)));
 
+  const visibleMetrics = Array.from(visible);
+  const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
+
+  // Dynamic spacing offsets for stacking multiple left Y-axes natively
+  const chartLeftMargin = 8;
+  const overlayLeft = chartLeftMargin + yAxisIds.length * 35;
+
   const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
     setVisible((prev) => {
       const next = new Set(prev);
@@ -94,7 +101,7 @@ export function TelemetryTimeline() {
     if (!containerRef.current || !chartData.length) return;
     const rect = containerRef.current.getBoundingClientRect();
     
-    const marginL = 45;
+    const marginL = overlayLeft;
     const marginR = 15;
     const chartW = rect.width - marginL - marginR;
     const clickX = clientX - rect.left - marginL;
@@ -120,18 +127,10 @@ export function TelemetryTimeline() {
         }, 50);
       }
     }
-  }, [chartData, syncOffset, setCurrentTime]);
+  }, [chartData, syncOffset, setCurrentTime, overlayLeft]);
 
   const telemetryTime = Math.max(0, currentTime - syncOffset);
   const currentFrame = getInterpolatedFrame(telemetryTime);
-
-  const visibleMetrics = Array.from(visible);
-  const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
-
-  // Dynamic spacing offsets for stacking multiple left Y-axes natively
-  const chartLeftMargin = 8;
-  const overlayLeft = chartLeftMargin + yAxisIds.length * 35;
-
 
   // Map absolute times to X-axis percentages for native overlay rendering
   const minT = chartData.length > 0 ? chartData[0].t : 0;
@@ -246,7 +245,8 @@ export function TelemetryTimeline() {
                     fill: color,
                     fontSize: 8,
                     fontWeight: 'bold',
-                    style: { textAnchor: 'end' }
+                    style: { textAnchor: 'end' },
+                    dx: 12
                   }}
                 />
               );
