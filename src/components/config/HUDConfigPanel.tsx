@@ -22,7 +22,7 @@ export function HUDConfigPanel() {
       {/* Canvas configuration options */}
       <CanvasConfig />
 
-      <div key={layoutMode} className="space-y-6 animate-slide-in-right">
+      <div className="space-y-6">
         {/* Preset selection bar */}
         <PresetBar />
 
