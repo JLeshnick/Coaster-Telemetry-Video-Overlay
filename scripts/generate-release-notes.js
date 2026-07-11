@@ -23,17 +23,24 @@ async function getLatestGoodRelease() {
       
       // Find the latest release that was successfully published and is not a fallback/empty release
       const latestGoodRelease = releases.find(r => {
+        console.log(`[Debug] Checking tag: ${r.tag_name} against currentTag: ${currentTag}`);
+        
         // Exclude the current version being built (prevents race condition between runners)
-        if (r.tag_name === currentTag) return false;
+        if (r.tag_name === currentTag) {
+          console.log(`[Debug] Skipping ${r.tag_name} because it matches currentTag`);
+          return false;
+        }
         
         // If building a v2.0.x release, roll up all commits since the last v1 release (v1.2.0)
         // by excluding other v2.0.x tags from being baselines
-        if (currentTag.startsWith('v2.0.') && r.tag_name.startsWith('v2.0.')) return false;
+        if (currentTag.startsWith('v2.0.') && r.tag_name.startsWith('v2.0.')) {
+          console.log(`[Debug] Skipping ${r.tag_name} because both start with v2.0.`);
+          return false;
+        }
         
-        return !r.draft && 
-               !r.prerelease && 
-               r.body && 
-               !r.body.includes('Initial release reference');
+        const isValid = !r.draft && !r.prerelease && r.body && !r.body.includes('Initial release reference');
+        console.log(`[Debug] isValid for ${r.tag_name}: ${isValid}`);
+        return isValid;
       });
       if (latestGoodRelease) {
         console.log(`[Release Notes] Found latest successfully published release tag on GitHub: ${latestGoodRelease.tag_name} (published at ${latestGoodRelease.published_at})`);
