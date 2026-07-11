@@ -1,4 +1,4 @@
-import { Activity, Keyboard, Save, FolderOpen, Plus, Settings, Undo, Redo } from 'lucide-react';
+import { Keyboard, Save, FolderOpen, Plus, Settings, Undo, Redo } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -9,6 +9,7 @@ import { ProjectModal } from '@/components/config/ProjectModal';
 import { SettingsModal } from '@/components/config/SettingsModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
 import { StepNav } from '@/components/layout/StepNav';
+import { CoasterIcon } from '@/components/icons/CoasterIcon';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export function Header() {
@@ -85,7 +86,7 @@ export function Header() {
     <>
       <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-black/40 backdrop-blur-sm shrink-0 relative z-50">
         <div className="flex items-center gap-2.5 shrink-0">
-          <Activity className="w-5 h-5" style={{ color: 'var(--t-primary)' }} />
+          <CoasterIcon className="w-6 h-6 shrink-0" style={{ color: 'var(--t-primary)' }} />
           <h1 className="text-base font-semibold tracking-tight text-white flex items-center">
             Coaster HUD Studio
             {projectName && (
