@@ -154,8 +154,6 @@ export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hud
           preload="metadata"
           playsInline
         />
-        {/* Sync step: always show the minimal canvas alignment overlay. */}
-        {hudMode === 'sync' && <HUDCanvasLayer videoRef={videoRef} hudMode="sync" />}
 
         {/* Design/export: full HUD via the selected renderer. */}
         {showHUD && hudMode !== 'sync' && (previewRenderer === 'canvas'

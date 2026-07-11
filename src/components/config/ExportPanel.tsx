@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, AlertCircle, Video, X, FolderOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -212,7 +213,7 @@ export function ExportPanel({ videoRef }: Props) {
       </div>
 
       {/* Full-Screen Blurring Exporting Overlay */}
-      {status !== 'idle' && (
+      {status !== 'idle' && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#080810]/80 backdrop-blur-xl animate-in fade-in duration-300">
           <div className="w-full max-w-lg glass rounded-2xl p-6 border border-white/10 shadow-2xl mx-4 space-y-6 text-center relative overflow-hidden">
             
@@ -356,7 +357,8 @@ export function ExportPanel({ videoRef }: Props) {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
