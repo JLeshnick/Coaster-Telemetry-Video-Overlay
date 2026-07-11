@@ -1,5 +1,10 @@
 import { create } from 'zustand';
+import type { MetricKey } from '@/lib/types';
 import type { WorkflowStep } from '@/lib/types';
+
+// Canonical display order for chart metrics (stable regardless of toggle sequence)
+export const DEFAULT_VISIBLE_METRICS: MetricKey[] = ['speed', 'gForce', 'altitude'];
+export const METRIC_DISPLAY_ORDER: MetricKey[] = ['speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'dbfs'];
 
 export type ChartHeight = 'sm' | 'md' | 'lg' | 'xl';
 export const CHART_HEIGHT_PX: Record<ChartHeight, number> = {
@@ -29,6 +34,8 @@ interface UIState {
   dataPanelHeight: number;
   showTrimOverlay: boolean;
   unitSystem: 'imperial' | 'metric';
+  /** Which telemetry metrics are visible in the chart (shared between normal + fullscreen views) */
+  visibleChartMetrics: Set<MetricKey>;
 
   setStep: (step: WorkflowStep) => void;
   setSyncPanelTab: (tab: UIState['syncPanelTab']) => void;
@@ -43,6 +50,7 @@ interface UIState {
   setDataPanelHeight: (h: number) => void;
   setShowTrimOverlay: (s: boolean) => void;
   setUnitSystem: (sys: 'imperial' | 'metric') => void;
+  toggleChartMetric: (metric: MetricKey, on: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -59,6 +67,7 @@ export const useUIStore = create<UIState>((set) => ({
   dataPanelHeight: 200,
   showTrimOverlay: true,
   unitSystem: (typeof localStorage !== 'undefined' && localStorage.getItem('unit-system') === 'metric') ? 'metric' : 'imperial',
+  visibleChartMetrics: new Set<MetricKey>(DEFAULT_VISIBLE_METRICS),
 
   setStep: (step: WorkflowStep) => {
     set({ step });
@@ -84,4 +93,10 @@ export const useUIStore = create<UIState>((set) => ({
     try { localStorage.setItem('unit-system', unitSystem); } catch { /* ignore */ }
     set({ unitSystem });
   },
+  toggleChartMetric: (metric: MetricKey, on: boolean) =>
+    set((state) => {
+      const next = new Set(state.visibleChartMetrics);
+      if (on) next.add(metric); else next.delete(metric);
+      return { visibleChartMetrics: next };
+    }),
 }));

@@ -5,12 +5,11 @@ import {
 } from 'recharts';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
-import { useUIStore } from '@/stores/useUIStore';
+import { useUIStore, METRIC_DISPLAY_ORDER } from '@/stores/useUIStore';
 import { METRICS } from '@/lib/constants';
 import type { MetricKey } from '@/lib/types';
 import { MetricSelector } from './MetricSelector';
 
-const DEFAULT_VISIBLE: MetricKey[] = ['speed', 'gForce', 'altitude'];
 
 const YAXIS_MAP: Partial<Record<MetricKey, string>> = {
   speed: 'speed',
@@ -22,8 +21,6 @@ const YAXIS_MAP: Partial<Record<MetricKey, string>> = {
 };
 
 const YAXIS_WIDTH = 35;
-// chart top margin (must match ComposedChart margin.top)
-const CHART_TOP_MARGIN = 20;
 
 const getMetricUnit = (metric: MetricKey, system: 'imperial' | 'metric') => {
   if (metric === 'speed') return system === 'metric' ? 'KMH' : 'MPH';
@@ -78,8 +75,8 @@ export function TelemetryTimeline() {
   const chartData = useTelemetryStore((s) => s.chartData);
   const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
   const { currentTime, syncOffset, setCurrentTime, trimStart, trimEnd, duration, isScrubbing } = usePlaybackStore();
-  const { showTrimOverlay } = useUIStore();
-  const [visible, setVisible] = useState<Set<MetricKey>>(new Set(DEFAULT_VISIBLE));
+  const { showTrimOverlay, visibleChartMetrics, toggleChartMetric } = useUIStore();
+  // No local visible state — use global store so normal + fullscreen views stay in sync
   const containerRef = useRef<HTMLDivElement>(null);
   const [chartHeightPx, setChartHeightPx] = useState(200);
 
@@ -96,7 +93,8 @@ export function TelemetryTimeline() {
 
   const tickCount = Math.max(3, Math.min(10, Math.floor(chartHeightPx / 40)));
 
-  const visibleMetrics = Array.from(visible);
+  // Always sort in canonical display order so yAxisIds never reorders when metrics are toggled
+  const visibleMetrics = METRIC_DISPLAY_ORDER.filter((m) => visibleChartMetrics.has(m));
   const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
 
   // Dynamic spacing offsets for stacking multiple left Y-axes natively
@@ -115,12 +113,8 @@ export function TelemetryTimeline() {
   }, [chartData, unitSystem]);
 
   const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
-    setVisible((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(metric); else next.delete(metric);
-      return next;
-    });
-  }, []);
+    toggleChartMetric(metric, on);
+  }, [toggleChartMetric]);
 
   const [isDragging, setIsDragging] = useState(false);
 
@@ -181,34 +175,6 @@ export function TelemetryTimeline() {
           ref={containerRef}
           className="min-h-0 select-none relative h-full"
         >
-        {/* Unit labels: one per Y-axis, right-aligned to each axis slot */}
-        {chartData.length > 0 && (
-          <div className="absolute pointer-events-none" style={{ top: CHART_TOP_MARGIN, left: chartLeftMargin }}>
-            {yAxisIds.map((id, i) => {
-              const metric = visibleMetrics.find((m) => YAXIS_MAP[m] === id);
-              const color = metric ? METRICS[metric].defaultColor : 'rgba(255,255,255,0.3)';
-              const unit = metric ? getMetricUnit(metric, unitSystem) : '';
-              return (
-                <div
-                  key={id}
-                  style={{
-                    position: 'absolute',
-                    left: i * YAXIS_WIDTH,
-                    width: YAXIS_WIDTH - 8,
-                    textAlign: 'right',
-                    color,
-                    fontSize: 11,
-                    fontWeight: 'bold',
-                    lineHeight: 1,
-                    userSelect: 'none',
-                  }}
-                >
-                  {unit}
-                </div>
-              );
-            })}
-          </div>
-        )}
 
         {chartData.length > 0 && (
           <div className="absolute inset-0 pointer-events-none z-20" style={{ left: overlayLeft, right: 15 }}>
@@ -296,6 +262,28 @@ export function TelemetryTimeline() {
                   tickLine={false}
                   axisLine={{ stroke: color, opacity: 0.15 }}
                   padding={{ top: 18, bottom: 0 }}
+                  label={{
+                    content: ({ viewBox }: any) => {
+                      if (!viewBox) return null;
+                      // Align right edge with tick text:
+                      // tick text sits at axisRight - tickSize(6) - tickMargin(2) = axisRight - 8
+                      const x = viewBox.x + viewBox.width - 8;
+                      const y = viewBox.y + 2;
+                      return (
+                        <text
+                          x={x}
+                          y={y}
+                          textAnchor="end"
+                          dominantBaseline="hanging"
+                          fill={color}
+                          fontSize={11}
+                          fontWeight="bold"
+                        >
+                          {unit}
+                        </text>
+                      );
+                    },
+                  }}
                 />
               );
             })}
@@ -354,7 +342,7 @@ export function TelemetryTimeline() {
       <div className="w-44 shrink-0 flex flex-col gap-4">
         
         {/* Toggles */}
-        <MetricSelector visible={visible} onChange={toggleMetric} />
+        <MetricSelector visible={visibleChartMetrics} onChange={toggleMetric} />
       </div>
     </div>
   );
