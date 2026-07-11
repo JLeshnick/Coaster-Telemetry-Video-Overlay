@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
   ComposedChart, Line, XAxis, YAxis, ReferenceDot, ResponsiveContainer,
   CartesianGrid, Tooltip,
@@ -21,11 +21,22 @@ const YAXIS_MAP: Partial<Record<MetricKey, string>> = {
   dbfs: 'dbfs',
 };
 
+const getMetricUnit = (metric: MetricKey, system: 'imperial' | 'metric') => {
+  if (metric === 'speed') return system === 'metric' ? 'KMH' : 'MPH';
+  if (metric === 'altitude') return system === 'metric' ? 'M' : 'FT';
+  const def = METRICS[metric];
+  if (!def) return '';
+  if (def.unit === '°') return 'DEG';
+  if (def.unit === 'G') return 'Gs';
+  return def.unit;
+};
+
 // Custom tooltip that flips left when near the right edge
 function CustomTooltip({ active, payload, label, coordinate, viewBox }: any) {
   if (!active || !payload?.length) return null;
 
   const flip = coordinate && viewBox && coordinate.x > (viewBox.width ?? 0) * 0.65;
+  const system = useUIStore.getState().unitSystem;
 
   return (
     <div
@@ -45,10 +56,12 @@ function CustomTooltip({ active, payload, label, coordinate, viewBox }: any) {
         t = {Number(label).toFixed(2)}s
       </p>
       {payload.map((p: any) => {
-        const def = Object.values(METRICS).find((m) => m.key === p.dataKey);
+        const metricKey = p.dataKey as MetricKey;
+        const def = METRICS[metricKey];
+        const unit = getMetricUnit(metricKey, system);
         return (
           <p key={p.dataKey} style={{ color: p.color, margin: '2px 0' }}>
-            {def?.label ?? p.dataKey}: {Number(p.value).toFixed(2)} {def?.unit ?? ''}
+            {def?.label ?? p.dataKey}: {Number(p.value).toFixed(2)} {unit}
           </p>
         );
       })}
@@ -85,6 +98,17 @@ export function TelemetryTimeline() {
   // Dynamic spacing offsets for stacking multiple left Y-axes natively
   const chartLeftMargin = 8;
   const overlayLeft = chartLeftMargin + yAxisIds.length * 35;
+
+  const unitSystem = useUIStore((s) => s.unitSystem);
+  const convertedChartData = useMemo(() => {
+    if (unitSystem === 'imperial') return chartData;
+    return chartData.map((d) => {
+      const next = { ...d };
+      if ('speed' in next && next.speed !== null) next.speed = next.speed * 1.60934;
+      if ('altitude' in next && next.altitude !== null) next.altitude = next.altitude / 3.28084;
+      return next;
+    });
+  }, [chartData, unitSystem]);
 
   const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
     setVisible((prev) => {
@@ -213,7 +237,7 @@ export function TelemetryTimeline() {
 
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
-            data={chartData}
+            data={convertedChartData}
             margin={{ top: 20, right: 8, bottom: 4, left: chartLeftMargin }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -227,7 +251,7 @@ export function TelemetryTimeline() {
             {yAxisIds.map((id) => {
               const metric = visibleMetrics.find((m) => YAXIS_MAP[m] === id);
               const color = metric ? METRICS[metric].defaultColor : 'rgba(255,255,255,0.3)';
-              const unit = metric ? METRICS[metric].unit : '';
+              const unit = metric ? getMetricUnit(metric, unitSystem) : '';
               return (
                 <YAxis
                   key={id}
@@ -235,7 +259,7 @@ export function TelemetryTimeline() {
                   orientation="left"
                   width={35}
                   tickCount={tickCount}
-                  tick={{ fill: color, fontSize: 8 }}
+                  tick={{ fill: color, fontSize: 9.5 }}
                   tickLine={false}
                   axisLine={{ stroke: color, opacity: 0.15 }}
                   label={{
@@ -243,10 +267,10 @@ export function TelemetryTimeline() {
                     position: 'top',
                     offset: 8,
                     fill: color,
-                    fontSize: 8,
+                    fontSize: 10.5,
                     fontWeight: 'bold',
-                    style: { textAnchor: 'end' },
-                    dx: 12
+                    style: { textAnchor: 'end', textDecoration: 'underline' },
+                    dx: 17.5
                   }}
                 />
               );
