@@ -2,13 +2,44 @@ import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
-function getPreviousTag() {
+async function getPreviousTag() {
+  const repo = 'JLeshnick/Coaster-Telemetry-Video-Overlay';
+  const url = `https://api.github.com/repos/${repo}/releases`;
+  
   try {
-    // Finds the closest tag before HEAD
+    const headers = {
+      'User-Agent': 'release-notes-generator'
+    };
+    if (process.env.GITHUB_TOKEN) {
+      headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
+    const response = await fetch(url, { headers });
+    if (response.ok) {
+      const releases = await response.json();
+      // Find the latest release that was successfully published and is not a fallback/empty release
+      const latestGoodRelease = releases.find(r => 
+        !r.draft && 
+        !r.prerelease && 
+        r.body && 
+        !r.body.includes('Initial release reference')
+      );
+      if (latestGoodRelease) {
+        console.log(`Found latest successfully published release tag on GitHub: ${latestGoodRelease.tag_name}`);
+        return latestGoodRelease.tag_name;
+      }
+    } else {
+      console.log(`GitHub API returned status ${response.status}. Falling back to git describe.`);
+    }
+  } catch (err) {
+    console.log('Failed to fetch releases from GitHub API, falling back to git describe:', err.message);
+  }
+
+  try {
+    // Fallback: Finds the closest tag before HEAD
     const tag = execSync('git describe --tags --abbrev=0 HEAD^', { encoding: 'utf8' }).trim();
     return tag;
   } catch (err) {
-    console.log('No previous tag found:', err.message);
+    console.log('No previous tag found via git describe:', err.message);
     return null;
   }
 }
@@ -35,8 +66,8 @@ function getCommitLogs(prevTag) {
   }
 }
 
-function generateReleaseNotes() {
-  const prevTag = getPreviousTag();
+async function generateReleaseNotes() {
+  const prevTag = await getPreviousTag();
   const commits = getCommitLogs(prevTag);
   
   const features = [];
@@ -72,7 +103,15 @@ function generateReleaseNotes() {
   let md = '';
   
   // Title / Tag
-  const currentTag = process.env.GITHUB_REF_NAME || 'v1.0.4';
+  let currentTag = process.env.GITHUB_REF_NAME || '';
+  if (!currentTag || currentTag === 'main' || currentTag === 'master') {
+    try {
+      const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+      currentTag = `v${pkg.version}`;
+    } catch (err) {
+      currentTag = 'Release';
+    }
+  }
   md += `# Coaster HUD Studio ${currentTag}\n\n`;
   
   md += `## 🚀 What's New\n\n`;
@@ -140,4 +179,7 @@ function generateReleaseNotes() {
   console.log('Successfully generated release_notes.md');
 }
 
-generateReleaseNotes();
+generateReleaseNotes().catch(err => {
+  console.error('Error generating release notes:', err);
+  process.exit(1);
+});
