@@ -163,7 +163,7 @@ export function TelemetryTimeline() {
               style={{ left: `${playheadPct * 100}%` }}
             >
               <div 
-                className="absolute top-[-4px] left-1/2 -translate-x-1/2 w-4 h-6 bg-[var(--t-playhead)] rounded shadow-md cursor-grab active:cursor-grabbing pointer-events-auto flex items-center justify-center gap-[2px]"
+                className="absolute top-[-24px] left-1/2 -translate-x-1/2 w-4 h-5 bg-[var(--t-playhead)] rounded shadow-md cursor-grab active:cursor-grabbing pointer-events-auto flex items-center justify-center gap-[2px]"
                 onPointerDown={(e) => {
                   setIsDragging(true);
                   usePlaybackStore.getState().setIsScrubbing(true);
@@ -272,7 +272,7 @@ export function TelemetryTimeline() {
       </div>
       
       {/* Controls Column */}
-      <div className="w-28 shrink-0 flex flex-col gap-4">
+      <div className="w-44 shrink-0 flex flex-col gap-4">
         {/* Height selector */}
         <div className="flex gap-0.5 items-center bg-black/20 p-1 rounded">
           {(['sm', 'md', 'lg', 'xl'] as ChartHeight[]).map((h) => (
