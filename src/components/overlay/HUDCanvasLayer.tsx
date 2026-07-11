@@ -143,7 +143,7 @@ export function HUDCanvasLayer({ videoRef, hudMode = 'design' }: Props) {
   }, []);
 
   return (
-    <div ref={containerRef} className="absolute inset-0 z-20 pointer-events-none overflow-hidden">
+    <div ref={containerRef} className="absolute inset-0 z-20 pointer-events-none overflow-hidden animate-fade-in">
       <canvas ref={canvasRef} className="w-full h-full" />
     </div>
   );
