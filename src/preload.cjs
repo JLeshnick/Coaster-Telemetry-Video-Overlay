@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   probeVideo: (filePath) => ipcRenderer.invoke('video:probe', filePath),
   revealFile: (filePath) => ipcRenderer.invoke('file:reveal', filePath),
+  playFile:   (filePath) => ipcRenderer.invoke('file:play', filePath),
   statFile:   (filePath) => ipcRenderer.invoke('file:stat', filePath),
 
   onExportProgress: (callback) => {

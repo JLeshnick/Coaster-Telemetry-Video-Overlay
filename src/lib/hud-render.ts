@@ -32,7 +32,8 @@ function drawCard(
   color = 'transparent',
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  bgColor?: string
 ) {
   ctx.save();
 
@@ -51,10 +52,14 @@ function drawCard(
   ctx.roundRect(x, y, w, h, radius);
 
   // Glassmorphism gradient: matches `.glass` linear-gradient
-  const grad = ctx.createLinearGradient(x, y, x + w, y + h); // 135 deg approx
-  grad.addColorStop(0, 'rgba(255,255,255,0.05)');
-  grad.addColorStop(1, 'rgba(10,10,20,0.88)');
-  ctx.fillStyle = grad;
+  if (bgColor) {
+    ctx.fillStyle = bgColor;
+  } else {
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h); // 135 deg approx
+    grad.addColorStop(0, 'rgba(255,255,255,0.05)');
+    grad.addColorStop(1, 'rgba(10,10,20,0.88)');
+    ctx.fillStyle = grad;
+  }
   ctx.fill();
 
   // Border: 1px rgba(255,255,255,0.12) matches --t-border default
@@ -103,7 +108,9 @@ function drawCircularGauge(
   max: number, color: string, precision: number,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string
 ) {
   const bucket = wW <= 88 ? 'sm' : wW <= 118 ? 'md' : 'lg';
   const { r: baseR, sw: baseSw, outer: baseOuter, valPx: baseVal, labelPx: baseLabel } = GAUGE_SIZES[bucket];
@@ -117,7 +124,7 @@ function drawCircularGauge(
   const cx = bx + wW / 2;
   const cy = by + wH / 2;
 
-  drawCard(ctx, bx, by, wW, wH, 16 * scale, color, backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, wW, wH, 16 * scale, color, backgroundSource, canvasW, canvasH, bgColor);
 
   ctx.save();
   ctx.lineCap = 'round';
@@ -145,20 +152,22 @@ function drawCircularGauge(
   ctx.textAlign    = 'center';
   ctx.textBaseline = 'middle';
 
-  ctx.fillStyle   = '#ffffff';
+  ctx.fillStyle   = fontColor ?? '#ffffff';
   ctx.font        = `bold ${valPx}px "JetBrains Mono", "Courier New", monospace`;
-  ctx.shadowColor = `${color}80`;
-  ctx.shadowBlur  = 10 * scale;
+  if (!fontColor) {
+    ctx.shadowColor = `${color}80`;
+    ctx.shadowBlur  = 10 * scale;
+  }
   ctx.fillText(displayVal, cx, cy - wH * 0.06);
   ctx.shadowBlur  = 0;
 
   // Unit
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.fillStyle = fontColor ? `${fontColor}cc` : 'rgba(255,255,255,0.8)';
   ctx.font      = `${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(unit, cx, cy + wH * 0.14);
 
   // Label
-  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.fillStyle = fontColor ? `${fontColor}66` : 'rgba(255,255,255,0.4)';
   ctx.font      = `bold ${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(label.toUpperCase(), cx, cy + wH * 0.28);
 
@@ -180,7 +189,9 @@ function drawNumericReadout(
   color: string, precision: number,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string
 ) {
   const bucket = wW <= 88 ? 'sm' : wW <= 108 ? 'md' : 'lg';
   const { valPx: baseVal, labPx: baseLab, outer } = READOUT_SIZES[bucket];
@@ -188,7 +199,7 @@ function drawNumericReadout(
   const valPx  = baseVal * scale;
   const labPx  = baseLab * scale;
 
-  drawCard(ctx, bx, by, wW, wH, 12 * scale, color, backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, wW, wH, 12 * scale, color, backgroundSource, canvasW, canvasH, bgColor);
 
   const cx      = bx + wW / 2;
   const displayVal = value !== null ? value.toFixed(precision) : '--';
@@ -198,20 +209,22 @@ function drawNumericReadout(
   ctx.textBaseline = 'middle';
 
   // Value
-  ctx.fillStyle   = color;
+  ctx.fillStyle   = fontColor ?? color;
   ctx.font        = `bold ${valPx}px "JetBrains Mono", "Courier New", monospace`;
-  ctx.shadowColor = `${color}80`;
-  ctx.shadowBlur  = 8 * scale;
+  if (!fontColor) {
+    ctx.shadowColor = `${color}80`;
+    ctx.shadowBlur  = 8 * scale;
+  }
   ctx.fillText(displayVal, cx, by + wH * 0.35);
   ctx.shadowBlur  = 0;
 
   // Unit
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.fillStyle = fontColor ? `${fontColor}cc` : 'rgba(255,255,255,0.7)';
   ctx.font      = `600 ${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(unit.toUpperCase(), cx, by + wH * 0.60);
 
   // Label
-  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.fillStyle = fontColor ? `${fontColor}66` : 'rgba(255,255,255,0.4)';
   ctx.font      = `500 ${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(label.toUpperCase(), cx, by + wH * 0.80);
 
@@ -717,9 +730,11 @@ function drawLabelCard(
   text: string, subtext: string | undefined, color: string,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string
 ) {
-  drawCard(ctx, bx, by, wW, wH, 14, color, backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, wW, wH, 14, color, backgroundSource, canvasW, canvasH, bgColor);
 
   const scale  = wW / 240;
   const mainPx = 18 * scale;
@@ -731,18 +746,20 @@ function drawLabelCard(
   ctx.textBaseline = 'middle';
 
   // Main text
-  ctx.font        = `bold ${mainPx}px sans-serif`;
-  ctx.fillStyle   = color;
-  ctx.shadowColor = `${color}60`;
-  ctx.shadowBlur  = 10 * scale;
+  ctx.font        = `bold ${mainPx}px "Inter", -apple-system, sans-serif`;
+  ctx.fillStyle   = fontColor ?? color;
+  if (!fontColor) {
+    ctx.shadowColor = `${color}60`;
+    ctx.shadowBlur  = 10 * scale;
+  }
   const textY = subtext ? by + wH * 0.38 : by + wH * 0.5;
   ctx.fillText(text || 'Label', cx, textY);
   ctx.shadowBlur  = 0;
 
   // Subtext
   if (subtext) {
-    ctx.font      = `600 ${subPx}px sans-serif`;
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.font      = `600 ${subPx}px "Inter", -apple-system, sans-serif`;
+    ctx.fillStyle = fontColor ? `${fontColor}8c` : 'rgba(255,255,255,0.5)';
     ctx.fillText(subtext.toUpperCase(), cx, by + wH * 0.70);
   }
   ctx.restore();
@@ -1202,9 +1219,9 @@ export function drawHUD(
     } else if (w.type === 'track-map') {
       drawTrackMapOverlay(ctx, trackPoints, telemetryTime, bx, by, wW, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'gauge') {
-      drawCircularGauge(ctx, bx, by, wW, wH, value, def.label, def.unit, resolvedMax, w.color, precision, backgroundSource, canvasW, canvasH);
+      drawCircularGauge(ctx, bx, by, wW, wH, value, def.label, def.unit, resolvedMax, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor);
     } else if (w.type === 'readout') {
-      drawNumericReadout(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, precision, backgroundSource, canvasW, canvasH);
+      drawNumericReadout(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor);
     } else if (w.type === 'speed-bar') {
       drawSpeedBar(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, resolvedMax, precision, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'friction-circle') {
@@ -1220,7 +1237,7 @@ export function drawHUD(
         .map(f => (f[w.metric as keyof TelemetryFrame] as number | null) ?? null);
       drawMiniSparkline(ctx, bx, by, wW, wH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'label-card') {
-      drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH);
+      drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor);
     } else if (w.type === 'timestamp-card') {
       const projectStore = useProjectStore.getState();
       const baseDate = projectStore.videoMetadata?.recordDate || null;
@@ -1232,7 +1249,7 @@ export function drawHUD(
         w.timestampType ?? 'dynamic',
         w.timestampTimezone ?? 'local'
       );
-      drawLabelCard(ctx, bx, by, wW, wH, formattedDate, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH);
+      drawLabelCard(ctx, bx, by, wW, wH, formattedDate, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor);
     } else if (w.type === 'timer') {
       drawRideTimer(ctx, bx, by, wW, wH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'compass-rose') {

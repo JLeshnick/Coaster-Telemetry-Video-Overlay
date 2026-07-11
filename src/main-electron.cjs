@@ -873,6 +873,17 @@ ipcMain.handle('file:reveal', async (event, filePath) => {
   }
 });
 
+// Open a file in default system player
+ipcMain.handle('file:play', async (event, filePath) => {
+  const { shell } = require('electron');
+  try {
+    await shell.openPath(filePath);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
 // Get basic file stat (size, mtime)
 ipcMain.handle('file:stat', async (event, filePath) => {
   try {

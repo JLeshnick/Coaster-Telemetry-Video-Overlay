@@ -213,6 +213,44 @@ export function WidgetRow({ widget: w, layoutMode, index, total }: WidgetRowProp
         )}
       </div>
 
+      {/* Widget Custom Colors Row */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center pt-2 border-t border-white/5 text-left" onClick={(e) => e.stopPropagation()}>
+        <span className="text-[10px] text-white/40 uppercase tracking-wider font-semibold">Custom Style</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] text-white/60">Accent:</span>
+          <label className="relative w-4.5 h-4.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform" style={{ background: w.color }} title="Accent Color">
+            <input
+              type="color"
+              value={w.color}
+              onChange={(e) => updateWidget(w.id, { color: e.target.value })}
+              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+            />
+          </label>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] text-white/60">Font:</span>
+          <label className="relative w-4.5 h-4.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform" style={{ background: w.fontColor ?? '#ffffff' }} title="Font Color">
+            <input
+              type="color"
+              value={w.fontColor ?? '#ffffff'}
+              onChange={(e) => updateWidget(w.id, { fontColor: e.target.value })}
+              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+            />
+          </label>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] text-white/60">BG:</span>
+          <label className="relative w-4.5 h-4.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform" style={{ background: w.bgColor ?? 'rgba(10, 10, 20, 0.88)' }} title="Background Color">
+            <input
+              type="color"
+              value={w.bgColor && w.bgColor.startsWith('#') ? w.bgColor : '#0a0a14'}
+              onChange={(e) => updateWidget(w.id, { bgColor: e.target.value })}
+              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+            />
+          </label>
+        </div>
+      </div>
+
       {w.type === 'plot' && (
         <div className="flex flex-col gap-1 pt-2 border-t border-white/5">
           <span className="text-[10px] text-white/50 uppercase">Plot Traces</span>
