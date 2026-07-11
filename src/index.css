@@ -416,6 +416,16 @@
   }
 }
 
+@keyframes step-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 @layer utilities {
   /* Slider thumb theming */
   [data-slot="slider-thumb"] {
@@ -471,4 +481,25 @@
   body.is-exporting video {
     opacity: 0 !important;
   }
+
+  /* Hide scrollbars while keeping scroll functionality */
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Step transition animation */
+  .animate-step-in {
+    animation: step-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Chart height transition */
+  .chart-collapse {
+    transition: height 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    overflow: hidden;
+  }
 }
+

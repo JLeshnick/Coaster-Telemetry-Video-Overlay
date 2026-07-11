@@ -134,30 +134,30 @@ export function Header() {
             </span>
           )}
           
-          {step === 'design' && (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                disabled={history.length === 0}
-                className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer"
-                title="Undo (Cmd+Z)"
-                onClick={undo}
-              >
-                <Undo className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                disabled={future.length === 0}
-                className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer mr-1"
-                title="Redo (Cmd+Shift+Z)"
-                onClick={redo}
-              >
-                <Redo className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          )}
+          {/* Undo/Redo — always occupies space to prevent layout shift, invisible on other steps */}
+          <div className={`flex items-center gap-1 transition-opacity duration-150 ${step === 'design' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+            <Button
+              variant="outline"
+              size="icon"
+              disabled={step !== 'design' || history.length === 0}
+              className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer"
+              title="Undo (Cmd+Z)"
+              onClick={undo}
+            >
+              <Undo className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              disabled={step !== 'design' || future.length === 0}
+              className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer mr-1"
+              title="Redo (Cmd+Shift+Z)"
+              onClick={redo}
+            >
+              <Redo className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+
 
           <Button
             variant="outline"
