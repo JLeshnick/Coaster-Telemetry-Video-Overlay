@@ -21,6 +21,10 @@ const YAXIS_MAP: Partial<Record<MetricKey, string>> = {
   dbfs: 'dbfs',
 };
 
+const YAXIS_WIDTH = 35;
+// chart top margin (must match ComposedChart margin.top)
+const CHART_TOP_MARGIN = 20;
+
 const getMetricUnit = (metric: MetricKey, system: 'imperial' | 'metric') => {
   if (metric === 'speed') return system === 'metric' ? 'KMH' : 'MPH';
   if (metric === 'altitude') return system === 'metric' ? 'M' : 'FT';
@@ -177,6 +181,35 @@ export function TelemetryTimeline() {
           ref={containerRef}
           className="min-h-0 select-none relative h-full"
         >
+        {/* Unit labels: one per Y-axis, right-aligned to each axis slot */}
+        {chartData.length > 0 && (
+          <div className="absolute pointer-events-none" style={{ top: CHART_TOP_MARGIN, left: chartLeftMargin }}>
+            {yAxisIds.map((id, i) => {
+              const metric = visibleMetrics.find((m) => YAXIS_MAP[m] === id);
+              const color = metric ? METRICS[metric].defaultColor : 'rgba(255,255,255,0.3)';
+              const unit = metric ? getMetricUnit(metric, unitSystem) : '';
+              return (
+                <div
+                  key={id}
+                  style={{
+                    position: 'absolute',
+                    left: i * YAXIS_WIDTH,
+                    width: YAXIS_WIDTH - 8,
+                    textAlign: 'right',
+                    color,
+                    fontSize: 11,
+                    fontWeight: 'bold',
+                    lineHeight: 1,
+                    userSelect: 'none',
+                  }}
+                >
+                  {unit}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {chartData.length > 0 && (
           <div className="absolute inset-0 pointer-events-none z-20" style={{ left: overlayLeft, right: 15 }}>
             {/* Trim Start Mask */}
@@ -257,21 +290,12 @@ export function TelemetryTimeline() {
                   key={id}
                   yAxisId={id}
                   orientation="left"
-                  width={35}
+                  width={YAXIS_WIDTH}
                   tickCount={tickCount}
                   tick={{ fill: color, fontSize: 9.5 }}
                   tickLine={false}
                   axisLine={{ stroke: color, opacity: 0.15 }}
-                  label={{
-                    value: unit,
-                    position: 'top',
-                    offset: 8,
-                    fill: color,
-                    fontSize: 10.5,
-                    fontWeight: 'bold',
-                    style: { textAnchor: 'end', textDecoration: 'underline' },
-                    dx: 17.5
-                  }}
+                  padding={{ top: 18, bottom: 0 }}
                 />
               );
             })}
