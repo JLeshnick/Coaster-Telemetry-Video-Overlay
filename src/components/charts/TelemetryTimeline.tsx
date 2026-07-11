@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
-import { useUIStore, type ChartHeight } from '@/stores/useUIStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { METRICS } from '@/lib/constants';
 import type { MetricKey } from '@/lib/types';
 import { MetricSelector } from './MetricSelector';
@@ -56,13 +56,12 @@ function CustomTooltip({ active, payload, label, coordinate, viewBox }: any) {
   );
 }
 
-const HEIGHT_LABELS: Record<ChartHeight, string> = { sm: 'S', md: 'M', lg: 'L', xl: 'XL' };
 
 export function TelemetryTimeline() {
   const chartData = useTelemetryStore((s) => s.chartData);
   const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
   const { currentTime, syncOffset, setCurrentTime, trimStart, trimEnd, duration, isScrubbing } = usePlaybackStore();
-  const { chartHeight, setChartHeight, showTrimOverlay } = useUIStore();
+  const { showTrimOverlay } = useUIStore();
   const [visible, setVisible] = useState<Set<MetricKey>>(new Set(DEFAULT_VISIBLE));
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -142,7 +141,7 @@ export function TelemetryTimeline() {
             {/* Trim Start Mask */}
             {showTrimOverlay && trimStartPct > 0 && (
               <div 
-                className="absolute top-0 bottom-0 left-0 bg-white/5 backdrop-blur-[2px] border-r border-red-500" 
+                className="absolute top-0 bottom-0 left-0 bg-[var(--t-bg-alt)]/65 backdrop-blur-[4px] border-r border-red-500/70 shadow-[0_0_12px_rgba(239,68,68,0.25)]" 
                 style={{ width: `${trimStartPct * 100}%` }} 
               />
             )}
@@ -150,7 +149,7 @@ export function TelemetryTimeline() {
             {/* Trim End Mask */}
             {showTrimOverlay && trimEndPct < 1 && (
               <div 
-                className="absolute top-0 bottom-0 border-l border-red-500 bg-white/5 backdrop-blur-[2px]" 
+                className="absolute top-0 bottom-0 border-l border-red-500/70 bg-[var(--t-bg-alt)]/65 backdrop-blur-[4px]" 
                 style={{ right: -15, width: `calc(${(1 - trimEndPct) * 100}% + 15px)` }} 
               />
             )}
@@ -271,21 +270,6 @@ export function TelemetryTimeline() {
       
       {/* Controls Column */}
       <div className="w-44 shrink-0 flex flex-col gap-4">
-        {/* Height selector */}
-        <div className="flex gap-0.5 items-center bg-black/20 p-1 rounded">
-          {(['sm', 'md', 'lg', 'xl'] as ChartHeight[]).map((h) => (
-            <button
-              key={h}
-              onClick={() => setChartHeight(h)}
-              className={`flex-1 h-5 text-[10px] rounded transition-colors ${
-                chartHeight === h ? 'bg-white/10 text-white font-bold' : 'text-white/30 hover:text-white/60'
-              }`}
-              style={chartHeight === h ? { color: 'var(--t-primary)' } : {}}
-            >
-              {HEIGHT_LABELS[h]}
-            </button>
-          ))}
-        </div>
         
         {/* Toggles */}
         <MetricSelector visible={visible} onChange={toggleMetric} />
