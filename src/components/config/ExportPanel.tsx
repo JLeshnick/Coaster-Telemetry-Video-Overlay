@@ -222,8 +222,8 @@ export function ExportPanel({ videoRef }: Props) {
                 <div 
                   className="w-full h-28 relative flex items-center justify-center overflow-hidden"
                   style={{ 
-                    maskImage: 'linear-gradient(to right, transparent, black 15%, black 85%, transparent)',
-                    WebkitMaskImage: 'linear-gradient(to right, transparent, black 15%, black 85%, transparent)' 
+                    maskImage: 'linear-gradient(to right, transparent, black 35%, black 65%, transparent)',
+                    WebkitMaskImage: 'linear-gradient(to right, transparent, black 35%, black 65%, transparent)' 
                   }}
                 >
                   <img src={coasterAnimationUrl} alt="Rendering..." className="w-full h-full object-contain" />
