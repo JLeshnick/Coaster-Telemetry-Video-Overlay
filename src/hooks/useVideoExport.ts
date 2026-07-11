@@ -49,10 +49,22 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
   const [progress, setProgress]       = useState(0);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [exportedFilePath, setExportedFilePath] = useState<string | null>(null);
   const abortRef       = useRef(false);
   const downloadUrlRef = useRef<string | null>(null);
   const ffmpegRef      = useRef<FFmpeg | null>(null);
   const bgCanvasRef    = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (status === 'exporting') {
+      document.body.classList.add('is-exporting');
+    } else {
+      document.body.classList.remove('is-exporting');
+    }
+    return () => {
+      document.body.classList.remove('is-exporting');
+    };
+  }, [status]);
 
   useEffect(() => {
     return () => {
@@ -185,6 +197,8 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
     const video = videoRef.current;
     if (!video) return;
 
+    setExportedFilePath(null);
+
     const electronAPI = (window as any).electronAPI;
 
     // =========================================================================
@@ -234,19 +248,14 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportW = forceCanvas ? canvasWidth  : (video.videoWidth  || 1920);
       const exportH = forceCanvas ? canvasHeight : (video.videoHeight || 1080);
 
-      let widgetScale = 1.0;
-      const rect = video.getBoundingClientRect();
-      const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
-      if (displayW > 0) {
-        widgetScale = exportW / displayW;
-      } else {
-        widgetScale = exportW / 800;
-      }
+      const widgetScale = exportW / canvasWidth;
 
       const offscreen = document.createElement('canvas');
       offscreen.width  = exportW;
       offscreen.height = exportH;
       const ctx = offscreen.getContext('2d')!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       const videoDuration = video.duration;
       const { trimStart, trimEnd } = usePlaybackStore.getState();
@@ -271,7 +280,8 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         trimEnd: exportEnd,
         fps,
         format,
-        quality: numQuality
+        quality: numQuality,
+        projectName: useProjectStore.getState().projectName
       });
 
       if (startResult.status === 'cancelled') {
@@ -285,17 +295,21 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       let cleanUpProgress: any = null;
       let cleanUpDone: any = null;
       let cleanUpError: any = null;
+      let framesFinished = false;
 
       const exportPromise = new Promise<void>((resolve, reject) => {
         cleanUpProgress = electronAPI.onExportProgress((data: any) => {
-          if (data.exportId === exportId) {
+          if (data.exportId === exportId && framesFinished) {
             // Native encoding represents 90%-100% of final export progress
             setProgress(90 + Math.round(data.progress * 0.1));
           }
         });
 
         cleanUpDone = electronAPI.onExportDone((data: any) => {
-          if (data.exportId === exportId) resolve();
+          if (data.exportId === exportId) {
+            setExportedFilePath(data.outputVideoPath);
+            resolve();
+          }
         });
 
         cleanUpError = electronAPI.onExportError((data: any) => {
@@ -344,6 +358,9 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           electronAPI.cancelExport(exportId);
           throw new Error('cancelled');
         }
+
+        // Mark frames as finished to allow FFmpeg progress events to take over 90%-100%
+        framesFinished = true;
 
         // Signal EOF to FFmpeg stdin to start final encode pass
         electronAPI.finishExport(exportId);
@@ -407,19 +424,14 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportW = forceCanvas ? canvasWidth  : (video.videoWidth  || 1920);
       const exportH = forceCanvas ? canvasHeight : (video.videoHeight || 1080);
 
-      let widgetScale = 1.0;
-      const rect = video.getBoundingClientRect();
-      const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
-      if (displayW > 0) {
-        widgetScale = exportW / displayW;
-      } else {
-        widgetScale = exportW / 800;
-      }
+      const widgetScale = exportW / canvasWidth;
 
       const offscreen = document.createElement('canvas');
       offscreen.width  = exportW;
       offscreen.height = exportH;
       const ctx = offscreen.getContext('2d')!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       const videoDuration = video.duration;
       const { trimStart, trimEnd } = usePlaybackStore.getState();
@@ -536,5 +548,12 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
 
   const cancelExport = useCallback(() => { abortRef.current = true; }, []);
 
-  return { status, progress, downloadUrl, startExport, cancelExport, errorMessage };
+  const resetExport = useCallback(() => {
+    setStatus('idle');
+    setProgress(0);
+    setErrorMessage(null);
+    setExportedFilePath(null);
+  }, []);
+
+  return { status, progress, downloadUrl, startExport, cancelExport, errorMessage, exportedFilePath, resetExport };
 }

@@ -8,6 +8,7 @@ interface PlaybackState {
   playbackRate: number;
   syncOffset: number;
   syncPoint: { videoTime: number; telemetryTime: number; source: 'point' | 'auto' | 'manual'; method?: string; label?: string } | null;
+  syncConfirmed: boolean;
   isScrubbing: boolean;
   videoAspectRatio: number | null;
   trimStart: number;
@@ -23,6 +24,7 @@ interface PlaybackState {
   setPlaybackRate: (r: number) => void;
   setSyncOffset: (offset: number) => void;
   setSyncPoint: (point: { videoTime: number; telemetryTime: number; source: 'point' | 'auto' | 'manual'; method?: string; label?: string } | null) => void;
+  setSyncConfirmed: (confirmed: boolean) => void;
   adjustSyncOffset: (delta: number) => void;
   setIsScrubbing: (s: boolean) => void;
   setVideoAspectRatio: (ratio: number) => void;
@@ -41,6 +43,7 @@ export const usePlaybackStore = create<PlaybackState>()(
       playbackRate: 1,
       syncOffset: 0,
       syncPoint: null,
+      syncConfirmed: false,
       isScrubbing: false,
       videoAspectRatio: null,
       trimStart: 0,
@@ -59,12 +62,14 @@ export const usePlaybackStore = create<PlaybackState>()(
 
       setSyncOffset: (syncOffset) => set({ syncOffset }),
       setSyncPoint: (syncPoint) => set({ syncPoint }),
+      setSyncConfirmed: (syncConfirmed) => set({ syncConfirmed }),
 
       adjustSyncOffset: (delta) =>
         set((s) => {
           const nextOffset = Math.round((s.syncOffset + delta) * 1000) / 1000;
-          return { 
+          return {
             syncOffset: nextOffset,
+            syncConfirmed: true,
             // If adjusted, mark as manual source
             syncPoint: {
               videoTime: s.currentTime,
@@ -99,7 +104,8 @@ export const usePlaybackStore = create<PlaybackState>()(
           isPlaying: false, 
           syncOffset: 0,
           syncPoint: null,
-          isScrubbing: false, 
+          syncConfirmed: false,
+          isScrubbing: false,
           videoAspectRatio: null,
           trimStart: 0,
           trimEnd: 0,
@@ -108,9 +114,10 @@ export const usePlaybackStore = create<PlaybackState>()(
     }),
     {
       name: 'playback-storage',
-      partialize: (state) => ({ 
+      partialize: (state) => ({
         syncOffset: state.syncOffset,
         syncPoint: state.syncPoint,
+        syncConfirmed: state.syncConfirmed,
         trimStart: state.trimStart,
         trimEnd: state.trimEnd,
         isTrimming: state.isTrimming

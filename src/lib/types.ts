@@ -74,6 +74,9 @@ export interface HUDWidget {
   timestampFormat?: string;   // MM/DD/YYYY HH:MM:SS, etc.
   timestampType?: 'static' | 'dynamic'; // static record date vs dynamic incrementing timestamp
   timestampTimezone?: 'local' | 'utc';  // local system timezone or UTC timezone
+  fontColor?: string;         // custom text/font color
+  bgColor?: string;           // custom background color
+  opacity?: number;           // custom transparency (0 = fully transparent, 1 = solid background)
 }
 
 // Raw parsed row from a CSV file (before processing)

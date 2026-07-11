@@ -41,6 +41,19 @@ export function SettingsModal({ isOpen, onClose }: Props) {
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateResult, setUpdateResult] = useState<string | null>(null);
 
+  const [slideDirection, setSlideDirection] = useState<'top' | 'bottom'>('bottom');
+  const [prevTab, setPrevTab] = useState<TabKey>(activeTab);
+
+  useEffect(() => {
+    if (activeTab !== prevTab) {
+      const order: Record<TabKey, number> = { projects: 0, paths: 1, appearance: 2, diagnostics: 3, app: 4 };
+      const currentIdx = order[activeTab] ?? 0;
+      const prevIdx = order[prevTab] ?? 0;
+      setSlideDirection(currentIdx > prevIdx ? 'bottom' : 'top');
+      setPrevTab(activeTab);
+    }
+  }, [activeTab, prevTab]);
+
   const electronAPI = (window as any).electronAPI;
 
   const loadSettingsAndProjects = useCallback(async () => {
@@ -159,16 +172,16 @@ export function SettingsModal({ isOpen, onClose }: Props) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="bg-[#08070f] border-white/10 text-white w-[90vw] max-w-[90vw] h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl" showCloseButton={true}>
+      <DialogContent className="bg-[var(--t-bg)] border border-[var(--t-border-card)] text-[var(--t-text)] w-[90vw] max-w-[90vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden shadow-2xl rounded-xl z-50" showCloseButton={true}>
         
         {/* MODAL HEADER */}
-        <DialogHeader className="flex flex-row items-center gap-3 border-b border-white/10 px-6 py-4 shrink-0 bg-gradient-to-r from-white/3 to-transparent">
+        <DialogHeader className="flex flex-row items-center gap-3 border-b border-[var(--t-border)] px-6 py-4 shrink-0 bg-[var(--t-card)]">
           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--t-primary)]/15 border border-[var(--t-primary)]/20 shrink-0">
             <Settings className="w-4 h-4 text-[var(--t-primary)]" />
           </div>
           <div className="flex-1 min-w-0">
-            <DialogTitle className="text-base font-bold text-white leading-none">Settings & Project Manager</DialogTitle>
-            <DialogDescription className="text-[10px] text-white/40 mt-0.5 leading-none">
+            <DialogTitle className="text-base font-bold text-[var(--t-text)] leading-none">Settings & Project Manager</DialogTitle>
+            <DialogDescription className="text-[10px] text-[var(--t-text-muted)] mt-0.5 leading-none">
               Configure app preferences, manage projects, and customize appearance
             </DialogDescription>
           </div>
@@ -178,7 +191,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
           <div className="flex-1 flex min-h-0 overflow-hidden">
             
             {/* SIDEBAR TABS */}
-            <div className="w-52 border-r border-white/8 flex flex-col py-3 px-2.5 gap-0.5 shrink-0 bg-[#05040a]">
+            <div className="w-52 border-r border-[var(--t-border)] flex flex-col py-3 px-2.5 gap-0.5 shrink-0 bg-[var(--t-bg-alt)]">
               {NAV_TABS.map((tab) => (
                 <button
                   key={tab.key}
@@ -212,42 +225,42 @@ export function SettingsModal({ isOpen, onClose }: Props) {
             </div>
  
             {/* MAIN CONTENT AREA */}
-            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-              
-              {activeTab === 'projects' && (
-                <ProjectsTab 
-                  projects={projects}
-                  loadingProjects={loadingProjects}
-                  setProjects={setProjects}
-                  onCloseSettings={onClose}
-                />
-              )}
- 
-              {activeTab === 'paths' && (
-                <PathsTab 
-                  settings={settings}
-                  handleOpenDir={handleOpenDir}
-                  handleSelectDir={handleSelectDir}
-                />
-              )}
- 
-              {activeTab === 'appearance' && (
-                <AppearanceTab />
-              )}
- 
-              {activeTab === 'diagnostics' && (
-                <DiagnosticsTab />
-              )}
- 
-              {activeTab === 'app' && (
-                <AppTab 
-                  handleCheckForUpdates={handleCheckForUpdates}
-                  updateChecking={updateChecking}
-                  updateResult={updateResult}
-                  handleResetLocalStorage={handleResetLocalStorage}
-                />
-              )}
- 
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
+              <div key={activeTab} className={`w-full h-full ${slideDirection === 'bottom' ? 'animate-slide-in-bottom' : 'animate-slide-in-top'}`}>
+                {activeTab === 'projects' && (
+                  <ProjectsTab 
+                    projects={projects}
+                    loadingProjects={loadingProjects}
+                    setProjects={setProjects}
+                    onCloseSettings={onClose}
+                  />
+                )}
+   
+                {activeTab === 'paths' && (
+                  <PathsTab 
+                    settings={settings}
+                    handleOpenDir={handleOpenDir}
+                    handleSelectDir={handleSelectDir}
+                  />
+                )}
+   
+                {activeTab === 'appearance' && (
+                  <AppearanceTab />
+                )}
+   
+                {activeTab === 'diagnostics' && (
+                  <DiagnosticsTab />
+                )}
+   
+                {activeTab === 'app' && (
+                  <AppTab 
+                    handleCheckForUpdates={handleCheckForUpdates}
+                    updateChecking={updateChecking}
+                    updateResult={updateResult}
+                    handleResetLocalStorage={handleResetLocalStorage}
+                  />
+                )}
+              </div>
             </div>
           </div>
         ) : (

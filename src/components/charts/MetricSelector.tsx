@@ -12,7 +12,7 @@ interface Props {
 
 export function MetricSelector({ visible, onChange }: Props) {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 px-1">
+    <div className="grid grid-cols-2 gap-x-2 gap-y-3 px-1">
       {CHART_METRICS.map((key) => {
         const def = METRICS[key];
         return (
@@ -25,8 +25,8 @@ export function MetricSelector({ visible, onChange }: Props) {
             />
             <Label
               htmlFor={`metric-${key}`}
-              className="text-xs cursor-pointer"
-              style={{ color: visible.has(key) ? def.defaultColor : 'rgba(255,255,255,0.3)' }}
+              className="text-xs cursor-pointer font-medium"
+              style={{ color: visible.has(key) ? def.defaultColor : 'var(--t-text-muted)' }}
             >
               {def.label}
             </Label>

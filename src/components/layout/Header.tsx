@@ -1,15 +1,15 @@
-import { Activity, Keyboard, Save, FolderOpen, Plus, Settings, Undo, Redo } from 'lucide-react';
+import { Keyboard, Save, FolderOpen, Plus, Settings, Undo, Redo } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
-import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { Button } from '@/components/ui/button';
 import { ProjectModal } from '@/components/config/ProjectModal';
 import { SettingsModal } from '@/components/config/SettingsModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
-import { ProjectInfoPopover } from '@/components/layout/ProjectInfoPopover';
+import { StepNav } from '@/components/layout/StepNav';
+import { CoasterIcon } from '@/components/icons/CoasterIcon';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export function Header() {
@@ -20,8 +20,15 @@ export function Header() {
   const { lastSaved, projectFilePath } = useProjectStore();
   const { undo, redo, history, future } = useHUDStore();
   const [modalMode, setModalMode] = useState<'save' | 'load' | null>(null);
+  const [lastModalMode, setLastModalMode] = useState<'save' | 'load'>('load');
   const [showSettings, setShowSettings] = useState(false);
   const [projectPath, setProjectPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (modalMode) {
+      setLastModalMode(modalMode);
+    }
+  }, [modalMode]);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -69,11 +76,17 @@ export function Header() {
     setConfirmOpen(false);
   };
 
+  const handleLoadClick = () => {
+    setModalMode('load');
+  };
+
+  const [showProjectMenu, setShowProjectMenu] = useState(false);
+
   return (
     <>
-      <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-black/40 backdrop-blur-sm shrink-0">
-        <div className="flex items-center gap-2.5">
-          <Activity className="w-5 h-5" style={{ color: 'var(--t-primary)' }} />
+      <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-black/40 backdrop-blur-sm shrink-0 relative z-50">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <CoasterIcon className="w-12 h-8 shrink-0" style={{ color: 'var(--t-primary)' }} />
           <h1 className="text-base font-semibold tracking-tight text-white flex items-center">
             Coaster HUD Studio
             {projectName && (
@@ -83,133 +96,92 @@ export function Header() {
             )}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3"
-            onClick={handleNewProject}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span className="text-xs">New Project</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3"
-            onClick={async () => {
-              const electronAPI = (window as any).electronAPI;
-              if (electronAPI && electronAPI.loadProjectFile) {
-                const result = await electronAPI.loadProjectFile();
-                if (result && result.content) {
-                  // Rehydrate state from loaded JSON
-                  const p = result.content;
-                  const pStore = useProjectStore.getState();
-                  
-                  try {
-                    let videoDuration = 300;
-                    if (p.videoFilePath) {
-                      const res = await electronAPI.readFile(p.videoFilePath);
-                      if (res.success) {
-                        const file = new File([res.buffer], p.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-                        pStore.setVideoFile(file);
-                        pStore.setVideoFilePath(p.videoFilePath);
 
-                        const videoUrl = URL.createObjectURL(file);
-                        videoDuration = await new Promise<number>((resolve) => {
-                          const v = document.createElement('video');
-                          v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-                          v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
-                          v.src = videoUrl;
-                        });
-                        usePlaybackStore.getState().setDuration(videoDuration);
-                      }
-                    }
+        {/* Middle: Step Navigation Ribbon */}
+        <div className="flex-1 flex items-center justify-center">
+          <StepNav />
+        </div>
 
-                    if (p.telemetryData) {
-                      useTelemetryStore.getState().setData(p.telemetryData as any);
-                      if (p.detectedFilePaths) {
-                        const files = p.detectedFilePaths.map((df: any) => {
-                          const file = new File([], df.name, { type: 'text/csv' });
-                          try { Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true }); }
-                          catch { (file as any).path = df.path; }
-                          return { sensor: df.sensor, file };
-                        });
-                        pStore.setDetectedFiles(files);
-                      }
-                    }
+        {/* Right side: File ops & actions */}
+        <div className="flex items-center justify-end gap-2 shrink-0 border-l border-white/10 pl-4">
+          
+          {/* Unified Project Dropdown Menu */}
+          <div className="relative">
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3 cursor-pointer"
+              onClick={() => setShowProjectMenu(!showProjectMenu)}
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span className="text-xs">Project</span>
+              <span className="text-[10px] text-white/30 ml-0.5">▼</span>
+            </Button>
+            
+            {showProjectMenu && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowProjectMenu(false)} />
+                <div className="absolute right-0 mt-1.5 w-44 rounded-lg border border-[var(--t-border-card)] bg-[var(--t-card)] p-1.5 shadow-xl z-50 animate-in fade-in slide-in-from-top-1 duration-100">
+                  <button
+                    onClick={() => { handleNewProject(); setShowProjectMenu(false); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-[var(--t-text-muted)] hover:bg-[var(--t-btn-hover)] hover:text-[var(--t-text)] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[var(--t-primary)]" />
+                    <span>New Project</span>
+                  </button>
+                  <button
+                    onClick={() => { handleLoadClick(); setShowProjectMenu(false); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-[var(--t-text-muted)] hover:bg-[var(--t-btn-hover)] hover:text-[var(--t-text)] cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 text-[var(--t-primary)]" />
+                    <span>Load Project</span>
+                  </button>
+                  <button
+                    onClick={() => { handleSaveClick(); setShowProjectMenu(false); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-[var(--t-text-muted)] hover:bg-[var(--t-btn-hover)] hover:text-[var(--t-text)] cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5 text-[var(--t-primary)]" />
+                    <span>Save Project</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
 
-                    pStore.setProjectId(p.id);
-                    pStore.setProjectName(p.name);
-                    pStore.setProjectFilePath(result.filePath);
-                    pStore.setLastSaved(p.updatedAt);
-                    localStorage.setItem('hud-storage', p.hudState);
-                    localStorage.setItem('playback-storage', p.playbackState);
-                    
-                    useHUDStore.persist.rehydrate();
-                    usePlaybackStore.persist.rehydrate();
-                    
-                    useUIStore.getState().setStep('sync');
-                  } catch (err) {
-                    console.error('Failed to load project native', err);
-                  }
-                }
-              } else {
-                setModalMode('load');
-              }
-            }}
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span className="text-xs">Load Project</span>
-          </Button>
           {lastSaved && (
             <span 
-              className="text-xs text-white/40 mr-1 select-none cursor-help hover:text-white/60 transition-colors"
+              className="text-xs text-white/40 mr-1 select-none cursor-help hover:text-white/60 transition-colors hidden md:inline"
               title={projectPath ? `Saved to: ${projectPath}` : 'Saved locally'}
             >
               Last saved at {formatLastSaved(lastSaved)}
             </span>
           )}
           
-          {step === 'design' && (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                disabled={history.length === 0}
-                className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer"
-                title="Undo (Cmd+Z)"
-                onClick={undo}
-              >
-                <Undo className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                disabled={future.length === 0}
-                className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer mr-1"
-                title="Redo (Cmd+Shift+Z)"
-                onClick={redo}
-              >
-                <Redo className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          )}
+          {/* Undo/Redo — always in layout, dimmed on non-design steps */}
+          <div className={`flex items-center gap-1 transition-opacity duration-200 ${step === 'design' ? 'opacity-100' : 'opacity-30 pointer-events-none'}`}>
+            <Button
+              variant="outline"
+              size="icon"
+              disabled={step !== 'design' || history.length === 0}
+              className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer"
+              title="Undo (Cmd+Z)"
+              onClick={undo}
+            >
+              <Undo className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              disabled={step !== 'design' || future.length === 0}
+              className="w-8 h-8 border-white/20 bg-white/5 text-white/70 hover:text-white disabled:opacity-30 cursor-pointer mr-1"
+              title="Redo (Cmd+Shift+Z)"
+              onClick={redo}
+            >
+              <Redo className="w-3.5 h-3.5" />
+            </Button>
+          </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3"
-            onClick={handleSaveClick}
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span className="text-xs">Save Project</span>
-          </Button>
-          
           <div className="w-px h-4 bg-white/20 mx-1" />
-          
-          {/* Project info popover */}
-          <ProjectInfoPopover />
           <Button
             variant="ghost"
             size="sm"
@@ -233,7 +205,7 @@ export function Header() {
 
       <ProjectModal
         isOpen={modalMode !== null}
-        mode={modalMode || 'save'}
+        mode={lastModalMode}
         onClose={() => setModalMode(null)}
       />
 

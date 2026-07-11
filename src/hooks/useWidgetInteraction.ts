@@ -41,8 +41,19 @@ export function useWidgetInteraction(containerRef: RefObject<HTMLDivElement | nu
       let snappedY: number | null = null;
 
       if (layoutMode === 'grid') {
-        x = Math.round(x / 40) * 40;
-        y = Math.round(y / 40) * 40;
+        const targetW = useHUDStore.getState().widgets.find(w => w.id === dragTarget);
+        if (targetW) {
+          const defaultDims = getWidgetDefaultSizes(targetW.type, targetW.size);
+          const wW = targetW.width ?? defaultDims.width;
+          const wH = targetW.height ?? defaultDims.height;
+          const leftEdge = x - wW / 2;
+          const topEdge = y - wH / 2;
+          x = Math.round(leftEdge / 40) * 40 + wW / 2;
+          y = Math.round(topEdge / 40) * 40 + wH / 2;
+        } else {
+          x = Math.round(x / 40) * 40;
+          y = Math.round(y / 40) * 40;
+        }
       } else if (layoutMode === 'freeform') {
         const targetW = useHUDStore.getState().widgets.find(w => w.id === dragTarget);
         if (targetW) {

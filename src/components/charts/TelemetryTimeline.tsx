@@ -1,16 +1,15 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
-  ComposedChart, Line, XAxis, YAxis, ReferenceLine, ReferenceDot, ResponsiveContainer,
+  ComposedChart, Line, XAxis, YAxis, ReferenceDot, ResponsiveContainer,
   CartesianGrid, Tooltip,
 } from 'recharts';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
-import { useUIStore, CHART_HEIGHT_PX, type ChartHeight } from '@/stores/useUIStore';
+import { useUIStore, METRIC_DISPLAY_ORDER } from '@/stores/useUIStore';
 import { METRICS } from '@/lib/constants';
 import type { MetricKey } from '@/lib/types';
 import { MetricSelector } from './MetricSelector';
 
-const DEFAULT_VISIBLE: MetricKey[] = ['speed', 'gForce', 'altitude'];
 
 const YAXIS_MAP: Partial<Record<MetricKey, string>> = {
   speed: 'speed',
@@ -21,11 +20,24 @@ const YAXIS_MAP: Partial<Record<MetricKey, string>> = {
   dbfs: 'dbfs',
 };
 
+const YAXIS_WIDTH = 35;
+
+const getMetricUnit = (metric: MetricKey, system: 'imperial' | 'metric') => {
+  if (metric === 'speed') return system === 'metric' ? 'KMH' : 'MPH';
+  if (metric === 'altitude') return system === 'metric' ? 'M' : 'FT';
+  const def = METRICS[metric];
+  if (!def) return '';
+  if (def.unit === '°') return 'DEG';
+  if (def.unit === 'G') return 'Gs';
+  return def.unit;
+};
+
 // Custom tooltip that flips left when near the right edge
 function CustomTooltip({ active, payload, label, coordinate, viewBox }: any) {
   if (!active || !payload?.length) return null;
 
   const flip = coordinate && viewBox && coordinate.x > (viewBox.width ?? 0) * 0.65;
+  const system = useUIStore.getState().unitSystem;
 
   return (
     <div
@@ -45,10 +57,12 @@ function CustomTooltip({ active, payload, label, coordinate, viewBox }: any) {
         t = {Number(label).toFixed(2)}s
       </p>
       {payload.map((p: any) => {
-        const def = Object.values(METRICS).find((m) => m.key === p.dataKey);
+        const metricKey = p.dataKey as MetricKey;
+        const def = METRICS[metricKey];
+        const unit = getMetricUnit(metricKey, system);
         return (
           <p key={p.dataKey} style={{ color: p.color, margin: '2px 0' }}>
-            {def?.label ?? p.dataKey}: {Number(p.value).toFixed(2)} {def?.unit ?? ''}
+            {def?.label ?? p.dataKey}: {Number(p.value).toFixed(2)} {unit}
           </p>
         );
       })}
@@ -56,72 +70,174 @@ function CustomTooltip({ active, payload, label, coordinate, viewBox }: any) {
   );
 }
 
-const HEIGHT_LABELS: Record<ChartHeight, string> = { sm: 'S', md: 'M', lg: 'L', xl: 'XL' };
 
 export function TelemetryTimeline() {
   const chartData = useTelemetryStore((s) => s.chartData);
   const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
-  const { currentTime, syncOffset, setCurrentTime } = usePlaybackStore();
-  const { chartHeight, setChartHeight } = useUIStore();
-  const [visible, setVisible] = useState<Set<MetricKey>>(new Set(DEFAULT_VISIBLE));
+  const { currentTime, syncOffset, setCurrentTime, trimStart, trimEnd, duration, isScrubbing } = usePlaybackStore();
+  const { showTrimOverlay, visibleChartMetrics, toggleChartMetric } = useUIStore();
+  // No local visible state — use global store so normal + fullscreen views stay in sync
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [chartHeightPx, setChartHeightPx] = useState(200);
 
-  const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
-    setVisible((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(metric); else next.delete(metric);
-      return next;
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setChartHeightPx(entry.contentRect.height);
+      }
     });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
   }, []);
 
-  const handleClick = useCallback((e: any) => {
-    if (!e?.activePayload?.length) return;
-    const dataTime = e.activePayload[0].payload.t;
-    const videoTime = dataTime + syncOffset;
-    const video = document.querySelector('video');
-    if (video) video.currentTime = videoTime;
+  const tickCount = Math.max(3, Math.min(10, Math.floor(chartHeightPx / 40)));
+
+  // Always sort in canonical display order so yAxisIds never reorders when metrics are toggled
+  const visibleMetrics = METRIC_DISPLAY_ORDER.filter((m) => visibleChartMetrics.has(m));
+  const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
+
+  // Dynamic spacing offsets for stacking multiple left Y-axes natively
+  const chartLeftMargin = 8;
+  const overlayLeft = chartLeftMargin + yAxisIds.length * 35;
+
+  const unitSystem = useUIStore((s) => s.unitSystem);
+  const convertedChartData = useMemo(() => {
+    if (unitSystem === 'imperial') return chartData;
+    return chartData.map((d) => {
+      const next = { ...d };
+      if ('speed' in next && next.speed !== null) next.speed = next.speed * 1.60934;
+      if ('altitude' in next && next.altitude !== null) next.altitude = next.altitude / 3.28084;
+      return next;
+    });
+  }, [chartData, unitSystem]);
+
+  const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
+    toggleChartMetric(metric, on);
+  }, [toggleChartMetric]);
+
+  const [isDragging, setIsDragging] = useState(false);
+
+  const scrubTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const handleScrub = useCallback((clientX: number) => {
+    if (!containerRef.current || !chartData.length) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    
+    const marginL = overlayLeft;
+    const marginR = 15;
+    const chartW = rect.width - marginL - marginR;
+    const clickX = clientX - rect.left - marginL;
+    const pct = Math.max(0, Math.min(1, clickX / chartW));
+    
+    const minT = chartData[0].t;
+    const maxT = chartData[chartData.length - 1].t;
+    const dataTime = minT + pct * (maxT - minT);
+    let videoTime = dataTime + syncOffset;
+    
+    // Clamp to trim bounds
+    const state = usePlaybackStore.getState();
+    const limitEnd = state.trimEnd || state.duration;
+    videoTime = Math.max(state.trimStart, Math.min(limitEnd, videoTime));
+
     setCurrentTime(videoTime);
-  }, [syncOffset, setCurrentTime]);
+    const video = document.querySelector('video');
+    if (video) {
+      if (!scrubTimerRef.current) {
+        video.currentTime = videoTime;
+        scrubTimerRef.current = setTimeout(() => {
+          scrubTimerRef.current = null;
+        }, 50);
+      }
+    }
+  }, [chartData, syncOffset, setCurrentTime, overlayLeft]);
 
   const telemetryTime = Math.max(0, currentTime - syncOffset);
   const currentFrame = getInterpolatedFrame(telemetryTime);
 
-  const visibleMetrics = Array.from(visible);
-  const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
+  // Map absolute times to X-axis percentages for native overlay rendering
+  const minT = chartData.length > 0 ? chartData[0].t : 0;
+  const maxT = chartData.length > 0 ? chartData[chartData.length - 1].t : 1;
+  const getPct = (t: number) => {
+    if (maxT === minT) return 0;
+    return Math.max(0, Math.min(1, (t - minT) / (maxT - minT)));
+  };
 
-  const heightPx = CHART_HEIGHT_PX[chartHeight];
+  const playheadPct = getPct(telemetryTime);
+  const trimStartPct = getPct(Math.max(0, trimStart - syncOffset));
+  const limitEnd = trimEnd || duration;
+  const trimEndPct = getPct(Math.max(0, limitEnd - syncOffset));
 
   return (
-    <div className="flex flex-col gap-1.5 h-full">
-      {/* Controls row */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <MetricSelector visible={visible} onChange={toggleMetric} />
-        {/* Height selector */}
-        <div className="flex gap-0.5 shrink-0">
-          {(['sm', 'md', 'lg', 'xl'] as ChartHeight[]).map((h) => (
-            <button
-              key={h}
-              onClick={() => setChartHeight(h)}
-              className={`w-6 h-5 text-xs rounded transition-colors ${
-                chartHeight === h ? 'text-white font-bold' : 'text-white/30 hover:text-white/60'
-              }`}
-              style={chartHeight === h ? { color: 'var(--t-primary)' } : {}}
-            >
-              {HEIGHT_LABELS[h]}
-            </button>
-          ))}
-        </div>
-      </div>
-
+    <div className="flex flex-row gap-4 h-full select-none pt-6 pl-2">
       {/* Chart */}
-      <div
-        className="min-h-0 cursor-crosshair"
-        style={{ height: heightPx }}
-      >
+      <div className="flex-1 min-w-0 relative h-full">
+        <div
+          ref={containerRef}
+          className="min-h-0 select-none relative h-full"
+        >
+
+        {chartData.length > 0 && (
+          <div className="absolute inset-0 pointer-events-none z-20" style={{ left: overlayLeft, right: 15 }}>
+            {/* Trim Start Mask */}
+            {showTrimOverlay && trimStartPct > 0 && (
+              <div 
+                className="absolute top-0 bottom-0 left-0 bg-[var(--t-bg-alt)]/90 border-r-2 border-red-500" 
+                style={{ width: `${trimStartPct * 100}%` }} 
+              />
+            )}
+            
+            {/* Trim End Mask */}
+            {showTrimOverlay && trimEndPct < 1 && (
+              <div 
+                className="absolute top-0 bottom-0 border-l-2 border-red-500 bg-[var(--t-bg-alt)]/90" 
+                style={{ right: -15, width: `calc(${(1 - trimEndPct) * 100}% + 15px)` }} 
+              />
+            )}
+            
+            {/* Playhead */}
+            <div 
+              className="absolute top-0 bottom-0 w-px bg-[var(--t-playhead)] shadow-[0_0_8px_var(--t-playhead)]"
+              style={{ left: `${playheadPct * 100}%` }}
+            >
+              <div 
+                className="absolute top-[-24px] left-1/2 -translate-x-1/2 w-4 h-[24px] bg-[var(--t-playhead)] rounded-t shadow-md cursor-grab active:cursor-grabbing pointer-events-auto flex items-center justify-center gap-[2px]"
+                onPointerDown={(e) => {
+                  setIsDragging(true);
+                  usePlaybackStore.getState().setIsScrubbing(true);
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleScrub(e.clientX);
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  if (isDragging) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleScrub(e.clientX);
+                  }
+                }}
+                onPointerUp={(e) => {
+                  setIsDragging(false);
+                  usePlaybackStore.getState().setIsScrubbing(false);
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }}
+                onPointerCancel={(e) => {
+                  setIsDragging(false);
+                  usePlaybackStore.getState().setIsScrubbing(false);
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }}
+              >
+                <div className="w-px h-2.5 bg-black/30" />
+                <div className="w-px h-2.5 bg-black/30" />
+              </div>
+            </div>
+          </div>
+        )}
+
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
-            data={chartData}
-            onClick={handleClick}
-            margin={{ top: 4, right: 8, bottom: 4, left: -8 }}
+            data={convertedChartData}
+            margin={{ top: 20, right: 8, bottom: 4, left: chartLeftMargin }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
             <XAxis
@@ -131,21 +247,52 @@ export function TelemetryTimeline() {
               axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
               tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
             />
-            {yAxisIds.map((id, i) => (
-              <YAxis
-                key={id}
-                yAxisId={id}
-                hide={i > 0}
-                tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }}
-                tickLine={false}
-                axisLine={false}
-              />
-            ))}
+            {yAxisIds.map((id) => {
+              const metric = visibleMetrics.find((m) => YAXIS_MAP[m] === id);
+              const color = metric ? METRICS[metric].defaultColor : 'rgba(255,255,255,0.3)';
+              const unit = metric ? getMetricUnit(metric, unitSystem) : '';
+              return (
+                <YAxis
+                  key={id}
+                  yAxisId={id}
+                  orientation="left"
+                  width={YAXIS_WIDTH}
+                  tickCount={tickCount}
+                  tick={{ fill: color, fontSize: 9.5 }}
+                  tickLine={false}
+                  axisLine={{ stroke: color, opacity: 0.15 }}
+                  padding={{ top: 18, bottom: 0 }}
+                  label={{
+                    content: ({ viewBox }: any) => {
+                      if (!viewBox) return null;
+                      // Align right edge with tick text:
+                      // tick text sits at axisRight - tickSize(6) - tickMargin(2) = axisRight - 8
+                      const x = viewBox.x + viewBox.width - 8;
+                      const y = viewBox.y + 2;
+                      return (
+                        <text
+                          x={x}
+                          y={y}
+                          textAnchor="end"
+                          dominantBaseline="hanging"
+                          fill={color}
+                          fontSize={11}
+                          fontWeight="bold"
+                        >
+                          {unit}
+                        </text>
+                      );
+                    },
+                  }}
+                />
+              );
+            })}
 
             <Tooltip
               content={<CustomTooltip />}
               isAnimationActive={false}
               cursor={{ stroke: 'rgba(255,255,255,0.15)', strokeWidth: 1 }}
+              wrapperStyle={{ zIndex: 100 }}
             />
 
             {visibleMetrics.map((metric) => {
@@ -167,7 +314,7 @@ export function TelemetryTimeline() {
             })}
 
             {/* Glowing dots tracking the playhead position on each line */}
-            {currentFrame && visibleMetrics.map((metric) => {
+            {!isScrubbing && currentFrame && visibleMetrics.map((metric) => {
               const def = METRICS[metric];
               const yId = YAXIS_MAP[metric] ?? 'speed';
               const val = currentFrame[metric as keyof typeof currentFrame] as number | null;
@@ -186,17 +333,16 @@ export function TelemetryTimeline() {
               );
             })}
 
-            {yAxisIds[0] && (
-              <ReferenceLine
-                x={telemetryTime}
-                yAxisId={yAxisIds[0]}
-                stroke="var(--t-playhead)"
-                strokeWidth={1.5}
-                strokeDasharray="4 2"
-              />
-            )}
           </ComposedChart>
         </ResponsiveContainer>
+        </div>
+      </div>
+      
+      {/* Controls Column */}
+      <div className="w-44 shrink-0 flex flex-col gap-4">
+        
+        {/* Toggles */}
+        <MetricSelector visible={visibleChartMetrics} onChange={toggleMetric} />
       </div>
     </div>
   );

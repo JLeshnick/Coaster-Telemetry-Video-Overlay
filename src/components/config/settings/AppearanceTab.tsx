@@ -1,12 +1,17 @@
 import { useThemeStore, THEMES } from '@/stores/useThemeStore';
 import { useProjectStore } from '@/stores/useProjectStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 export function AppearanceTab() {
-  const { themeId, setTheme } = useThemeStore();
+  const { themeId, setTheme, accentColor, setAccentColor } = useThemeStore();
   const { displayTimezone, setDisplayTimezone } = useProjectStore();
-  
+  const previewRenderer = useUIStore((s) => s.previewRenderer);
+  const setPreviewRenderer = useUIStore((s) => s.setPreviewRenderer);
+  const unitSystem = useUIStore((s) => s.unitSystem);
+  const setUnitSystem = useUIStore((s) => s.setUnitSystem);
+
   const systemTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago';
 
   return (
@@ -17,10 +22,38 @@ export function AppearanceTab() {
           <p className="text-xs text-white/45 font-normal">Customize the visual theme and project display timezone preferences.</p>
         </div>
 
+        {/* HUD Preview Engine */}
+        <div className="space-y-3 font-normal">
+          <h4 className="text-[10px] font-bold text-white/40 uppercase tracking-widest">HUD Preview Engine</h4>
+          <div className="grid grid-cols-2 gap-2.5">
+            {([
+              { id: 'canvas', label: 'Canvas (WYSIWYG)', desc: 'Preview uses the exact export renderer' },
+              { id: 'react', label: 'Legacy (React)', desc: 'Original per-widget overlay' },
+            ] as const).map((opt) => {
+              const isActive = previewRenderer === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => setPreviewRenderer(opt.id)}
+                  className={cn(
+                    'flex flex-col items-start gap-0.5 p-3.5 rounded-xl border text-left transition-all cursor-pointer',
+                    isActive
+                      ? 'border-[var(--t-primary)]/50 bg-[var(--t-primary)]/8'
+                      : 'border-white/6 bg-white/3 hover:border-white/15 hover:bg-white/6'
+                  )}
+                >
+                  <span className={cn('text-xs font-semibold', isActive ? 'text-white' : 'text-white/80')}>{opt.label}</span>
+                  <span className="text-[10px] text-white/40">{opt.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Theme Grid */}
         <div className="space-y-3 font-normal">
           <h4 className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Color Theme</h4>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
             {THEMES.map((theme) => {
               const isActive = themeId === theme.id;
               return (
@@ -55,17 +88,91 @@ export function AppearanceTab() {
           </div>
         </div>
 
-        {/* Active theme preview badge */}
-        <div className="flex items-center gap-3 p-3.5 bg-white/3 border border-white/8 rounded-xl font-normal">
-          <div
-            className="w-5 h-5 rounded-full ring-1 ring-white/15 shrink-0"
-            style={{ background: THEMES.find(t => t.id === themeId)?.preview }}
-          />
+        {/* Accent Color customizer */}
+        <div className="space-y-3 font-normal pt-4 border-t border-white/8">
+          <h4 className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Accent Color</h4>
+          <p className="text-xs text-white/45 mt-0.5 leading-normal">Choose an accent color for UI highlights, buttons, and gauges.</p>
+          
+          <div className="flex flex-wrap items-center gap-3">
+            {[
+              { hex: '#22d3ee', name: 'Cyan' },
+              { hex: '#3b82f6', name: 'Blue' },
+              { hex: '#38bdf8', name: 'Sky Blue' },
+              { hex: '#10b981', name: 'Emerald' },
+              { hex: '#a3e635', name: 'Lime' },
+              { hex: '#f97316', name: 'Orange' },
+              { hex: '#facc15', name: 'Yellow' },
+              { hex: '#bd93f9', name: 'Purple' },
+              { hex: '#f43f5e', name: 'Rose' },
+            ].map((acc) => {
+              const isActive = accentColor.toLowerCase() === acc.hex.toLowerCase();
+              return (
+                <button
+                  key={acc.hex}
+                  onClick={() => setAccentColor(acc.hex)}
+                  className={cn(
+                    'w-8 h-8 rounded-full border-2 transition-all relative cursor-pointer',
+                    isActive ? 'border-white scale-110 shadow-[0_0_8px_var(--t-primary)]' : 'border-transparent hover:scale-105'
+                  )}
+                  style={{ backgroundColor: acc.hex }}
+                  title={acc.name}
+                />
+              );
+            })}
+            
+            {/* Custom Color Input */}
+            <label
+              className={cn(
+                'w-8 h-8 rounded-full border-2 transition-all relative cursor-pointer flex items-center justify-center bg-[conic-gradient(at_top,_var(--tw-gradient-stops))] from-orange-600 via-indigo-600 to-emerald-500',
+                ![
+                  '#22d3ee', '#3b82f6', '#38bdf8', '#10b981', '#a3e635', '#f97316', '#facc15', '#bd93f9', '#f43f5e'
+                ].some(hex => hex.toLowerCase() === accentColor.toLowerCase())
+                  ? 'border-white scale-110 shadow-[0_0_8px_var(--t-primary)]'
+                  : 'border-transparent hover:scale-105'
+              )}
+              title="Custom Color"
+            >
+              <input
+                type="color"
+                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                value={accentColor}
+                onChange={(e) => setAccentColor(e.target.value)}
+              />
+              <span className="text-[10px] font-bold text-white pointer-events-none">+</span>
+            </label>
+          </div>
+        </div>
+
+        {/* Unit System Selector */}
+        <div className="space-y-3 font-normal pt-4 border-t border-white/8">
           <div>
-            <p className="text-xs text-white/70">
-              Active theme: <span className="font-bold text-white">{THEMES.find(t => t.id === themeId)?.name}</span>
+            <h4 className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Unit System</h4>
+            <p className="text-xs text-white/45 mt-0.5 leading-normal">
+              Toggle the unit system for displaying speed, elevation, and track distances in the charts and overlay previews.
             </p>
-            <p className="text-[10px] text-white/35 mt-0.5">{THEMES.find(t => t.id === themeId)?.description}</p>
+          </div>
+          <div className="flex gap-2.5 max-w-md">
+            {[
+              { id: 'imperial', name: 'Imperial (MPH, FT)', desc: 'Miles per hour, feet' },
+              { id: 'metric', name: 'Metric (KM/H, M)', desc: 'Kilometers per hour, meters' }
+            ].map((sys) => {
+              const isActive = unitSystem === sys.id;
+              return (
+                <button
+                  key={sys.id}
+                  onClick={() => setUnitSystem(sys.id as 'imperial' | 'metric')}
+                  className={cn(
+                    'flex-1 flex flex-col p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer',
+                    isActive
+                      ? 'border-[var(--t-primary)]/50 bg-[var(--t-primary)]/8 text-white'
+                      : 'border-white/6 bg-white/3 hover:border-white/15 hover:bg-white/6 text-white/70'
+                  )}
+                >
+                  <span className="text-xs font-semibold leading-none">{sys.name}</span>
+                  <span className="text-[9px] text-white/30 mt-1">{sys.desc}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

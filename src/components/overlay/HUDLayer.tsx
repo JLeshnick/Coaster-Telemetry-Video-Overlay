@@ -19,77 +19,8 @@ import { CompassRose } from './CompassRose';
 import { GMeterCluster } from './GMeterCluster';
 import { RideStatsCard } from './RideStatsCard';
 import { cn, getAutoMax, getWidgetDefaultSizes } from '@/lib/utils';
+import { formatTimestamp } from '@/lib/format-timestamp';
 import { useWidgetInteraction } from '@/hooks/useWidgetInteraction';
-
-function formatTimestamp(
-  baseDateStr: string | null,
-  elapsedSeconds: number,
-  format: string,
-  type: 'static' | 'dynamic',
-  timezone: 'local' | 'utc'
-): string {
-  if (!baseDateStr) return '—';
-  try {
-    let date = new Date(baseDateStr);
-    if (isNaN(date.getTime())) {
-      const iso = baseDateStr.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
-      date = new Date(iso);
-      if (isNaN(date.getTime())) return baseDateStr;
-    }
-
-    if (type === 'dynamic') {
-      date.setTime(date.getTime() + elapsedSeconds * 1000);
-    }
-
-    const isUTC = timezone === 'utc';
-    const yr = isUTC ? date.getUTCFullYear() : date.getFullYear();
-    const mo = isUTC ? date.getUTCMonth() + 1 : date.getMonth() + 1;
-    const dy = isUTC ? date.getUTCDate() : date.getDate();
-    const hr24 = isUTC ? date.getUTCHours() : date.getHours();
-    const min = isUTC ? date.getUTCMinutes() : date.getMinutes();
-    const sec = isUTC ? date.getUTCSeconds() : date.getSeconds();
-
-    const hr12 = hr24 % 12 || 12;
-    const ampm = hr24 >= 12 ? 'PM' : 'AM';
-
-    let tzStr = '';
-    if (isUTC) {
-      tzStr = 'UTC';
-    } else {
-      try {
-        const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(date);
-        tzStr = parts.find(p => p.type === 'timeZoneName')?.value || '';
-      } catch {
-        const match = date.toString().match(/\(([^)]+)\)$/);
-        tzStr = match ? match[1] : '';
-      }
-    }
-
-    const pad = (n: number) => String(n).padStart(2, '0');
-
-    let result = format;
-    
-    // Normalize users typing MM for minutes (e.g. HH:MM:SS -> HH:mm:ss)
-    if (result.includes('HH:') || result.includes('hh:')) {
-      result = result.replace(/(HH|hh):MM/g, '$1:mm');
-    }
-
-    result = result.replace('YYYY', String(yr));
-    result = result.replace('YY', String(yr).slice(-2));
-    result = result.replace('MM', pad(mo));
-    result = result.replace('DD', pad(dy));
-    result = result.replace('HH', pad(hr24));
-    result = result.replace('hh', pad(hr12));
-    result = result.replace('mm', pad(min));
-    result = result.replace('ss', pad(sec));
-    result = result.replace('a', ampm);
-    result = result.replace('Z', tzStr);
-
-    return result;
-  } catch {
-    return baseDateStr;
-  }
-}
 
 function getMetricValue(frame: TelemetryFrame | null, metric: MetricKey): number | null {
   if (!frame) return null;
@@ -211,9 +142,9 @@ export function HUDLayer({ videoRef }: Props) {
       );
     } else {
       if (w.type === 'gauge') {
-        child = <CircularGauge value={value} label={def?.label} unit={def?.unit} max={resolvedMax} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
+        child = <CircularGauge value={value} label={def?.label} unit={def?.unit} max={resolvedMax} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} fontColor={w.fontColor} bgColor={w.bgColor} opacity={w.opacity} />;
       } else if (w.type === 'readout') {
-        child = <NumericReadout value={value} label={def?.label} unit={def?.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
+        child = <NumericReadout value={value} label={def?.label} unit={def?.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} fontColor={w.fontColor} bgColor={w.bgColor} opacity={w.opacity} />;
       } else if (w.type === 'sparkline') {
         child = <MiniSparkline data={getSparklineData(w.metric)} color={w.color} label={def?.label} unit={def?.unit} currentValue={value} precision={precision} />;
       } else if (w.type === 'orientation') {
@@ -223,7 +154,7 @@ export function HUDLayer({ videoRef }: Props) {
       } else if (w.type === 'speed-bar') {
         child = <SpeedBar value={value} max={resolvedMax} label={def?.label} unit={def?.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
       } else if (w.type === 'label-card') {
-        child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} />;
+        child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} fontColor={w.fontColor} bgColor={w.bgColor} opacity={w.opacity} />;
       } else if (w.type === 'timestamp-card') {
         const projectStore = useProjectStore.getState();
         const baseDate = projectStore.videoMetadata?.recordDate || null;
@@ -234,7 +165,7 @@ export function HUDLayer({ videoRef }: Props) {
           w.timestampType ?? 'dynamic',
           w.timestampTimezone ?? 'local'
         );
-        child = <LabelCard text={formattedDate} subtext={w.labelSubtext} color={w.color} size={w.size} />;
+        child = <LabelCard text={formattedDate} subtext={w.labelSubtext} color={w.color} size={w.size} fontColor={w.fontColor} bgColor={w.bgColor} opacity={w.opacity} />;
       } else if (w.type === 'timer') {
         child = <RideTimer color={w.color} size={w.size} direction={w.timerDirection ?? 'up'} />;
       } else if (w.type === 'compass-rose') {
@@ -352,7 +283,7 @@ export function HUDLayer({ videoRef }: Props) {
   return (
     <div 
       ref={containerRef}
-      className="absolute inset-0 z-20 pointer-events-none overflow-hidden"
+      className="absolute inset-0 z-20 pointer-events-none overflow-hidden animate-fade-in hud-preview-wrapper"
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
     >

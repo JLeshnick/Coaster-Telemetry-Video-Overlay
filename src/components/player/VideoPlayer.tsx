@@ -2,17 +2,26 @@ import { useEffect } from 'react';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useHUDStore } from '@/stores/useHUDStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { HUDLayer } from '@/components/overlay/HUDLayer';
+import { HUDCanvasLayer } from '@/components/overlay/HUDCanvasLayer';
+import { HUDInteractionLayer } from '@/components/overlay/HUDInteractionLayer';
 
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   showHUD?: boolean;
+  interactive?: boolean;
+  hudMode?: 'sync' | 'design';
+  /** When provided, caps the video element height so it can fill a flex container */
+  maxVideoHeight?: number;
 }
 
-export function VideoPlayer({ videoRef, showHUD = true }: Props) {
+export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hudMode = 'design' }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
   const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
+  const videoAspectRatio = usePlaybackStore((s) => s.videoAspectRatio);
   const { canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode, splitScreen } = useHUDStore();
+  const previewRenderer = useUIStore((s) => s.previewRenderer);
 
   const forceCanvasLayout = allowOutsideBounds || splitScreen !== 'none';
 
@@ -55,7 +64,8 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
     if (!video) return;
 
     const onTime = () => {
-      const { trimStart, trimEnd } = usePlaybackStore.getState();
+      const { trimStart, trimEnd, isScrubbing } = usePlaybackStore.getState();
+      if (isScrubbing) return;
       const currentTrimEnd = trimEnd || video.duration;
       if (video.currentTime >= currentTrimEnd) {
         video.pause();
@@ -104,22 +114,27 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
       videoStyle = { left: 0, top: 0, width: '100%', height: '100%' };
     }
   } else {
-    videoStyle = { maxHeight: '62vh' };
-    videoClass = "block max-w-full relative z-10";
+    videoStyle = { maxHeight: '100%', maxWidth: '100%', display: 'block' };
+    videoClass = "block relative z-10";
   }
 
   return (
-    <div className="flex justify-center w-full">
+    <div className="flex items-center justify-center w-full h-full min-h-0 relative">
       <div 
-        className="relative bg-black rounded-xl overflow-hidden shadow-2xl transition-all duration-300"
+        className="relative bg-black rounded-xl overflow-hidden shadow-2xl transition-all duration-300 flex items-center justify-center"
         style={forceCanvasLayout ? {
           aspectRatio: `${canvasWidth} / ${canvasHeight}`,
-          maxHeight: '62vh',
-          height: '62vh',
+          maxHeight: '100%',
+          maxWidth: '100%',
+          width: 'auto',
+          height: 'auto',
           backgroundColor: canvasBgColor || 'transparent',
-          width: 'auto'
         } : {
-          display: 'inline-block'
+          aspectRatio: videoAspectRatio ? `${videoAspectRatio}` : undefined,
+          maxHeight: '100%',
+          maxWidth: '100%',
+          width: 'auto',
+          height: 'auto',
         }}
       >
         {forceCanvasLayout && marginFillMode === 'blur' && (
@@ -139,8 +154,16 @@ export function VideoPlayer({ videoRef, showHUD = true }: Props) {
           preload="metadata"
           playsInline
         />
-        {showHUD && <HUDLayer videoRef={videoRef} />}
+
+        {/* Design/export: full HUD via the selected renderer. */}
+        {showHUD && hudMode !== 'sync' && (previewRenderer === 'canvas'
+          ? <>
+              <HUDCanvasLayer videoRef={videoRef} hudMode="design" />
+              {interactive && <HUDInteractionLayer />}
+            </>
+          : <HUDLayer videoRef={videoRef} />)}
       </div>
     </div>
   );
 }
+

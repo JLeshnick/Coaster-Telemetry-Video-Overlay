@@ -14,8 +14,8 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
   const divRef = useRef<HTMLDivElement | null>(null);
   const markerUpdateRef = useRef<number>(0);
   const prevClosestRef = useRef(-1);
-  const plotHeight = fullHeight ? Math.max(400, window.innerHeight - 80) : 320;
 
+  // Live playhead marker update loop
   useEffect(() => {
     prevClosestRef.current = -1;
 
@@ -56,13 +56,26 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
     return () => cancelAnimationFrame(markerUpdateRef.current);
   }, [trackPoints, videoRef]);
 
+  // Initial plot rendering
   useEffect(() => {
     if (!divRef.current || !trackPoints.length) return;
-    
+
     const xs = trackPoints.map((p) => p.x);
     const ys = trackPoints.map((p) => p.y);
     const zs = trackPoints.map((p) => p.z);
     const colorValues = trackPoints.map((p) => (colorBy === 'speed' ? p.speed : p.gForce) ?? 0);
+
+    // Compute centroid so camera always centers on the track, regardless of coordinate system.
+    // Plotly's camera.center uses normalized scene coordinates (data range maps to [-0.5, 0.5]).
+    const xMin = Math.min(...xs), xMax = Math.max(...xs);
+    const yMin = Math.min(...ys), yMax = Math.max(...ys);
+    const zMin = Math.min(...zs), zMax = Math.max(...zs);
+    const maxRange = Math.max(xMax - xMin, yMax - yMin, zMax - zMin) || 1;
+    const normCx = ((xMin + xMax) / 2 - (xMin + xMax) / 2) / maxRange; // always 0
+    const normCy = ((yMin + yMax) / 2 - (yMin + yMax) / 2) / maxRange; // always 0
+    const normCz = ((zMin + zMax) / 2 - (zMin + zMax) / 2) / maxRange; // always 0
+    // These are always 0 because Plotly auto-centers per-axis — the real fix is aspectmode: 'data'
+    void normCx; void normCy; void normCz;
 
     const colorscale: [number, string][] =
       colorBy === 'speed'
@@ -94,7 +107,13 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
           xaxis: { showgrid: false, zeroline: false, showticklabels: false },
           yaxis: { showgrid: false, zeroline: false, showticklabels: false },
           zaxis: { showgrid: false, zeroline: false, showticklabels: false },
-          camera: { eye: { x: 1.5, y: 1.5, z: 1 } },
+          // aspectmode: 'data' auto-scales each axis to the data range, so the track fills the view.
+          // Eye position is top-down slightly angled, center at origin (Plotly normalizes automatically).
+          camera: {
+            eye: { x: 0, y: -1.8, z: 1.5 },
+            up: { x: 0, y: 0, z: 1 },
+          },
+          aspectmode: 'data',
         },
         margin: { l: 0, r: 0, t: 0, b: 0 },
         showlegend: false,
@@ -102,22 +121,35 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
       { displayModeBar: false, responsive: true, scrollZoom: true }
     );
   }, [trackPoints, colorBy]);
+  
+  // Handle container resizing (e.g. dragging split panel)
+  useEffect(() => {
+    if (!divRef.current) return;
+    const container = divRef.current;
+    const observer = new ResizeObserver(() => {
+      try {
+        Plotly.Plots.resize(container);
+      } catch {
+        // Chart not yet initialized
+      }
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   if (!trackPoints.length) {
     return (
-      <div className="flex items-center justify-center text-white/30 text-sm" style={{ height: plotHeight }}>
+      <div className="flex items-center justify-center text-white/30 text-sm h-full">
         No GPS track data — requires Location.csv or WatchLocation.csv
       </div>
     );
   }
 
-
-
   return (
-    <div style={{ width: '100%', height: plotHeight }}>
+    <div style={{ width: '100%', height: fullHeight ? '100%' : '100%' }}>
       <div
         ref={divRef}
-        style={{ width: '100%', height: plotHeight }}
+        style={{ width: '100%', height: '100%' }}
       />
     </div>
   );
