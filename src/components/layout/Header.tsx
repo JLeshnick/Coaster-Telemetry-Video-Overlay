@@ -69,22 +69,8 @@ export function Header() {
     setConfirmOpen(false);
   };
 
-  const handleLoadClick = async () => {
-    const electronAPI = (window as any).electronAPI;
-    if (electronAPI && electronAPI.loadProjectFile) {
-      const result = await electronAPI.loadProjectFile();
-      if (result && result.content) {
-        const { rehydrateProject } = await import('@/lib/project-loader');
-        const res = await rehydrateProject(result.content, {
-          electronAPI,
-          alreadyResolved: true,
-          filePath: result.filePath,
-        });
-        useUIStore.getState().setStep(res.landingStep);
-      }
-    } else {
-      setModalMode('load');
-    }
+  const handleLoadClick = () => {
+    setModalMode('load');
   };
 
   const [showProjectMenu, setShowProjectMenu] = useState(false);
