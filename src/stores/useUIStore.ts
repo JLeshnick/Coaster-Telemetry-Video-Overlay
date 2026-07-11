@@ -24,6 +24,8 @@ interface UIState {
    * 'react' is the legacy per-component overlay. Escape hatch during rollout.
    */
   previewRenderer: 'react' | 'canvas';
+  sidebarWidth: number;
+  isChartCollapsed: boolean;
 
   setStep: (step: WorkflowStep) => void;
   setSyncPanelTab: (tab: UIState['syncPanelTab']) => void;
@@ -33,6 +35,8 @@ interface UIState {
   setTrackColorBy: (colorBy: 'speed' | 'gForce') => void;
   setExportCompleted: (c: boolean) => void;
   setPreviewRenderer: (r: 'react' | 'canvas') => void;
+  setSidebarWidth: (w: number) => void;
+  setIsChartCollapsed: (c: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -44,6 +48,8 @@ export const useUIStore = create<UIState>((set) => ({
   trackColorBy: 'speed',
   exportCompleted: false,
   previewRenderer: (typeof localStorage !== 'undefined' && localStorage.getItem('preview-renderer') === 'canvas') ? 'canvas' : 'react',
+  sidebarWidth: 420,
+  isChartCollapsed: false,
 
   setStep: (step: WorkflowStep) => {
     set({ step });
@@ -61,4 +67,6 @@ export const useUIStore = create<UIState>((set) => ({
     try { localStorage.setItem('preview-renderer', previewRenderer); } catch { /* ignore */ }
     set({ previewRenderer });
   },
+  setSidebarWidth: (sidebarWidth: number) => set({ sidebarWidth }),
+  setIsChartCollapsed: (isChartCollapsed: boolean) => set({ isChartCollapsed }),
 }));

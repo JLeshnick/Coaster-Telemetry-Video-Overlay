@@ -163,7 +163,7 @@ export function TelemetryTimeline() {
               style={{ left: `${playheadPct * 100}%` }}
             >
               <div 
-                className="absolute top-[-24px] left-1/2 -translate-x-1/2 w-4 h-5 bg-[var(--t-playhead)] rounded shadow-md cursor-grab active:cursor-grabbing pointer-events-auto flex items-center justify-center gap-[2px]"
+                className="absolute top-[-24px] left-1/2 -translate-x-1/2 w-4 h-[24px] bg-[var(--t-playhead)] rounded-t shadow-md cursor-grab active:cursor-grabbing pointer-events-auto flex items-center justify-center gap-[2px]"
                 onPointerDown={(e) => {
                   setIsDragging(true);
                   usePlaybackStore.getState().setIsScrubbing(true);
