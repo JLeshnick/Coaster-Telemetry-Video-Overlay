@@ -86,7 +86,7 @@ export function Header() {
     <>
       <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-black/40 backdrop-blur-sm shrink-0 relative z-50">
         <div className="flex items-center gap-2.5 shrink-0">
-          <CoasterIcon className="w-6 h-6 shrink-0" style={{ color: 'var(--t-primary)' }} />
+          <CoasterIcon className="w-12 h-8 shrink-0" style={{ color: 'var(--t-primary)' }} />
           <h1 className="text-base font-semibold tracking-tight text-white flex items-center">
             Coaster HUD Studio
             {projectName && (
