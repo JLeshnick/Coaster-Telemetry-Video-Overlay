@@ -2,7 +2,7 @@ import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
-async function getPreviousTag() {
+async function getLatestGoodRelease() {
   const repo = 'JLeshnick/Coaster-Telemetry-Video-Overlay';
   const url = `https://api.github.com/repos/${repo}/releases`;
   
@@ -12,51 +12,65 @@ async function getPreviousTag() {
       'User-Agent': 'release-notes-generator'
     };
     if (process.env.GITHUB_TOKEN) {
-      console.log('[Release Notes] GITHUB_TOKEN is present in env.');
       headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
-    } else {
-      console.log('[Release Notes] WARNING: GITHUB_TOKEN is NOT present in env.');
     }
     const response = await fetch(url, { headers });
-    console.log(`[Release Notes] GitHub API response status: ${response.status}`);
     if (response.ok) {
       const releases = await response.json();
-      console.log(`[Release Notes] Retrieved ${releases.length} releases from GitHub API.`);
+      // Resolve the current version tag to exclude it and perform version rollups
+      const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+      const currentTag = process.env.GITHUB_REF_NAME || `v${pkg.version}`;
       
       // Find the latest release that was successfully published and is not a fallback/empty release
       const latestGoodRelease = releases.find(r => {
-        const isDraft = r.draft;
-        const isPrerelease = r.prerelease;
-        const hasBody = !!r.body;
-        const isFallback = r.body && r.body.includes('Initial release reference');
-        console.log(`[Release Notes] Checking release ${r.tag_name}: draft=${isDraft}, prerelease=${isPrerelease}, hasBody=${hasBody}, isFallback=${isFallback}`);
-        return !isDraft && !isPrerelease && hasBody && !isFallback;
+        // Exclude the current version being built (prevents race condition between runners)
+        if (r.tag_name === currentTag) return false;
+        
+        // If building a v2.0.x release, roll up all commits since the last v1 release (v1.2.0)
+        // by excluding other v2.0.x tags from being baselines
+        if (currentTag.startsWith('v2.0.') && r.tag_name.startsWith('v2.0.')) return false;
+        
+        return !r.draft && 
+               !r.prerelease && 
+               r.body && 
+               !r.body.includes('Initial release reference');
       });
-      
       if (latestGoodRelease) {
-        console.log(`[Release Notes] Selected tag: ${latestGoodRelease.tag_name}`);
-        return latestGoodRelease.tag_name;
-      } else {
-        console.log('[Release Notes] No previously published good release found in the API list.');
+        console.log(`[Release Notes] Found latest successfully published release tag on GitHub: ${latestGoodRelease.tag_name} (published at ${latestGoodRelease.published_at})`);
+        return latestGoodRelease;
       }
-    } else {
-      const errText = await response.text().catch(() => 'No response body');
-      console.log(`[Release Notes] GitHub API failed: ${response.status} - ${errText}`);
     }
   } catch (err) {
-    console.log('[Release Notes] Failed to fetch releases from GitHub API, falling back to git describe:', err.message);
+    console.log('[Release Notes] Failed to fetch releases from GitHub API:', err.message);
   }
+  return null;
+}
 
+async function getLatestMergedPR() {
+  const repo = 'JLeshnick/Coaster-Telemetry-Video-Overlay';
+  const url = `https://api.github.com/repos/${repo}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=10`;
+  
+  console.log(`[Release Notes] Fetching closed pulls from GitHub API: ${url}`);
   try {
-    // Fallback: Finds the closest tag before HEAD
-    console.log('[Release Notes] Running git describe to find previous tag...');
-    const tag = execSync('git describe --tags --abbrev=0 HEAD^', { encoding: 'utf8' }).trim();
-    console.log(`[Release Notes] Git describe returned tag: ${tag}`);
-    return tag;
+    const headers = {
+      'User-Agent': 'release-notes-generator'
+    };
+    if (process.env.GITHUB_TOKEN) {
+      headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
+    const response = await fetch(url, { headers });
+    if (response.ok) {
+      const prs = await response.json();
+      const latestMerged = prs.find(p => p.merged_at !== null);
+      if (latestMerged) {
+        console.log(`[Release Notes] Found latest merged PR: #${latestMerged.number} - ${latestMerged.title} (merged at ${latestMerged.merged_at})`);
+        return latestMerged;
+      }
+    }
   } catch (err) {
-    console.log('[Release Notes] No previous tag found via git describe:', err.message);
-    return null;
+    console.log('[Release Notes] Failed to fetch PRs from GitHub API:', err.message);
   }
+  return null;
 }
 
 function getCommitLogs(prevTag) {
@@ -84,10 +98,24 @@ function getCommitLogs(prevTag) {
 }
 
 async function generateReleaseNotes() {
-  const prevTag = await getPreviousTag();
-  console.log(`[Release Notes] Final resolved previous tag: ${prevTag}`);
+  const latestGoodRelease = await getLatestGoodRelease();
+  const latestMergedPR = await getLatestMergedPR();
+  
+  // Resolve previous tag for git log commit diffing
+  let prevTag = null;
+  if (latestGoodRelease) {
+    prevTag = latestGoodRelease.tag_name;
+  } else {
+    try {
+      console.log('[Release Notes] No good release in API, running git describe to find baseline tag...');
+      prevTag = execSync('git describe --tags --abbrev=0 HEAD^', { encoding: 'utf8' }).trim();
+    } catch (err) {
+      console.log('[Release Notes] git describe failed:', err.message);
+    }
+  }
+  
+  console.log(`[Release Notes] Git commit diff baseline tag: ${prevTag}`);
   const commits = getCommitLogs(prevTag);
-  console.log(`[Release Notes] Commits to process: ${commits.length}`);
   
   const features = [];
   const fixes = [];
@@ -96,29 +124,21 @@ async function generateReleaseNotes() {
   const breaking = [];
   
   commits.forEach(({ subject, body }) => {
-    // Skip version bump commits to keep release notes clean
     if (subject.startsWith('chore: bump version to')) {
-      console.log(`[Release Notes] Skipping version bump commit: ${subject}`);
       return;
     }
-
     const isBreaking = subject.includes('!') || body.includes('BREAKING CHANGE');
     const formattedCommit = `- ${subject}`;
     
     if (isBreaking) {
-      console.log(`[Release Notes] Categorized as BREAKING: ${subject}`);
       breaking.push(formattedCommit);
     } else if (subject.match(/^feat(\(.*\))?:/i)) {
-      console.log(`[Release Notes] Categorized as FEATURE: ${subject}`);
       features.push(formattedCommit);
     } else if (subject.match(/^fix(\(.*\))?:/i)) {
-      console.log(`[Release Notes] Categorized as FIX: ${subject}`);
       fixes.push(formattedCommit);
     } else if (subject.match(/^perf(\(.*\))?:/i)) {
-      console.log(`[Release Notes] Categorized as PERF: ${subject}`);
       perf.push(formattedCommit);
     } else {
-      console.log(`[Release Notes] Categorized as MAINTENANCE: ${subject}`);
       maintenance.push(formattedCommit);
     }
   });
@@ -139,45 +159,63 @@ async function generateReleaseNotes() {
   
   md += `## 🚀 What's New\n\n`;
   
+  let hasEmbedPR = false;
+  if (latestMergedPR) {
+    // If there is no previous good release, or if the PR was merged AFTER the last successful release
+    const isNewPR = !latestGoodRelease || (new Date(latestMergedPR.merged_at) > new Date(latestGoodRelease.published_at));
+    if (isNewPR) {
+      console.log(`[Release Notes] Prepending description from PR #${latestMergedPR.number}`);
+      md += `### 📝 Release Details (from PR #${latestMergedPR.number}: ${latestMergedPR.title})\n\n`;
+      if (latestMergedPR.body) {
+        md += `${latestMergedPR.body}\n\n`;
+      } else {
+        md += `*No description provided in PR #${latestMergedPR.number}.*\n\n`;
+      }
+      md += `---\n\n`;
+      hasEmbedPR = true;
+    }
+  }
+  
+  // Append detailed changelog of individual commits
+  md += `### 🔍 Detailed Changelog\n\n`;
   let hasUpdates = false;
   
   if (breaking.length > 0) {
-    md += `### ⚠️ Breaking Changes\n`;
+    md += `#### ⚠️ Breaking Changes\n`;
     breaking.forEach(c => md += `${c}\n`);
     md += `\n`;
     hasUpdates = true;
   }
   
   if (features.length > 0) {
-    md += `### ✨ New Features\n`;
+    md += `#### ✨ New Features\n`;
     features.forEach(c => md += `${c}\n`);
     md += `\n`;
     hasUpdates = true;
   }
   
   if (fixes.length > 0) {
-    md += `### 🐛 Bug Fixes\n`;
+    md += `#### 🐛 Bug Fixes\n`;
     fixes.forEach(c => md += `${c}\n`);
     md += `\n`;
     hasUpdates = true;
   }
   
   if (perf.length > 0) {
-    md += `### ⚡ Performance Improvements\n`;
+    md += `#### ⚡ Performance Improvements\n`;
     perf.forEach(c => md += `${c}\n`);
     md += `\n`;
     hasUpdates = true;
   }
   
   if (maintenance.length > 0) {
-    md += `### ⚙️ Maintenance & Tooling\n`;
+    md += `#### ⚙️ Maintenance & Tooling\n`;
     maintenance.forEach(c => md += `${c}\n`);
     md += `\n`;
     hasUpdates = true;
   }
   
-  if (!hasUpdates) {
-    console.log('[Release Notes] No updates categorized. Falling back to default message.');
+  if (!hasUpdates && !hasEmbedPR) {
     md += `- Initial release reference and automated packaging setup.\n\n`;
   }
   
