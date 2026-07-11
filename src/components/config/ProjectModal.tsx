@@ -167,7 +167,18 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
   return (
     <>
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-full max-w-md bg-theme-card border-theme-card rounded-xl shadow-2xl p-0 overflow-hidden flex flex-col font-sans" showCloseButton={false}>
+      <DialogContent 
+        className="w-full max-w-md bg-theme-card border-theme-card rounded-xl shadow-2xl p-0 overflow-hidden flex flex-col font-sans" 
+        showCloseButton={false}
+        onOpenAutoFocus={(e) => {
+          if (mode !== 'save') {
+            e.preventDefault();
+          }
+        }}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+        }}
+      >
         <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-theme-card shrink-0">
           <DialogTitle className="flex items-center gap-2 text-theme text-base font-semibold">
             {mode === 'save' ? <Save className="w-4 h-4 text-purple-400" /> : <FolderOpen className="w-4 h-4 text-blue-400" />}
