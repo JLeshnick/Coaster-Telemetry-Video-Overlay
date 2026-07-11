@@ -1,7 +1,7 @@
 {
   "name": "coaster-telemetry-overlay",
   "private": true,
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Coaster HUD Studio is a desktop and web application for overlaying real-time telemetry data on roller coaster POV videos.",
   "author": "jleshnick",
   "type": "module",
