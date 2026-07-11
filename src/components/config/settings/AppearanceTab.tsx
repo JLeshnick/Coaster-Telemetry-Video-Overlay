@@ -9,6 +9,8 @@ export function AppearanceTab() {
   const { displayTimezone, setDisplayTimezone } = useProjectStore();
   const previewRenderer = useUIStore((s) => s.previewRenderer);
   const setPreviewRenderer = useUIStore((s) => s.setPreviewRenderer);
+  const unitSystem = useUIStore((s) => s.unitSystem);
+  const setUnitSystem = useUIStore((s) => s.setUnitSystem);
 
   const systemTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago';
 
@@ -138,6 +140,39 @@ export function AppearanceTab() {
               />
               <span className="text-[10px] font-bold text-white pointer-events-none">+</span>
             </label>
+          </div>
+        </div>
+
+        {/* Unit System Selector */}
+        <div className="space-y-3 font-normal pt-4 border-t border-white/8">
+          <div>
+            <h4 className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Unit System</h4>
+            <p className="text-xs text-white/45 mt-0.5 leading-normal">
+              Toggle the unit system for displaying speed, elevation, and track distances in the charts and overlay previews.
+            </p>
+          </div>
+          <div className="flex gap-2.5 max-w-md">
+            {[
+              { id: 'imperial', name: 'Imperial (MPH, FT)', desc: 'Miles per hour, feet' },
+              { id: 'metric', name: 'Metric (KM/H, M)', desc: 'Kilometers per hour, meters' }
+            ].map((sys) => {
+              const isActive = unitSystem === sys.id;
+              return (
+                <button
+                  key={sys.id}
+                  onClick={() => setUnitSystem(sys.id as 'imperial' | 'metric')}
+                  className={cn(
+                    'flex-1 flex flex-col p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer',
+                    isActive
+                      ? 'border-[var(--t-primary)]/50 bg-[var(--t-primary)]/8 text-white'
+                      : 'border-white/6 bg-white/3 hover:border-white/15 hover:bg-white/6 text-white/70'
+                  )}
+                >
+                  <span className="text-xs font-semibold leading-none">{sys.name}</span>
+                  <span className="text-[9px] text-white/30 mt-1">{sys.desc}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

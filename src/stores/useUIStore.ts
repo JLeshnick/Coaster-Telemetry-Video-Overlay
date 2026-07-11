@@ -28,6 +28,7 @@ interface UIState {
   isChartCollapsed: boolean;
   dataPanelHeight: number;
   showTrimOverlay: boolean;
+  unitSystem: 'imperial' | 'metric';
 
   setStep: (step: WorkflowStep) => void;
   setSyncPanelTab: (tab: UIState['syncPanelTab']) => void;
@@ -41,6 +42,7 @@ interface UIState {
   setIsChartCollapsed: (c: boolean) => void;
   setDataPanelHeight: (h: number) => void;
   setShowTrimOverlay: (s: boolean) => void;
+  setUnitSystem: (sys: 'imperial' | 'metric') => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -56,6 +58,7 @@ export const useUIStore = create<UIState>((set) => ({
   isChartCollapsed: false,
   dataPanelHeight: 200,
   showTrimOverlay: true,
+  unitSystem: (typeof localStorage !== 'undefined' && localStorage.getItem('unit-system') === 'metric') ? 'metric' : 'imperial',
 
   setStep: (step: WorkflowStep) => {
     set({ step });
@@ -77,4 +80,8 @@ export const useUIStore = create<UIState>((set) => ({
   setIsChartCollapsed: (isChartCollapsed: boolean) => set({ isChartCollapsed }),
   setDataPanelHeight: (dataPanelHeight: number) => set({ dataPanelHeight }),
   setShowTrimOverlay: (showTrimOverlay: boolean) => set({ showTrimOverlay }),
+  setUnitSystem: (unitSystem: 'imperial' | 'metric') => {
+    try { localStorage.setItem('unit-system', unitSystem); } catch { /* ignore */ }
+    set({ unitSystem });
+  },
 }));
