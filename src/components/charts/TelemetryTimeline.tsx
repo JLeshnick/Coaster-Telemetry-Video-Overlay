@@ -114,6 +114,10 @@ export function TelemetryTimeline() {
   const visibleMetrics = Array.from(visible);
   const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
 
+  // Dynamic spacing offsets for stacking multiple left Y-axes natively
+  const overlayLeft = yAxisIds.length * 35 + 15;
+  const chartLeftMargin = Math.max(0, (yAxisIds.length - 1) * 35);
+
 
   // Map absolute times to X-axis percentages for native overlay rendering
   const minT = chartData.length > 0 ? chartData[0].t : 0;
@@ -137,7 +141,7 @@ export function TelemetryTimeline() {
           className="min-h-0 select-none relative h-full"
         >
         {chartData.length > 0 && (
-          <div className="absolute inset-0 pointer-events-none z-20" style={{ left: 45, right: 15 }}>
+          <div className="absolute inset-0 pointer-events-none z-20" style={{ left: overlayLeft, right: 15 }}>
             {/* Trim Start Mask */}
             {showTrimOverlay && trimStartPct > 0 && (
               <div 
@@ -197,7 +201,7 @@ export function TelemetryTimeline() {
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={chartData}
-            margin={{ top: 4, right: 8, bottom: 4, left: -8 }}
+            margin={{ top: 4, right: 8, bottom: 4, left: chartLeftMargin }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
             <XAxis
@@ -207,16 +211,21 @@ export function TelemetryTimeline() {
               axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
               tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
             />
-            {yAxisIds.map((id, i) => (
-              <YAxis
-                key={id}
-                yAxisId={id}
-                hide={i > 0}
-                tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }}
-                tickLine={false}
-                axisLine={false}
-              />
-            ))}
+            {yAxisIds.map((id) => {
+              const metric = visibleMetrics.find((m) => YAXIS_MAP[m] === id);
+              const color = metric ? METRICS[metric].defaultColor : 'rgba(255,255,255,0.3)';
+              return (
+                <YAxis
+                  key={id}
+                  yAxisId={id}
+                  orientation="left"
+                  width={35}
+                  tick={{ fill: color, fontSize: 8 }}
+                  tickLine={false}
+                  axisLine={{ stroke: color, opacity: 0.15 }}
+                />
+              );
+            })}
 
             <Tooltip
               content={<CustomTooltip />}
