@@ -14,6 +14,20 @@ interface Props {
   opacity?: number;
 }
 
+function getTrackColor(fontColorHex: string | undefined): string {
+  if (!fontColorHex) return 'rgba(255, 255, 255, 0.18)'; // Default dark theme track (slightly brighter outline)
+  if (!fontColorHex.startsWith('#')) return 'rgba(255, 255, 255, 0.18)';
+  const c = fontColorHex.substring(1);
+  let rgb = [255, 255, 255];
+  if (c.length === 3) {
+    rgb = [parseInt(c[0]+c[0], 16), parseInt(c[1]+c[1], 16), parseInt(c[2]+c[2], 16)];
+  } else if (c.length === 6) {
+    rgb = [parseInt(c.substring(0, 2), 16), parseInt(c.substring(2, 4), 16), parseInt(c.substring(4, 6), 16)];
+  }
+  const yiq = ((rgb[0]*299) + (rgb[1]*587) + (rgb[2]*114)) / 1000;
+  return yiq < 128 ? 'rgba(15, 23, 42, 0.15)' : 'rgba(255, 255, 255, 0.18)';
+}
+
 function hexToRgba(hex: string | undefined, alpha: number | undefined): string | undefined {
   if (!hex) return undefined;
   if (!hex.startsWith('#')) return hex;
@@ -82,7 +96,7 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md', val
     >
       <svg width={outer} height={outer} style={{ position: 'absolute' }}>
         {/* Track */}
-        <path d={trackPath} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={sw} strokeLinecap="round" />
+        <path d={trackPath} fill="none" stroke={getTrackColor(fontColor)} strokeWidth={sw} strokeLinecap="round" />
         {/* Fill */}
         {fillPath && (
           <path
