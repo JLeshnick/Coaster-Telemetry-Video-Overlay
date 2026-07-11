@@ -129,8 +129,8 @@ export function TelemetryTimeline() {
   const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
 
   // Dynamic spacing offsets for stacking multiple left Y-axes natively
-  const overlayLeft = yAxisIds.length * 35 + 15;
-  const chartLeftMargin = Math.max(0, (yAxisIds.length - 1) * 35);
+  const chartLeftMargin = 8;
+  const overlayLeft = chartLeftMargin + yAxisIds.length * 35;
 
 
   // Map absolute times to X-axis percentages for native overlay rendering
@@ -155,11 +155,11 @@ export function TelemetryTimeline() {
           className="min-h-0 select-none relative h-full"
         >
         {chartData.length > 0 && (
-          <div className="absolute inset-0 pointer-events-none z-20" style={{ left: overlayLeft, right: 15, clipPath: 'inset(0)' }}>
+          <div className="absolute inset-0 pointer-events-none z-20" style={{ left: overlayLeft, right: 15 }}>
             {/* Trim Start Mask */}
             {showTrimOverlay && trimStartPct > 0 && (
               <div 
-                className="absolute top-0 bottom-0 left-0 bg-[var(--t-bg-alt)]/75 backdrop-blur-md border-r-2 border-red-500" 
+                className="absolute top-0 bottom-0 left-0 bg-[var(--t-bg-alt)]/90 border-r-2 border-red-500" 
                 style={{ width: `${trimStartPct * 100}%` }} 
               />
             )}
@@ -167,7 +167,7 @@ export function TelemetryTimeline() {
             {/* Trim End Mask */}
             {showTrimOverlay && trimEndPct < 1 && (
               <div 
-                className="absolute top-0 bottom-0 border-l-2 border-red-500 bg-[var(--t-bg-alt)]/75 backdrop-blur-md" 
+                className="absolute top-0 bottom-0 border-l-2 border-red-500 bg-[var(--t-bg-alt)]/90" 
                 style={{ right: -15, width: `calc(${(1 - trimEndPct) * 100}% + 15px)` }} 
               />
             )}
@@ -246,7 +246,7 @@ export function TelemetryTimeline() {
                     fill: color,
                     fontSize: 8,
                     fontWeight: 'bold',
-                    style: { textAnchor: 'middle' }
+                    style: { textAnchor: 'end' }
                   }}
                 />
               );
