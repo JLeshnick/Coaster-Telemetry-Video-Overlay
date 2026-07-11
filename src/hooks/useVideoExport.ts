@@ -248,7 +248,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportW = forceCanvas ? canvasWidth  : (video.videoWidth  || 1920);
       const exportH = forceCanvas ? canvasHeight : (video.videoHeight || 1080);
 
-      let widgetScale = exportW / canvasWidth;
+      const widgetScale = exportW / canvasWidth;
 
       const offscreen = document.createElement('canvas');
       offscreen.width  = exportW;
@@ -424,7 +424,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportW = forceCanvas ? canvasWidth  : (video.videoWidth  || 1920);
       const exportH = forceCanvas ? canvasHeight : (video.videoHeight || 1080);
 
-      let widgetScale = exportW / canvasWidth;
+      const widgetScale = exportW / canvasWidth;
 
       const offscreen = document.createElement('canvas');
       offscreen.width  = exportW;

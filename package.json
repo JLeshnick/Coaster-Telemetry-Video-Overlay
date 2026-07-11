@@ -18,7 +18,8 @@
     "dev": "concurrently -k \"vite --port=3000 --host=0.0.0.0 --no-open\" \"electron src/main-electron.cjs\"",
     "dev:electron": "concurrently -k \"vite --port=3000 --host=0.0.0.0 --no-open\" \"electron src/main-electron.cjs\"",
     "build:electron": "tsc && npm run build && electron-builder",
-    "pack:electron": "tsc && npm run build && electron-builder --dir"
+    "pack:electron": "tsc && npm run build && electron-builder --dir",
+    "prepare": "husky"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
@@ -59,6 +60,7 @@
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.19",
     "globals": "^15.15.0",
+    "husky": "^9.1.7",
     "jsdom": "^29.1.1",
     "shadcn": "^4.7.0",
     "tailwindcss": "^4.1.14",
