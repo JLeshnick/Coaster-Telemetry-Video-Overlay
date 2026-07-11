@@ -123,8 +123,17 @@ function clampWidgetPosition(
   allowOutsideBounds: boolean
 ): HUDWidget {
   if (allowOutsideBounds) return w;
-  const x = Math.max(0, Math.min(canvasWidth, w.x ?? 0));
-  const y = Math.max(0, Math.min(canvasHeight, w.y ?? 0));
+  const defaultDims = getWidgetDefaultSizes(w.type, w.size);
+  const wW = w.width ?? defaultDims.width;
+  const wH = w.height ?? defaultDims.height;
+
+  const minX = wW / 2;
+  const maxX = Math.max(minX, canvasWidth - wW / 2);
+  const minY = wH / 2;
+  const maxY = Math.max(minY, canvasHeight - wH / 2);
+
+  const x = Math.max(minX, Math.min(maxX, w.x ?? 0));
+  const y = Math.max(minY, Math.min(maxY, w.y ?? 0));
   return { ...w, x, y };
 }
 
