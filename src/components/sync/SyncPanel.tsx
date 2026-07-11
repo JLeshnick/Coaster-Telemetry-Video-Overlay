@@ -106,15 +106,15 @@ export function SyncPanel({ videoRef }: Props) {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="offset" className="mt-4">
+          <TabsContent value="offset" className="mt-4 animate-slide-in-right">
             <OffsetSlider />
           </TabsContent>
 
-          <TabsContent value="point" className="mt-4">
+          <TabsContent value="point" className="mt-4 animate-slide-in-right">
             <PointSyncTool videoRef={videoRef} />
           </TabsContent>
 
-          <TabsContent value="auto" className="mt-4">
+          <TabsContent value="auto" className="mt-4 animate-slide-in-right">
             <AutoSyncTool videoRef={videoRef} />
           </TabsContent>
         </Tabs>
