@@ -159,16 +159,16 @@ export function SettingsModal({ isOpen, onClose }: Props) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="bg-[#08070f] border-white/10 text-white w-[90vw] max-w-[90vw] h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl" showCloseButton={true}>
+      <DialogContent className="bg-[var(--t-bg)] border border-[var(--t-border-card)] text-[var(--t-text)] w-[90vw] max-w-[90vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden shadow-2xl rounded-xl z-50" showCloseButton={true}>
         
         {/* MODAL HEADER */}
-        <DialogHeader className="flex flex-row items-center gap-3 border-b border-white/10 px-6 py-4 shrink-0 bg-gradient-to-r from-white/3 to-transparent">
+        <DialogHeader className="flex flex-row items-center gap-3 border-b border-[var(--t-border)] px-6 py-4 shrink-0 bg-[var(--t-card)]">
           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--t-primary)]/15 border border-[var(--t-primary)]/20 shrink-0">
             <Settings className="w-4 h-4 text-[var(--t-primary)]" />
           </div>
           <div className="flex-1 min-w-0">
-            <DialogTitle className="text-base font-bold text-white leading-none">Settings & Project Manager</DialogTitle>
-            <DialogDescription className="text-[10px] text-white/40 mt-0.5 leading-none">
+            <DialogTitle className="text-base font-bold text-[var(--t-text)] leading-none">Settings & Project Manager</DialogTitle>
+            <DialogDescription className="text-[10px] text-[var(--t-text-muted)] mt-0.5 leading-none">
               Configure app preferences, manage projects, and customize appearance
             </DialogDescription>
           </div>
@@ -178,7 +178,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
           <div className="flex-1 flex min-h-0 overflow-hidden">
             
             {/* SIDEBAR TABS */}
-            <div className="w-52 border-r border-white/8 flex flex-col py-3 px-2.5 gap-0.5 shrink-0 bg-[#05040a]">
+            <div className="w-52 border-r border-[var(--t-border)] flex flex-col py-3 px-2.5 gap-0.5 shrink-0 bg-[var(--t-bg-alt)]">
               {NAV_TABS.map((tab) => (
                 <button
                   key={tab.key}
