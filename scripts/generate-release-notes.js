@@ -19,7 +19,7 @@ async function getLatestGoodRelease() {
       const releases = await response.json();
       // Resolve the current version tag to exclude it and perform version rollups
       const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-      const currentTag = process.env.GITHUB_REF_NAME || `v${pkg.version}`;
+      const currentTag = process.env.TARGET_TAG || `v${pkg.version}`;
       
       // Find the latest release that was successfully published and is not a fallback/empty release
       const latestGoodRelease = releases.find(r => {
@@ -153,7 +153,7 @@ async function generateReleaseNotes() {
   let md = '';
   
   // Title / Tag
-  let currentTag = process.env.GITHUB_REF_NAME || '';
+  let currentTag = process.env.TARGET_TAG || '';
   if (!currentTag || currentTag === 'main' || currentTag === 'master') {
     try {
       const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
