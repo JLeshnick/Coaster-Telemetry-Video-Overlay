@@ -41,6 +41,19 @@ export function SettingsModal({ isOpen, onClose }: Props) {
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateResult, setUpdateResult] = useState<string | null>(null);
 
+  const [slideDirection, setSlideDirection] = useState<'top' | 'bottom'>('bottom');
+  const [prevTab, setPrevTab] = useState<TabKey>(activeTab);
+
+  useEffect(() => {
+    if (activeTab !== prevTab) {
+      const order: Record<TabKey, number> = { projects: 0, paths: 1, appearance: 2, diagnostics: 3, app: 4 };
+      const currentIdx = order[activeTab] ?? 0;
+      const prevIdx = order[prevTab] ?? 0;
+      setSlideDirection(currentIdx > prevIdx ? 'bottom' : 'top');
+      setPrevTab(activeTab);
+    }
+  }, [activeTab, prevTab]);
+
   const electronAPI = (window as any).electronAPI;
 
   const loadSettingsAndProjects = useCallback(async () => {
@@ -212,42 +225,42 @@ export function SettingsModal({ isOpen, onClose }: Props) {
             </div>
  
             {/* MAIN CONTENT AREA */}
-            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-              
-              {activeTab === 'projects' && (
-                <ProjectsTab 
-                  projects={projects}
-                  loadingProjects={loadingProjects}
-                  setProjects={setProjects}
-                  onCloseSettings={onClose}
-                />
-              )}
- 
-              {activeTab === 'paths' && (
-                <PathsTab 
-                  settings={settings}
-                  handleOpenDir={handleOpenDir}
-                  handleSelectDir={handleSelectDir}
-                />
-              )}
- 
-              {activeTab === 'appearance' && (
-                <AppearanceTab />
-              )}
- 
-              {activeTab === 'diagnostics' && (
-                <DiagnosticsTab />
-              )}
- 
-              {activeTab === 'app' && (
-                <AppTab 
-                  handleCheckForUpdates={handleCheckForUpdates}
-                  updateChecking={updateChecking}
-                  updateResult={updateResult}
-                  handleResetLocalStorage={handleResetLocalStorage}
-                />
-              )}
- 
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
+              <div key={activeTab} className={`w-full h-full ${slideDirection === 'bottom' ? 'animate-slide-in-bottom' : 'animate-slide-in-top'}`}>
+                {activeTab === 'projects' && (
+                  <ProjectsTab 
+                    projects={projects}
+                    loadingProjects={loadingProjects}
+                    setProjects={setProjects}
+                    onCloseSettings={onClose}
+                  />
+                )}
+   
+                {activeTab === 'paths' && (
+                  <PathsTab 
+                    settings={settings}
+                    handleOpenDir={handleOpenDir}
+                    handleSelectDir={handleSelectDir}
+                  />
+                )}
+   
+                {activeTab === 'appearance' && (
+                  <AppearanceTab />
+                )}
+   
+                {activeTab === 'diagnostics' && (
+                  <DiagnosticsTab />
+                )}
+   
+                {activeTab === 'app' && (
+                  <AppTab 
+                    handleCheckForUpdates={handleCheckForUpdates}
+                    updateChecking={updateChecking}
+                    updateResult={updateResult}
+                    handleResetLocalStorage={handleResetLocalStorage}
+                  />
+                )}
+              </div>
             </div>
           </div>
         ) : (
