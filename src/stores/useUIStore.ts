@@ -27,6 +27,7 @@ interface UIState {
   sidebarWidth: number;
   isChartCollapsed: boolean;
   dataPanelHeight: number;
+  showTrimOverlay: boolean;
 
   setStep: (step: WorkflowStep) => void;
   setSyncPanelTab: (tab: UIState['syncPanelTab']) => void;
@@ -39,6 +40,7 @@ interface UIState {
   setSidebarWidth: (w: number) => void;
   setIsChartCollapsed: (c: boolean) => void;
   setDataPanelHeight: (h: number) => void;
+  setShowTrimOverlay: (s: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -53,6 +55,7 @@ export const useUIStore = create<UIState>((set) => ({
   sidebarWidth: 420,
   isChartCollapsed: false,
   dataPanelHeight: 200,
+  showTrimOverlay: true,
 
   setStep: (step: WorkflowStep) => {
     set({ step });
@@ -73,4 +76,5 @@ export const useUIStore = create<UIState>((set) => ({
   setSidebarWidth: (sidebarWidth: number) => set({ sidebarWidth }),
   setIsChartCollapsed: (isChartCollapsed: boolean) => set({ isChartCollapsed }),
   setDataPanelHeight: (dataPanelHeight: number) => set({ dataPanelHeight }),
+  setShowTrimOverlay: (showTrimOverlay: boolean) => set({ showTrimOverlay }),
 }));

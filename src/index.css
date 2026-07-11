@@ -450,6 +450,11 @@
   to   { opacity: 1; transform: translateX(0); }
 }
 
+@keyframes slide-in-left {
+  from { opacity: 0; transform: translateX(-24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
 @layer utilities {
   /* Slider thumb theming */
   [data-slot="slider-thumb"] {
@@ -527,6 +532,9 @@
   }
   .animate-slide-in-right {
     animation: slide-in-right 0.5s cubic-bezier(0.25, 1, 0.5, 1) both;
+  }
+  .animate-slide-in-left {
+    animation: slide-in-left 0.5s cubic-bezier(0.25, 1, 0.5, 1) both;
   }
 
   /* Chart height transition */
