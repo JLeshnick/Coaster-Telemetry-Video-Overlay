@@ -248,14 +248,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportW = forceCanvas ? canvasWidth  : (video.videoWidth  || 1920);
       const exportH = forceCanvas ? canvasHeight : (video.videoHeight || 1080);
 
-      let widgetScale = 1.0;
-      const rect = video.getBoundingClientRect();
-      const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
-      if (displayW > 0) {
-        widgetScale = exportW / displayW;
-      } else {
-        widgetScale = exportW / 800;
-      }
+      let widgetScale = exportW / canvasWidth;
 
       const offscreen = document.createElement('canvas');
       offscreen.width  = exportW;
@@ -287,7 +280,8 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         trimEnd: exportEnd,
         fps,
         format,
-        quality: numQuality
+        quality: numQuality,
+        projectName: useProjectStore.getState().projectName
       });
 
       if (startResult.status === 'cancelled') {
@@ -430,14 +424,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       const exportW = forceCanvas ? canvasWidth  : (video.videoWidth  || 1920);
       const exportH = forceCanvas ? canvasHeight : (video.videoHeight || 1080);
 
-      let widgetScale = 1.0;
-      const rect = video.getBoundingClientRect();
-      const displayW = rect.width > 0 ? rect.width : (video.offsetWidth || 0);
-      if (displayW > 0) {
-        widgetScale = exportW / displayW;
-      } else {
-        widgetScale = exportW / 800;
-      }
+      let widgetScale = exportW / canvasWidth;
 
       const offscreen = document.createElement('canvas');
       offscreen.width  = exportW;
