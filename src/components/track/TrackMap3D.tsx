@@ -121,6 +121,21 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
       { displayModeBar: false, responsive: true, scrollZoom: true }
     );
   }, [trackPoints, colorBy]);
+  
+  // Handle container resizing (e.g. dragging split panel)
+  useEffect(() => {
+    if (!divRef.current) return;
+    const container = divRef.current;
+    const observer = new ResizeObserver(() => {
+      try {
+        Plotly.Plots.resize(container);
+      } catch {
+        // Chart not yet initialized
+      }
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   if (!trackPoints.length) {
     return (
