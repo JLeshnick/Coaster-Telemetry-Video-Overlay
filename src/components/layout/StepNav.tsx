@@ -1,10 +1,10 @@
 import { useUIStore } from '@/stores/useUIStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
-import { FileUp, Clock, Edit3, Download } from 'lucide-react';
+import { Import, Clock, Edit3, Download } from 'lucide-react';
 import type { WorkflowStep } from '@/lib/types';
 
 const STEPS: { id: WorkflowStep; label: string; icon: React.ReactNode; reqData?: boolean }[] = [
-  { id: 'upload', label: 'Upload', icon: <FileUp className="w-3.5 h-3.5" /> },
+  { id: 'upload', label: 'Upload', icon: <Import className="w-3.5 h-3.5" /> },
   { id: 'sync', label: 'Sync', icon: <Clock className="w-3.5 h-3.5" />, reqData: true },
   { id: 'design', label: 'Design', icon: <Edit3 className="w-3.5 h-3.5" />, reqData: true },
   { id: 'export', label: 'Export', icon: <Download className="w-3.5 h-3.5" />, reqData: true },

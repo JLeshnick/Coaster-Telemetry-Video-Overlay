@@ -69,9 +69,29 @@ export function Header() {
     setConfirmOpen(false);
   };
 
+  const handleLoadClick = async () => {
+    const electronAPI = (window as any).electronAPI;
+    if (electronAPI && electronAPI.loadProjectFile) {
+      const result = await electronAPI.loadProjectFile();
+      if (result && result.content) {
+        const { rehydrateProject } = await import('@/lib/project-loader');
+        const res = await rehydrateProject(result.content, {
+          electronAPI,
+          alreadyResolved: true,
+          filePath: result.filePath,
+        });
+        useUIStore.getState().setStep(res.landingStep);
+      }
+    } else {
+      setModalMode('load');
+    }
+  };
+
+  const [showProjectMenu, setShowProjectMenu] = useState(false);
+
   return (
     <>
-      <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-black/40 backdrop-blur-sm shrink-0">
+      <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-black/40 backdrop-blur-sm shrink-0 relative z-50">
         <div className="flex items-center gap-2.5 shrink-0">
           <Activity className="w-5 h-5" style={{ color: 'var(--t-primary)' }} />
           <h1 className="text-base font-semibold tracking-tight text-white flex items-center">
@@ -91,43 +111,53 @@ export function Header() {
 
         {/* Right side: File ops & actions */}
         <div className="flex items-center justify-end gap-2 shrink-0 border-l border-white/10 pl-4">
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3"
-            onClick={handleNewProject}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span className="text-xs">New Project</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3"
-            onClick={async () => {
-              const electronAPI = (window as any).electronAPI;
-              if (electronAPI && electronAPI.loadProjectFile) {
-                const result = await electronAPI.loadProjectFile();
-                if (result && result.content) {
-                  const { rehydrateProject } = await import('@/lib/project-loader');
-                  const res = await rehydrateProject(result.content, {
-                    electronAPI,
-                    alreadyResolved: true,
-                    filePath: result.filePath,
-                  });
-                  useUIStore.getState().setStep(res.landingStep);
-                }
-              } else {
-                setModalMode('load');
-              }
-            }}
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span className="text-xs">Load Project</span>
-          </Button>
+          
+          {/* Unified Project Dropdown Menu */}
+          <div className="relative">
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3 cursor-pointer"
+              onClick={() => setShowProjectMenu(!showProjectMenu)}
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span className="text-xs">Project</span>
+              <span className="text-[10px] text-white/30 ml-0.5">▼</span>
+            </Button>
+            
+            {showProjectMenu && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowProjectMenu(false)} />
+                <div className="absolute right-0 mt-1.5 w-44 rounded-lg border border-[var(--t-border-card)] bg-[var(--t-card)] p-1.5 shadow-xl z-50 animate-in fade-in slide-in-from-top-1 duration-100">
+                  <button
+                    onClick={() => { handleNewProject(); setShowProjectMenu(false); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-[var(--t-text-muted)] hover:bg-[var(--t-btn-hover)] hover:text-[var(--t-text)] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[var(--t-primary)]" />
+                    <span>New Project</span>
+                  </button>
+                  <button
+                    onClick={() => { handleLoadClick(); setShowProjectMenu(false); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-[var(--t-text-muted)] hover:bg-[var(--t-btn-hover)] hover:text-[var(--t-text)] cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 text-[var(--t-primary)]" />
+                    <span>Load Project</span>
+                  </button>
+                  <button
+                    onClick={() => { handleSaveClick(); setShowProjectMenu(false); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-[var(--t-text-muted)] hover:bg-[var(--t-btn-hover)] hover:text-[var(--t-text)] cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5 text-[var(--t-primary)]" />
+                    <span>Save Project</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
           {lastSaved && (
             <span 
-              className="text-xs text-white/40 mr-1 select-none cursor-help hover:text-white/60 transition-colors"
+              className="text-xs text-white/40 mr-1 select-none cursor-help hover:text-white/60 transition-colors hidden md:inline"
               title={projectPath ? `Saved to: ${projectPath}` : 'Saved locally'}
             >
               Last saved at {formatLastSaved(lastSaved)}
@@ -158,17 +188,6 @@ export function Header() {
             </Button>
           </div>
 
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-white/20 bg-white/5 text-white/70 hover:text-white gap-1.5 h-8 px-3"
-            onClick={handleSaveClick}
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span className="text-xs">Save Project</span>
-          </Button>
-          
           <div className="w-px h-4 bg-white/20 mx-1" />
           <Button
             variant="ghost"
