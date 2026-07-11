@@ -131,6 +131,20 @@ const GAUGE_SIZES: Record<string, { r: number; sw: number; outer: number; valPx:
   lg: { r: 58, sw: 8, outer: 136, valPx: 29, labelPx: 12 },
 };
 
+function getTrackColor(fontColorHex?: string): string {
+  if (!fontColorHex) return 'rgba(255, 255, 255, 0.18)'; // Default dark theme track (slightly brighter outline)
+  if (!fontColorHex.startsWith('#')) return 'rgba(255, 255, 255, 0.18)';
+  const c = fontColorHex.substring(1);
+  let rgb = [255, 255, 255];
+  if (c.length === 3) {
+    rgb = [parseInt(c[0]+c[0], 16), parseInt(c[1]+c[1], 16), parseInt(c[2]+c[2], 16)];
+  } else if (c.length === 6) {
+    rgb = [parseInt(c.substring(0, 2), 16), parseInt(c.substring(2, 4), 16), parseInt(c.substring(4, 6), 16)];
+  }
+  const yiq = ((rgb[0]*299) + (rgb[1]*587) + (rgb[2]*114)) / 1000;
+  return yiq < 128 ? 'rgba(15, 23, 42, 0.15)' : 'rgba(255, 255, 255, 0.18)';
+}
+
 function drawCircularGauge(
   ctx: CanvasRenderingContext2D,
   bx: number, by: number, wW: number, wH: number,
@@ -161,7 +175,7 @@ function drawCircularGauge(
   ctx.lineCap = 'round';
 
   // Track arc
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.strokeStyle = getTrackColor(fontColor);
   ctx.lineWidth   = sw;
   drawGaugeArc(ctx, cx, cy, r, ARC_START, ARC_START + ARC_SWEEP);
   ctx.stroke();
