@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
   ComposedChart, Line, XAxis, YAxis, ReferenceLine, ReferenceDot, ResponsiveContainer,
   CartesianGrid, Tooltip,
@@ -64,6 +64,7 @@ export function TelemetryTimeline() {
   const { currentTime, syncOffset, setCurrentTime } = usePlaybackStore();
   const { chartHeight, setChartHeight } = useUIStore();
   const [visible, setVisible] = useState<Set<MetricKey>>(new Set(DEFAULT_VISIBLE));
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
     setVisible((prev) => {
@@ -75,29 +76,26 @@ export function TelemetryTimeline() {
 
   const [isDragging, setIsDragging] = useState(false);
 
-  const handleChartPoint = useCallback((e: any) => {
-    if (!e?.activePayload?.length) return;
-    const dataTime = e.activePayload[0].payload.t;
+  const handleScrub = useCallback((clientX: number) => {
+    if (!containerRef.current || !chartData.length) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    
+    // Recharts ComposedChart spacing calibration
+    const marginL = 45;
+    const marginR = 15;
+    const chartW = rect.width - marginL - marginR;
+    const clickX = clientX - rect.left - marginL;
+    const pct = Math.max(0, Math.min(1, clickX / chartW));
+    
+    const minT = chartData[0].t;
+    const maxT = chartData[chartData.length - 1].t;
+    const dataTime = minT + pct * (maxT - minT);
     const videoTime = dataTime + syncOffset;
+    
     const video = document.querySelector('video');
     if (video) video.currentTime = videoTime;
     setCurrentTime(videoTime);
-  }, [syncOffset, setCurrentTime]);
-
-  const handleMouseDown = useCallback((e: any) => {
-    setIsDragging(true);
-    handleChartPoint(e);
-  }, [handleChartPoint]);
-
-  const handleMouseMove = useCallback((e: any) => {
-    if (isDragging) {
-      handleChartPoint(e);
-    }
-  }, [isDragging, handleChartPoint]);
-
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-  }, []);
+  }, [chartData, syncOffset, setCurrentTime]);
 
   const telemetryTime = Math.max(0, currentTime - syncOffset);
   const currentFrame = getInterpolatedFrame(telemetryTime);
@@ -108,7 +106,7 @@ export function TelemetryTimeline() {
   const heightPx = CHART_HEIGHT_PX[chartHeight];
 
   return (
-    <div className="flex flex-col gap-1.5 h-full">
+    <div className="flex flex-col gap-1.5 h-full select-none">
       {/* Controls row */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <MetricSelector visible={visible} onChange={toggleMetric} />
@@ -131,16 +129,33 @@ export function TelemetryTimeline() {
 
       {/* Chart */}
       <div
-        className="min-h-0 cursor-crosshair"
+        ref={containerRef}
+        className="min-h-0 cursor-crosshair select-none relative"
         style={{ height: heightPx }}
+        onPointerDown={(e) => {
+          setIsDragging(true);
+          e.preventDefault();
+          handleScrub(e.clientX);
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          if (isDragging) {
+            e.preventDefault();
+            handleScrub(e.clientX);
+          }
+        }}
+        onPointerUp={(e) => {
+          setIsDragging(false);
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }}
+        onPointerCancel={(e) => {
+          setIsDragging(false);
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }}
       >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={chartData}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
             margin={{ top: 4, right: 8, bottom: 4, left: -8 }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -194,7 +209,7 @@ export function TelemetryTimeline() {
               if (val === null || isNaN(val)) return null;
               return (
                 <ReferenceDot
-                  key={`dot-${metric}-${telemetryTime}`}
+                  key={`dot-${metric}`}
                   x={telemetryTime}
                   y={val}
                   yAxisId={yId}
@@ -208,7 +223,7 @@ export function TelemetryTimeline() {
 
             {yAxisIds[0] && (
               <ReferenceLine
-                key={`playhead-${telemetryTime}`}
+                key="playhead"
                 x={telemetryTime}
                 yAxisId={yAxisIds[0]}
                 stroke="var(--t-playhead)"

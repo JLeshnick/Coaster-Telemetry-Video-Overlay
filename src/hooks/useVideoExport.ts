@@ -56,6 +56,17 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
   const bgCanvasRef    = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
+    if (status === 'exporting') {
+      document.body.classList.add('is-exporting');
+    } else {
+      document.body.classList.remove('is-exporting');
+    }
+    return () => {
+      document.body.classList.remove('is-exporting');
+    };
+  }, [status]);
+
+  useEffect(() => {
     return () => {
       if (downloadUrlRef.current) {
         URL.revokeObjectURL(downloadUrlRef.current);
@@ -290,10 +301,11 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
       let cleanUpProgress: any = null;
       let cleanUpDone: any = null;
       let cleanUpError: any = null;
+      let framesFinished = false;
 
       const exportPromise = new Promise<void>((resolve, reject) => {
         cleanUpProgress = electronAPI.onExportProgress((data: any) => {
-          if (data.exportId === exportId) {
+          if (data.exportId === exportId && framesFinished) {
             // Native encoding represents 90%-100% of final export progress
             setProgress(90 + Math.round(data.progress * 0.1));
           }
@@ -352,6 +364,9 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           electronAPI.cancelExport(exportId);
           throw new Error('cancelled');
         }
+
+        // Mark frames as finished to allow FFmpeg progress events to take over 90%-100%
+        framesFinished = true;
 
         // Signal EOF to FFmpeg stdin to start final encode pass
         electronAPI.finishExport(exportId);

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Palette, Save, Trash2 } from 'lucide-react';
+import { Palette, Save, Trash2, RotateCcw } from 'lucide-react';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { Button } from '@/components/ui/button';
+import { METRICS } from '@/lib/constants';
 
 interface ThemePreset {
   id: string;
@@ -111,9 +112,30 @@ export function WidgetThemePicker() {
     });
   };
 
+  const resetToClassicDefaults = () => {
+    widgets.forEach((w) => {
+      const def = METRICS[w.metric];
+      updateWidget(w.id, {
+        color: def?.defaultColor || '#22d3ee',
+        fontColor: '#ffffff',
+        bgColor: '#0a0a14',
+        opacity: 0.88
+      });
+    });
+  };
+
   return (
     <div className="space-y-3.5 border-t border-white/10 pt-4 text-left">
-      <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Widget Theme Presets</p>
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs text-white/40 uppercase tracking-wider">Widget Theme Presets</p>
+        <button
+          onClick={resetToClassicDefaults}
+          className="text-xs text-[var(--t-primary)] hover:underline flex items-center gap-1 cursor-pointer font-medium"
+        >
+          <RotateCcw className="w-3 h-3" />
+          <span>Classic Defaults</span>
+        </button>
+      </div>
       
       {/* Preset Swatches */}
       <div className="grid grid-cols-2 gap-2">

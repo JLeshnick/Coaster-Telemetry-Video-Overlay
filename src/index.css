@@ -467,4 +467,8 @@
   .text-accent-secondary { color: var(--t-secondary); }
   .bg-accent { background-color: var(--t-primary); }
   .border-accent { border-color: var(--t-primary); }
+  
+  body.is-exporting video {
+    opacity: 0 !important;
+  }
 }
