@@ -298,15 +298,7 @@
     opacity: 0 !important;
   }
 
-  /* Optimize chart resizing performance by hiding heavy SVG lines during drag operations */
-  body.is-resizing .recharts-curve,
-  body.is-resizing .recharts-line,
-  body.is-resizing .recharts-reference-dot,
-  body.is-resizing .recharts-dot,
-  body.is-resizing .recharts-tooltip-cursor {
-    opacity: 0 !important;
-    pointer-events: none !important;
-  }
+
 
   /* Hide scrollbars while keeping scroll functionality */
   .scrollbar-none {
