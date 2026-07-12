@@ -30,15 +30,16 @@ export function HUDConfigPanel() {
 
     let raf1 = 0;
     let raf2 = 0;
+    const timeouts: number[] = [];
 
-    const run = () => {
+    const scrollIntoView = () => {
       const rowEl = rowRefs.current.get(selectedWidgetId);
-      if (!rowEl) return;
+      if (!rowEl) return false;
 
       const scrollContainer = document.getElementById('hud-config-scroll-container');
       if (!scrollContainer) {
         rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        return;
+        return true;
       }
 
       const padding = 16;
@@ -59,17 +60,34 @@ export function HUDConfigPanel() {
       }
 
       if (targetScroll !== currentScroll) {
-        scrollContainer.scrollTo({ top: targetScroll, behavior: 'smooth' });
+        scrollContainer.scrollTop = targetScroll;
+        if (typeof scrollContainer.scrollTo === 'function') {
+          scrollContainer.scrollTo({ top: targetScroll, behavior: 'smooth' });
+        }
       }
+
+      return true;
     };
 
-    raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(run);
-    });
+    const schedule = () => {
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          if (!scrollIntoView()) {
+            const retryId = window.setTimeout(scrollIntoView, 120);
+            timeouts.push(retryId);
+          }
+        });
+      });
+      const delayedId = window.setTimeout(scrollIntoView, 240);
+      timeouts.push(delayedId);
+    };
+
+    schedule();
 
     return () => {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
+      timeouts.forEach((id) => window.clearTimeout(id));
     };
   }, [selectionRevision, selectedWidgetId, widgets, layoutMode]);
 
