@@ -40,6 +40,7 @@ interface UIState {
   unitSystem: 'imperial' | 'metric';
   /** Which telemetry metrics are visible in the chart (shared between normal + fullscreen views) */
   visibleChartMetrics: Set<MetricKey>;
+  isResizing: boolean;
 
   setStep: (step: WorkflowStep) => void;
   setSyncPanelTab: (tab: UIState['syncPanelTab']) => void;
@@ -55,6 +56,7 @@ interface UIState {
   setShowTrimOverlay: (s: boolean) => void;
   setUnitSystem: (sys: 'imperial' | 'metric') => void;
   toggleChartMetric: (metric: MetricKey, on: boolean) => void;
+  setIsResizing: (r: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -72,6 +74,7 @@ export const useUIStore = create<UIState>((set) => ({
   showTrimOverlay: true,
   unitSystem: (typeof localStorage !== 'undefined' && localStorage.getItem('unit-system') === 'metric') ? 'metric' : 'imperial',
   visibleChartMetrics: new Set<MetricKey>(DEFAULT_VISIBLE_METRICS),
+  isResizing: false,
 
   setStep: (step: WorkflowStep) => {
     set({ step });
@@ -103,4 +106,5 @@ export const useUIStore = create<UIState>((set) => ({
       if (on) next.add(metric); else next.delete(metric);
       return { visibleChartMetrics: next };
     }),
+  setIsResizing: (isResizing: boolean) => set({ isResizing }),
 }));

@@ -32,11 +32,12 @@ const DEFAULT_PANEL_H = 200;
 export function AppShell() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const dataPanelRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLDivElement>(null);
 
   const {
     step, isChartCollapsed, sidebarWidth,
     dataPanelHeight, setIsChartCollapsed, setSidebarWidth, setDataPanelHeight,
-    showTrimOverlay, setShowTrimOverlay
+    showTrimOverlay, setShowTrimOverlay, setIsResizing
   } = useUIStore();
 
   const isReady = useTelemetryStore((s) => s.isReady);
@@ -86,6 +87,8 @@ export function AppShell() {
   // ─── Drag to resize data panel ───────────────────────────────────────────
   const onPanelDragStart = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
+    document.body.classList.add('is-resizing');
+    setIsResizing(true);
     const startY = e.clientY;
     
     // Read the current height directly from the CSS variable to avoid React state reads
@@ -105,6 +108,8 @@ export function AppShell() {
     };
     
     const onUp = (me: PointerEvent) => {
+      document.body.classList.remove('is-resizing');
+      setIsResizing(false);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       
@@ -116,7 +121,7 @@ export function AppShell() {
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
-  }, [dataPanelHeight, setDataPanelHeight]);
+  }, [dataPanelHeight, setDataPanelHeight, setIsResizing]);
 
   return (
     <TooltipProvider>
@@ -279,16 +284,31 @@ export function AppShell() {
                 className="w-1 cursor-col-resize hover:bg-[var(--t-primary)]/50 active:bg-[var(--t-primary)] transition-colors shrink-0 z-40 bg-white/5"
                 onPointerDown={(e) => {
                   e.preventDefault();
+                  document.body.classList.add('is-resizing');
+                  setIsResizing(true);
                   const startX = e.clientX;
-                  const startW = sidebarWidth;
+                  const startW = sidebarRef.current 
+                    ? sidebarRef.current.offsetWidth 
+                    : sidebarWidth;
+                  
                   const onMove = (me: PointerEvent) => {
                     const delta = startX - me.clientX;
-                    setSidebarWidth(Math.max(300, Math.min(800, startW + delta)));
+                    const newWidth = Math.max(300, Math.min(800, startW + delta));
+                    if (sidebarRef.current) {
+                      sidebarRef.current.style.width = `${newWidth}px`;
+                    }
                   };
-                  const onUp = () => {
+                  
+                  const onUp = (me: PointerEvent) => {
+                    document.body.classList.remove('is-resizing');
+                    setIsResizing(false);
                     window.removeEventListener('pointermove', onMove);
                     window.removeEventListener('pointerup', onUp);
+                    const delta = startX - me.clientX;
+                    const finalWidth = Math.max(300, Math.min(800, startW + delta));
+                    setSidebarWidth(finalWidth);
                   };
+                  
                   window.addEventListener('pointermove', onMove);
                   window.addEventListener('pointerup', onUp);
                 }}
@@ -296,6 +316,7 @@ export function AppShell() {
 
               {/* ── Right: Config panels (fades in smoothly on step swap) ── */}
               <div
+                ref={sidebarRef}
                 className="shrink-0 border-l border-white/10 flex flex-col bg-black/20"
                 style={{ width: sidebarWidth }}
               >
