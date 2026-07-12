@@ -86,7 +86,6 @@ export function TelemetryTimeline() {
   const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
   const { currentTime, syncOffset, setCurrentTime, trimStart, trimEnd, duration, isScrubbing } = usePlaybackStore();
   const { showTrimOverlay, visibleChartMetrics, toggleChartMetric, isResizing, smoothChartTraces } = useUIStore();
-  // No local visible state — use global store so normal + fullscreen views stay in sync
   const containerRef = useRef<HTMLDivElement>(null);
   const [chartHeightPx, setChartHeightPx] = useState(200);
 
@@ -123,6 +122,8 @@ export function TelemetryTimeline() {
   }, []);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The outer wrapper whose height we measure to constrain the scroll area
+  const controlsWrapperRef = useRef<HTMLDivElement>(null);
   const [scrollState, setScrollState] = useState({
     isScrollable: false,
     isAtTop: true,
@@ -132,28 +133,25 @@ export function TelemetryTimeline() {
   const checkScroll = useCallback(() => {
     const t = scrollRef.current;
     if (!t) return;
-    const isScrollable = t.scrollHeight > t.clientHeight;
+    const isScrollable = t.scrollHeight > t.clientHeight + 2;
     setScrollState({
       isScrollable,
-      isAtTop: t.scrollTop === 0,
+      isAtTop: t.scrollTop <= 2,
       isAtBottom: t.scrollHeight - t.scrollTop - t.clientHeight < 2,
     });
-  }, [setScrollState]);
+  }, []);
 
   const handleScroll = useCallback(() => {
     checkScroll();
   }, [checkScroll]);
 
+  // Re-check whenever visible metrics change (content height changes)
   useEffect(() => {
-    // Use rAF to ensure the browser has painted and laid out the content
-    // before measuring scrollHeight vs clientHeight
     const id = requestAnimationFrame(() => checkScroll());
     return () => cancelAnimationFrame(id);
   }, [visibleChartMetrics, checkScroll]);
 
-  // Observe the controls column's own size directly — relying on the chart
-  // panel's height as a proxy isn't always in sync (e.g. during panel drag-resize
-  // or when the sidebar column is measured before the chart column settles).
+  // Observe the scroll container itself for size changes
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -164,8 +162,19 @@ export function TelemetryTimeline() {
     return () => observer.disconnect();
   }, [checkScroll]);
 
-  // Watch for DOM content changes inside the scroll container (e.g. MetricSelector
-  // adding/removing buttons) and re-check scroll state after each paint.
+  // Observe the outer controls wrapper — when the panel is resized vertically
+  // the wrapper's clientHeight changes, which constrains the scroll container.
+  useEffect(() => {
+    const el = controlsWrapperRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      requestAnimationFrame(() => checkScroll());
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [checkScroll]);
+
+  // Watch for DOM content changes inside the scroll container
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -366,8 +375,6 @@ export function TelemetryTimeline() {
                   label={{
                     content: ({ viewBox }: any) => {
                       if (!viewBox) return null;
-                      // Align right edge with tick text:
-                      // tick text sits at axisRight - tickSize(6) - tickMargin(2) = axisRight - 8
                       const x = viewBox.x + viewBox.width - 8;
                       const y = viewBox.y + 2;
                       return (
@@ -441,15 +448,24 @@ export function TelemetryTimeline() {
         </div>
       </div>
       
-      {/* Controls Column */}
-      <div className="w-44 shrink-0 relative flex flex-col min-h-0 h-full">
+      {/* Controls Column — outer wrapper is the height reference; inner div scrolls */}
+      <div
+        ref={controlsWrapperRef}
+        className="w-44 shrink-0 relative flex flex-col min-h-0 h-full overflow-hidden"
+      >
+        {/* Top fade — only shown when not at the top */}
         {scrollState.isScrollable && !scrollState.isAtTop && (
           <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-[var(--t-bg)] to-transparent pointer-events-none flex items-start justify-center pt-0.5 z-10">
             <span className="text-[8px] uppercase tracking-widest text-white/50 font-bold">▲ Scroll</span>
           </div>
         )}
-        
-        <div ref={scrollRef} className="overflow-y-auto pb-4 h-full scrollbar-none flex flex-col gap-3" onScroll={handleScroll}>
+
+        {/* Scrollable content — absolutely fills the wrapper so overflow is measurable */}
+        <div
+          ref={scrollRef}
+          className="absolute inset-0 overflow-y-auto scrollbar-none flex flex-col gap-3 pb-4"
+          onScroll={handleScroll}
+        >
           <div className="flex items-center gap-1.5 px-0.5 pb-2.5 border-b border-[var(--t-border)]">
             <Switch
               id="smooth-chart-traces"
@@ -466,7 +482,8 @@ export function TelemetryTimeline() {
           </div>
           <MetricSelector visible={visibleChartMetrics} onChange={toggleMetric} />
         </div>
-        
+
+        {/* Bottom fade — only shown when not at the bottom */}
         {scrollState.isScrollable && !scrollState.isAtBottom && (
           <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-[var(--t-bg)] to-transparent pointer-events-none flex items-end justify-center pb-0.5 z-10">
             <span className="text-[8px] uppercase tracking-widest text-white/50 animate-pulse font-bold">▼ Scroll</span>
