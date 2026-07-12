@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useLayoutEffect } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -25,25 +25,53 @@ export function HUDConfigPanel() {
 
   // When selectedWidgetId changes (e.g. user clicked widget on canvas),
   // scroll that row into view inside the sidebar scroll container.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!selectedWidgetId) return;
-    // Delay slightly so the ExpandPanel animation has started and the row
-    // has its final position before we measure
-    const id = setTimeout(() => {
+
+    let raf1 = 0;
+    let raf2 = 0;
+
+    const run = () => {
       const rowEl = rowRefs.current.get(selectedWidgetId);
       if (!rowEl) return;
+
       const scrollContainer = document.getElementById('hud-config-scroll-container');
-      if (scrollContainer) {
-        const containerRect = scrollContainer.getBoundingClientRect();
-        const rowRect = rowEl.getBoundingClientRect();
-        const relativeTop = rowRect.top - containerRect.top + scrollContainer.scrollTop;
-        scrollContainer.scrollTo({ top: Math.max(0, relativeTop - 16), behavior: 'smooth' });
-      } else {
+      if (!scrollContainer) {
         rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
       }
-    }, 120);
-    return () => clearTimeout(id);
-  }, [selectedWidgetId]);
+
+      const padding = 16;
+      const containerHeight = scrollContainer.clientHeight;
+      const currentScroll = scrollContainer.scrollTop;
+
+      const rowRect = rowEl.getBoundingClientRect();
+      const containerRect = scrollContainer.getBoundingClientRect();
+      const offsetTop = rowRect.top - containerRect.top + currentScroll;
+      const offsetBottom = offsetTop + rowRect.height;
+
+      let targetScroll = currentScroll;
+
+      if (offsetTop < currentScroll + padding) {
+        targetScroll = Math.max(0, offsetTop - padding);
+      } else if (offsetBottom > currentScroll + containerHeight - padding) {
+        targetScroll = Math.max(0, offsetBottom - containerHeight + padding);
+      }
+
+      if (targetScroll !== currentScroll) {
+        scrollContainer.scrollTo({ top: targetScroll, behavior: 'smooth' });
+      }
+    };
+
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(run);
+    });
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [selectedWidgetId, widgets, layoutMode]);
 
   return (
     <div className="space-y-6">
