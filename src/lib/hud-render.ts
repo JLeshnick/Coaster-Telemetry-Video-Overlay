@@ -318,7 +318,10 @@ function drawSpeedBar(
   const labelColor = withAlpha(fontColor, 'rgba(255,255,255,0.5)', 0.5);
   const valueColor = fontColor ?? '#ffffff';
   const unitColor = withAlpha(fontColor, 'rgba(255,255,255,0.6)', 0.7);
-  const barBorderColor = withAlpha(fontColor, 'rgba(255,255,255,0.05)', 0.1);
+  const cardOpacity = opacity ?? 0.88;
+  const barBgAlpha = Math.max(0, Math.min(0.65, cardOpacity * 0.6));
+  const barOutlineAlpha = Math.max(0, Math.min(0.35, cardOpacity * 0.35));
+  const barBorderColor = withAlpha(fontColor, `rgba(255,255,255,${barOutlineAlpha})`, barOutlineAlpha);
 
   ctx.save();
 
@@ -351,7 +354,7 @@ function drawSpeedBar(
   const barW = wW - pad * 2;
   const barH = Math.max(6, 12 * s);
 
-  ctx.fillStyle   = 'rgba(0,0,0,0.4)';
+  ctx.fillStyle   = `rgba(0,0,0,${barBgAlpha})`;
   ctx.strokeStyle = barBorderColor;
   ctx.lineWidth   = 1;
   ctx.beginPath();
@@ -394,11 +397,17 @@ function drawFrictionCircle(
 
   drawCard(ctx, bx, by, s, s, s / 2, 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
 
+  const cardOpacity = opacity ?? 0.88;
+  const bowlAlpha = Math.max(0, Math.min(0.55, cardOpacity * 0.65));
+  const ringAlpha = Math.max(0, Math.min(0.22, cardOpacity * 0.32));
+  const dashedAlpha = Math.max(0, Math.min(0.18, cardOpacity * 0.26));
+  const crosshairAlpha = Math.max(0, Math.min(0.35, cardOpacity * 0.4));
+
   ctx.save();
 
   // Inner background circle
-  ctx.fillStyle   = 'rgba(0,0,0,0.4)';
-  ctx.strokeStyle = withAlpha(fontColor, 'rgba(255,255,255,0.15)', 0.18);
+  ctx.fillStyle   = `rgba(0,0,0,${bowlAlpha})`;
+  ctx.strokeStyle = withAlpha(fontColor, `rgba(255,255,255,${ringAlpha})`, ringAlpha);
   ctx.lineWidth   = 1;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -406,7 +415,7 @@ function drawFrictionCircle(
   ctx.stroke();
 
   // Inner ring dashed
-  ctx.strokeStyle = withAlpha(fontColor, 'rgba(255,255,255,0.1)', 0.12);
+  ctx.strokeStyle = withAlpha(fontColor, `rgba(255,255,255,${dashedAlpha})`, dashedAlpha);
   ctx.setLineDash([3, 3]);
   ctx.beginPath();
   ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
@@ -414,7 +423,7 @@ function drawFrictionCircle(
   ctx.setLineDash([]);
 
   // Crosshairs
-  ctx.strokeStyle = withAlpha(fontColor, 'rgba(255,255,255,0.2)', 0.25);
+  ctx.strokeStyle = withAlpha(fontColor, `rgba(255,255,255,${crosshairAlpha})`, crosshairAlpha);
   ctx.lineWidth   = 1;
   ctx.beginPath();
   ctx.moveTo(cx,     cy - r); ctx.lineTo(cx,     cy + r);
@@ -439,8 +448,8 @@ function drawFrictionCircle(
     const dotX    = cx + (clampLat / maxG) * r;
     const dotY    = cy - (clampLon / maxG) * r;
 
-    ctx.fillStyle   = '#f97316';
-    ctx.shadowColor = '#f97316';
+    ctx.fillStyle   = color;
+    ctx.shadowColor = color;
     ctx.shadowBlur  = 6 * (s / 120);
     ctx.beginPath();
     ctx.arc(dotX, dotY, dotR, 0, Math.PI * 2);
@@ -471,8 +480,13 @@ function drawOrientationIndicator(
 
   drawCard(ctx, bx, by, s, s, 16 * (s / 100), 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
 
-  const accentColor = fontColor ?? '#f97316';
-  const bezelColor = withAlpha(fontColor, 'rgba(255,255,255,0.2)', 0.25);
+  const cardOpacity = opacity ?? 0.88;
+  const accentColor = color || '#f97316';
+  const bezelAlpha = Math.max(0, Math.min(0.28, cardOpacity * 0.32));
+  const bezelColor = withAlpha(fontColor, `rgba(255,255,255,${bezelAlpha})`, bezelAlpha);
+  const bowlAlpha = Math.max(0, Math.min(0.65, cardOpacity * 0.75));
+  const horizonGlowAlpha = Math.max(0, Math.min(0.55, cardOpacity * 0.6));
+  const rollLabelAlpha = Math.max(0, Math.min(0.9, cardOpacity * 0.9));
 
   ctx.save();
 
@@ -482,7 +496,7 @@ function drawOrientationIndicator(
   ctx.clip();
 
   // Background circle fill
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillStyle = `rgba(0,0,0,${bowlAlpha})`;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
@@ -499,7 +513,7 @@ function drawOrientationIndicator(
 
   ctx.strokeStyle = 'rgba(255,255,255,0.9)';
   ctx.lineWidth   = 2 * (s / 100);
-  ctx.shadowColor = 'rgba(255,255,255,0.6)';
+  ctx.shadowColor = `rgba(255,255,255,${horizonGlowAlpha})`;
   ctx.shadowBlur  = 4 * (s / 100);
   ctx.beginPath();
   ctx.moveTo(hx1, hy1); ctx.lineTo(hx2, hy2);
@@ -539,7 +553,7 @@ function drawOrientationIndicator(
   // Roll label
   const textY   = by + s - (10 * s / 100);
   const fontPx  = Math.max(7, 11 * (s / 100));
-  ctx.fillStyle    = withAlpha(fontColor, 'rgba(255,255,255,0.8)', 0.85);
+  ctx.fillStyle    = withAlpha(fontColor, `rgba(255,255,255,${rollLabelAlpha})`, rollLabelAlpha);
   ctx.font         = `bold ${fontPx}px monospace`;
   ctx.textAlign    = 'center';
   ctx.textBaseline = 'middle';
@@ -665,7 +679,7 @@ function drawPlotOverlay(
   ctx.save();
 
   // Grid
-  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.strokeStyle = gridColor;
   ctx.lineWidth   = 1;
   for (let i = 1; i < 4; i++) {
     const gy = PY + (PH / 4) * i;

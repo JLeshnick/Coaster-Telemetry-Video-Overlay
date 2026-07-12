@@ -325,14 +325,20 @@ export function TelemetryTimeline() {
         {/* Top fade */}
         <div
           className="absolute top-0 left-0 right-0 h-8 pointer-events-none z-10 transition-opacity duration-200"
-          style={{
-            opacity: showTopFade ? 1 : 0,
-            background: 'linear-gradient(to bottom, rgba(10,12,24,0.95) 0%, rgba(10,12,24,0.65) 45%, rgba(10,12,24,0) 100%)',
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
-          }}
+          style={{ opacity: showTopFade ? 1 : 0 }}
         >
-          <span className="block text-center text-[8px] uppercase tracking-widest text-white/40 font-bold pt-0.5">▲</span>
+          <div
+            className="absolute inset-0"
+            style={{
+              background: 'linear-gradient(to bottom, rgba(10,12,24,0.95) 0%, rgba(10,12,24,0.55) 55%, rgba(10,12,24,0) 100%)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+            }}
+          />
+          <div className="relative h-full flex flex-col items-center justify-start pt-1 gap-0.5">
+            <span className="text-[9px] uppercase tracking-[0.35em] text-white/45 font-semibold">Scroll Up</span>
+            <span className="text-[10px] text-white/35 leading-none">▲</span>
+          </div>
         </div>
 
         {/* Scroll container — absolutely fills outer col */}
@@ -357,15 +363,21 @@ export function TelemetryTimeline() {
 
         {/* Bottom fade */}
         <div
-          className="absolute bottom-0 left-0 right-0 h-10 pointer-events-none z-10 transition-opacity duration-200"
-          style={{
-            opacity: showBottomFade ? 1 : 0,
-            background: 'linear-gradient(to top, rgba(10,12,24,0.95) 0%, rgba(10,12,24,0.65) 45%, rgba(10,12,24,0) 100%)',
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
-          }}
+          className="absolute bottom-0 left-0 right-0 h-12 pointer-events-none z-10 transition-opacity duration-200"
+          style={{ opacity: showBottomFade ? 1 : 0 }}
         >
-          <span className="block text-center text-[8px] uppercase tracking-widest text-white/40 font-bold animate-pulse" style={{ paddingTop: '1.6rem' }}>▼</span>
+          <div
+            className="absolute inset-0"
+            style={{
+              background: 'linear-gradient(to top, rgba(10,12,24,0.96) 0%, rgba(10,12,24,0.6) 55%, rgba(10,12,24,0) 100%)',
+              backdropFilter: 'blur(14px)',
+              WebkitBackdropFilter: 'blur(14px)',
+            }}
+          />
+          <div className="relative h-full flex flex-col items-center justify-end pb-2 gap-0.5">
+            <span className="text-[9px] uppercase tracking-[0.35em] text-white/50 font-semibold">Scroll for more</span>
+            <span className="text-[11px] text-white/40 leading-none animate-pulse">▼</span>
+          </div>
         </div>
       </div>
     </div>
