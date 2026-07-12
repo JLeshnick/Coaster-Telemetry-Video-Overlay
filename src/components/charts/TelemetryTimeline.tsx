@@ -149,7 +149,20 @@ export function TelemetryTimeline() {
     // before measuring scrollHeight vs clientHeight
     const id = requestAnimationFrame(() => checkScroll());
     return () => cancelAnimationFrame(id);
-  }, [chartHeightPx, visibleChartMetrics, checkScroll]);
+  }, [visibleChartMetrics, checkScroll]);
+
+  // Observe the controls column's own size directly — relying on the chart
+  // panel's height as a proxy isn't always in sync (e.g. during panel drag-resize
+  // or when the sidebar column is measured before the chart column settles).
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      requestAnimationFrame(() => checkScroll());
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [checkScroll]);
 
   // Watch for DOM content changes inside the scroll container (e.g. MetricSelector
   // adding/removing buttons) and re-check scroll state after each paint.

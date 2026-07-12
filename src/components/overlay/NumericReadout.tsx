@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { getWidgetDefaultSizes } from '@/lib/utils';
 
 interface Props {
   value: number | null;
@@ -35,6 +36,7 @@ const SIZES = {
 
 export function NumericReadout({ value, label, unit, color, size = 'md', valueAnimation = 'smooth', precision = 1, fontColor, bgColor, opacity }: Props) {
   const { val: valSize, label: labelSize } = SIZES[size];
+  const dims = getWidgetDefaultSizes('readout', size);
   const displayVal = value !== null ? value.toFixed(precision) : '--';
   const isBouncy = valueAnimation === 'bouncy';
 
@@ -44,8 +46,10 @@ export function NumericReadout({ value, label, unit, color, size = 'md', valueAn
     <motion.div 
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`${isTransparent ? '' : 'glass'} rounded-xl px-4 py-3 flex flex-col items-center gap-1 min-w-[5rem] shadow-lg border border-white/10`}
+      className={`${isTransparent ? '' : 'glass'} rounded-xl px-2 py-2 flex flex-col items-center justify-center gap-1 shadow-lg border border-white/10 overflow-hidden`}
       style={{ 
+        width: dims.width,
+        height: dims.height,
         boxShadow: isTransparent ? 'none' : `0 4px 16px ${color}20`, 
         background: isTransparent ? 'transparent' : hexToRgba(bgColor, opacity),
         border: isTransparent ? 'none' : undefined,
@@ -53,28 +57,28 @@ export function NumericReadout({ value, label, unit, color, size = 'md', valueAn
         WebkitBackdropFilter: isTransparent ? 'none' : undefined
       }}
     >
-      <div className="unskew flex flex-col items-center gap-1">
+      <div className="unskew flex flex-col items-center gap-1 max-w-full min-w-0">
       {isBouncy ? (
         <motion.span 
           key={displayVal}
           initial={{ scale: 0.9, opacity: 0.7 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-          className="font-bold font-mono text-white leading-none tracking-tight" 
+          className="font-bold font-mono text-white leading-none tracking-tight max-w-full truncate" 
           style={{ fontSize: valSize, color: fontColor ?? color, textShadow: fontColor ? undefined : `0 0 8px ${color}80` }}
         >
           {displayVal}
         </motion.span>
       ) : (
         <span 
-          className="font-bold font-mono text-white leading-none tracking-tight" 
+          className="font-bold font-mono text-white leading-none tracking-tight max-w-full truncate" 
           style={{ fontSize: valSize, color: fontColor ?? color, textShadow: fontColor ? undefined : `0 0 8px ${color}80` }}
         >
           {displayVal}
         </span>
       )}
-      <span className="text-white/70 font-mono uppercase font-semibold" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}cc` : undefined }}>{unit}</span>
-      <span className="text-white/40 uppercase tracking-widest font-medium" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}66` : undefined }}>{label}</span>
+      <span className="text-white/70 font-mono uppercase font-semibold max-w-full truncate" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}cc` : undefined }}>{unit}</span>
+      <span className="text-white/40 uppercase tracking-widest font-medium max-w-full truncate" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}66` : undefined }}>{label}</span>
       </div>
     </motion.div>
   );
