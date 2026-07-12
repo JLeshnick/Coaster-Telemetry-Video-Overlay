@@ -347,7 +347,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
             )}
 
             {/* Telemetry Chart Preview */}
-            <div className="flex flex-col border border-[var(--t-border)] rounded-xl bg-[var(--t-panel)] overflow-hidden hover:shadow-lg transition-shadow shrink-0" style={{ height: '360px', minHeight: '320px' }}>
+            <div className="flex flex-col border border-[var(--t-border)] rounded-xl bg-[var(--t-panel)] overflow-hidden hover:shadow-lg transition-shadow shrink-0" style={metricGroupExpanded ? { height: '360px', minHeight: '320px' } : {}}>
               <div className="flex items-start justify-between gap-3 p-3.5 border-b border-[var(--t-border)] shrink-0">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold text-[var(--t-text-muted)] uppercase tracking-widest">Telemetry Traces</span>
@@ -363,7 +363,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                     className="flex items-center gap-1 text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] transition-colors"
                   >
                     {metricGroupExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                    {metricGroupExpanded ? 'Collapse' : 'Expand'} traces
+                    {metricGroupExpanded ? 'Collapse' : 'Expand'} chart
                   </button>
                   {availableChartMetrics.length > 0 && (
                     <button
@@ -381,6 +381,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
               </div>
 
               {metricGroupExpanded && (
+                <>
                 <div className="flex flex-wrap gap-1.5 px-3.5 py-2.5 border-b border-[var(--t-border)] shrink-0 bg-[var(--t-bg-alt)] justify-start font-normal">
                   {availableChartMetrics.map((key) => {
                     const def = METRICS[key];
@@ -417,14 +418,13 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                     <span className="text-xxs text-[var(--t-text-muted)] px-2 font-normal">No chartable traces in this project.</span>
                   )}
                 </div>
-              )}
 
               <div className="flex-1 min-h-0 cursor-crosshair p-2 font-normal">
                 {chartData.length > 0 && visiblePreviewMetrics.size > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart
                       data={chartData}
-                      margin={{ top: 8, right: 12, bottom: 4, left: -20 }}
+                      margin={{ top: 8, right: 12, bottom: 4, left: 4 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(150,150,150,0.05)" />
                       <XAxis
@@ -433,12 +433,9 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                         tickLine={false}
                         axisLine={{ stroke: 'var(--t-border)' }}
                         tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
+                        minTickGap={80}
                       />
-                      <YAxis
-                        tick={{ fill: 'var(--t-text-muted)', fontSize: 9 }}
-                        tickLine={false}
-                        axisLine={false}
-                      />
+                      <YAxis hide />
                       <RechartsTooltip
                         content={<CustomPreviewTooltip />}
                         isAnimationActive={false}
@@ -471,6 +468,8 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                   </div>
                 )}
               </div>
+              </>
+            )}
             </div>
 
             {/* Metadata Stat Cards */}

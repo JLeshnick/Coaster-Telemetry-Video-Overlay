@@ -317,7 +317,8 @@ export function WidgetRow({ widget: w, layoutMode, index, total }: WidgetRowProp
             </div>
           </div>
 
-          {/* Transparency Slider */}
+          {/* Transparency Slider — hidden for sparkline since it uses canvas backplate */}
+          {w.type !== 'sparkline' && (
           <div className="space-y-1">
             <div className="flex justify-between text-[10px] text-white/55">
               <span>Backplate Opacity</span>
@@ -338,6 +339,7 @@ export function WidgetRow({ widget: w, layoutMode, index, total }: WidgetRowProp
               </span>
             </div>
           </div>
+          )}
         </div>
       )}
 
@@ -389,6 +391,19 @@ export function WidgetRow({ widget: w, layoutMode, index, total }: WidgetRowProp
           </div>
           <span className="text-[9px] text-white/30 leading-normal">
             Control the duration of history data displayed in the sparkline trace.
+          </span>
+          {/* Centered playhead mode */}
+          <label className="flex items-center gap-2 pt-1 cursor-pointer select-none" data-nodrag>
+            <input
+              type="checkbox"
+              checked={w.sparklineCentered ?? false}
+              onChange={(e) => updateWidget(w.id, { sparklineCentered: e.target.checked })}
+              className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 accent-[var(--t-primary)] focus:ring-0 cursor-pointer"
+            />
+            <span className="text-[10px] text-white/70">Center playhead</span>
+          </label>
+          <span className="text-[9px] text-white/30 leading-normal">
+            When enabled, the current time is shown in the middle of the trace with equal history on each side.
           </span>
         </div>
       )}

@@ -109,7 +109,7 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md', val
           />
         )}
       </svg>
-      <div className="relative flex flex-col items-center gap-0.5">
+      <div className="relative flex flex-col items-center gap-0.5 unskew">
         {isBouncy ? (
           <motion.span 
             key={displayVal}

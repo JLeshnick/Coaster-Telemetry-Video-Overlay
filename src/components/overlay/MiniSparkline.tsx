@@ -8,9 +8,10 @@ interface Props {
   unit: string;
   currentValue: number | null;
   precision?: number;
+  centered?: boolean; // when true, data is centered and a dot marker is drawn at the midpoint
 }
 
-export function MiniSparkline({ data, color, label, unit, currentValue, precision = 1 }: Props) {
+export function MiniSparkline({ data, color, label, unit, currentValue, precision = 1, centered }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -45,14 +46,62 @@ export function MiniSparkline({ data, color, label, unit, currentValue, precisio
       ctx.shadowBlur = 6 * dpr;
       ctx.beginPath();
 
+      let firstPoint = true;
       data.forEach((v, i) => {
         if (v === null) return;
-        const x = (i / (data.length - 1)) * width;
+        const x = (i / Math.max(data.length - 1, 1)) * width;
         const y = height - ((v - min) / range) * (height * 0.8) - height * 0.1;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        if (firstPoint) { ctx.moveTo(x, y); firstPoint = false; }
+        else { ctx.lineTo(x, y); }
       });
 
       ctx.stroke();
+
+      // Draw the playhead indicator dot
+      if (centered) {
+        // In centered mode the current frame is at the midpoint
+        const midIdx = Math.floor(data.length / 2);
+        const midVal = data[midIdx];
+        if (midVal !== null && midVal !== undefined) {
+          const dotX = (midIdx / Math.max(data.length - 1, 1)) * width;
+          const dotY = height - ((midVal - min) / range) * (height * 0.8) - height * 0.1;
+
+          // Vertical guide line
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = `${color}60`;
+          ctx.lineWidth = 1 * dpr;
+          ctx.setLineDash([3 * dpr, 3 * dpr]);
+          ctx.beginPath();
+          ctx.moveTo(dotX, 0);
+          ctx.lineTo(dotX, height);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Glow dot
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 8 * dpr;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(dotX, dotY, 4 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Edge-playhead mode: dot at the rightmost valid data point
+        let lastValidX = -1, lastValidY = -1;
+        data.forEach((v, i) => {
+          if (v === null) return;
+          lastValidX = (i / Math.max(data.length - 1, 1)) * width;
+          lastValidY = height - ((v - min) / range) * (height * 0.8) - height * 0.1;
+        });
+        if (lastValidX >= 0) {
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 8 * dpr;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(lastValidX, lastValidY, 3 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     };
 
     redraw();
@@ -65,7 +114,7 @@ export function MiniSparkline({ data, color, label, unit, currentValue, precisio
     return () => {
       resizeObserver.disconnect();
     };
-  }, [data, color]);
+  }, [data, color, centered]);
 
   const displayVal = currentValue !== null
     ? currentValue.toFixed(precision)
@@ -78,7 +127,7 @@ export function MiniSparkline({ data, color, label, unit, currentValue, precisio
       className="glass rounded-xl p-3 flex flex-col gap-1.5 min-w-[7rem] shadow-lg border border-white/10 w-full h-full justify-between"
       style={{ boxShadow: `0 4px 16px ${color}20` }}
     >
-      <div className="flex items-baseline gap-1.5 shrink-0">
+      <div className="flex items-baseline gap-1.5 shrink-0 unskew">
         <motion.span 
           key={displayVal}
           initial={{ opacity: 0.6, y: -2 }}
@@ -91,7 +140,7 @@ export function MiniSparkline({ data, color, label, unit, currentValue, precisio
         <span className="text-xs text-white/80 font-semibold">{unit}</span>
       </div>
       <canvas ref={canvasRef} className="w-full flex-1 min-h-[20px]" style={{ filter: `drop-shadow(0 2px 4px ${color}40)` }} />
-      <span className="text-[0.65rem] text-white/50 uppercase tracking-widest font-medium shrink-0">{label}</span>
+      <span className="text-[0.65rem] text-white/50 uppercase tracking-widest font-medium shrink-0 unskew">{label}</span>
     </motion.div>
   );
 }

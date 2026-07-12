@@ -351,5 +351,19 @@
   [data-theme="light"] .export-backdrop {
     background-color: rgba(241, 245, 249, 0.8) !important;
   }
+
+  /**
+   * .unskew — counter-scales child text when its parent widget is non-uniformly scaled.
+   * HUDLayer.tsx sets --scale-x and --scale-y on the parent scale div.
+   * This class applies the inverse so text is never visually distorted.
+   * Falls back gracefully to no-op (scale(1,1)) when vars are not set.
+   */
+  .unskew {
+    transform: scale(
+      calc(1 / var(--scale-x, 1)),
+      calc(1 / var(--scale-y, 1))
+    );
+    display: inline-block;
+  }
 }
 
