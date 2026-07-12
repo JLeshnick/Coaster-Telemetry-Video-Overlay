@@ -470,6 +470,9 @@ function drawOrientationIndicator(
 
   drawCard(ctx, bx, by, s, s, 16 * (s / 100), 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
 
+  const accentColor = fontColor ?? '#f97316';
+  const bezelColor = withAlpha(fontColor, 'rgba(255,255,255,0.2)', 0.25);
+
   ctx.save();
 
   // Clip to inner circle
@@ -505,9 +508,9 @@ function drawOrientationIndicator(
   // Center crosshair lines
   const arm = 12 * (s / 100);
   const gap = 4  * (s / 100);
-  ctx.strokeStyle = '#f97316';
+  ctx.strokeStyle = accentColor;
   ctx.lineWidth   = 2.5 * (s / 100);
-  ctx.shadowColor = fontColor ?? '#f97316';
+  ctx.shadowColor = accentColor;
   ctx.shadowBlur  = 4 * (s / 100);
   ctx.beginPath();
   ctx.moveTo(cx - arm, cy); ctx.lineTo(cx - gap, cy);
@@ -516,7 +519,7 @@ function drawOrientationIndicator(
 
   // Center dot
   const dotR = 3 * (s / 100);
-  ctx.fillStyle = fontColor ?? '#f97316';
+  ctx.fillStyle = accentColor;
   ctx.beginPath();
   ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
   ctx.fill();
