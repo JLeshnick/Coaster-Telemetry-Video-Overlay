@@ -22,74 +22,78 @@ export function HUDConfigPanel() {
 
   // Refs map for each widget row div
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const scrollAttemptRef = useRef<number | null>(null);
+  const retryTimeoutRef = useRef<number | null>(null);
 
   // When selectedWidgetId changes (e.g. user clicked widget on canvas),
   // scroll that row into view inside the sidebar scroll container.
   useLayoutEffect(() => {
     if (!selectedWidgetId) return;
 
-    let raf1 = 0;
-    let raf2 = 0;
-    const timeouts: number[] = [];
-
-    const scrollIntoView = () => {
+    const ensureVisible = () => {
       const rowEl = rowRefs.current.get(selectedWidgetId);
       if (!rowEl) return false;
 
-      const scrollContainer = document.getElementById('hud-config-scroll-container');
-      if (!scrollContainer) {
-        rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const scrollContainer =
+        (rowEl.closest('#hud-config-scroll-container') as HTMLDivElement | null) ??
+        (document.getElementById('hud-config-scroll-container') as HTMLDivElement | null);
+
+      if (!scrollContainer) return false;
+
+      const padding = 16;
+      const containerRect = scrollContainer.getBoundingClientRect();
+      const rowRect = rowEl.getBoundingClientRect();
+      const rowTop = rowRect.top - containerRect.top + scrollContainer.scrollTop;
+      const rowBottom = rowTop + rowRect.height;
+      const viewTop = scrollContainer.scrollTop + padding;
+      const viewBottom = scrollContainer.scrollTop + scrollContainer.clientHeight - padding;
+
+      if (rowTop >= viewTop && rowBottom <= viewBottom) {
         return true;
       }
 
-      const padding = 16;
-      const containerHeight = scrollContainer.clientHeight;
-      const currentScroll = scrollContainer.scrollTop;
-
-      const rowRect = rowEl.getBoundingClientRect();
-      const containerRect = scrollContainer.getBoundingClientRect();
-      const offsetTop = rowRect.top - containerRect.top + currentScroll;
-      const offsetBottom = offsetTop + rowRect.height;
-
-      let targetScroll = currentScroll;
-
-      if (offsetTop < currentScroll + padding) {
-        targetScroll = Math.max(0, offsetTop - padding);
-      } else if (offsetBottom > currentScroll + containerHeight - padding) {
-        targetScroll = Math.max(0, offsetBottom - containerHeight + padding);
+      let target = scrollContainer.scrollTop;
+      if (rowTop < viewTop) {
+        target = rowTop - padding;
+      } else if (rowBottom > viewBottom) {
+        target = rowBottom - scrollContainer.clientHeight + padding;
       }
 
-      if (targetScroll !== currentScroll) {
-        scrollContainer.scrollTop = targetScroll;
-        if (typeof scrollContainer.scrollTo === 'function') {
-          scrollContainer.scrollTo({ top: targetScroll, behavior: 'smooth' });
-        }
-      }
-
+      scrollContainer.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
       return true;
     };
 
-    const schedule = () => {
-      raf1 = requestAnimationFrame(() => {
-        raf2 = requestAnimationFrame(() => {
-          if (!scrollIntoView()) {
-            const retryId = window.setTimeout(scrollIntoView, 120);
-            timeouts.push(retryId);
-          }
-        });
-      });
-      const delayedId = window.setTimeout(scrollIntoView, 240);
-      timeouts.push(delayedId);
+    let cancelled = false;
+    let attempts = 0;
+
+    const run = () => {
+      if (cancelled) return;
+      attempts += 1;
+      const didScroll = ensureVisible();
+      if (!didScroll && attempts < 10) {
+        scrollAttemptRef.current = requestAnimationFrame(run);
+      }
     };
 
-    schedule();
+    run();
+
+    retryTimeoutRef.current = window.setTimeout(() => {
+      attempts = 0;
+      run();
+    }, 320);
 
     return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-      timeouts.forEach((id) => window.clearTimeout(id));
+      cancelled = true;
+      if (scrollAttemptRef.current !== null) {
+        cancelAnimationFrame(scrollAttemptRef.current);
+        scrollAttemptRef.current = null;
+      }
+      if (retryTimeoutRef.current !== null) {
+        window.clearTimeout(retryTimeoutRef.current);
+        retryTimeoutRef.current = null;
+      }
     };
-  }, [selectionRevision, selectedWidgetId, widgets, layoutMode]);
+  }, [selectionRevision, selectedWidgetId]);
 
   return (
     <div className="space-y-6">
