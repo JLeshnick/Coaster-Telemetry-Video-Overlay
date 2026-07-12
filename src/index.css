@@ -353,17 +353,20 @@
   }
 
   /**
-   * .unskew — counter-scales child text when its parent widget is non-uniformly scaled.
-   * HUDLayer.tsx sets --scale-x and --scale-y on the parent scale div.
-   * This class applies the inverse so text is never visually distorted.
-   * Falls back gracefully to no-op (scale(1,1)) when vars are not set.
+   * .unskew — corrects text/numbers inside non-uniformly scaled widgets.
+   * HUDLayer.tsx sets --scale-x, --scale-y, and --scale-uniform (geometric mean)
+   * on the parent scale wrapper. This class corrects each axis so the NET visual
+   * scale of text is always square (--scale-uniform × --scale-uniform).
+   *
+   * When scaleX == scaleY: correction = (1,1) → no visual change.
+   * When stretched: text scales to sqrt(scaleX*scaleY) in both axes — grows/shrinks
+   * with overall widget area but never stretches or squishes.
    */
   .unskew {
     transform: scale(
-      calc(1 / var(--scale-x, 1)),
-      calc(1 / var(--scale-y, 1))
+      calc(var(--scale-uniform, 1) / var(--scale-x, 1)),
+      calc(var(--scale-uniform, 1) / var(--scale-y, 1))
     );
-    display: inline-block;
   }
 }
 
