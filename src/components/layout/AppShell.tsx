@@ -73,7 +73,6 @@ export function AppShell() {
     }
   }, [step, prevStep]);
 
-  // Initialize CSS variable for data panel height
   useEffect(() => {
     if (dataPanelRef.current) {
       const initialH = dataPanelHeight || DEFAULT_PANEL_H;
@@ -81,39 +80,31 @@ export function AppShell() {
     }
   }, [dataPanelHeight]);
 
-  // ─── Keyboard shortcuts ───────────────────────────────────────────────────
   useKeyboardShortcuts({ videoRef, enabled: step === 'design' || step === 'export' || step === 'sync' });
 
-  // ─── Drag to resize data panel ───────────────────────────────────────────
   const onPanelDragStart = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
     document.body.classList.add('is-resizing');
     setIsResizing(true);
     const startY = e.clientY;
-    
-    // Read the current height directly from the CSS variable to avoid React state reads
-    const currentH = dataPanelRef.current 
+
+    const currentH = dataPanelRef.current
       ? parseInt(dataPanelRef.current.style.getPropertyValue('--data-panel-height') || `${DEFAULT_PANEL_H}`, 10)
       : (dataPanelHeight || DEFAULT_PANEL_H);
 
     const onMove = (me: PointerEvent) => {
-      // Dragging UP increases height (delta is positive)
       const delta = startY - me.clientY;
       const newHeight = Math.max(MIN_PANEL_H, Math.min(MAX_PANEL_H, currentH + delta));
-      
-      // Update DOM style directly for 60fps buttery smooth performance (bypasses React renders during drag!)
       if (dataPanelRef.current) {
         dataPanelRef.current.style.setProperty('--data-panel-height', `${newHeight}px`);
       }
     };
-    
+
     const onUp = (me: PointerEvent) => {
       document.body.classList.remove('is-resizing');
       setIsResizing(false);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      
-      // Save the final height back to Zustand once dragging is finished
       const delta = startY - me.clientY;
       const finalHeight = Math.max(MIN_PANEL_H, Math.min(MAX_PANEL_H, currentH + delta));
       setDataPanelHeight(finalHeight);
@@ -131,35 +122,29 @@ export function AppShell() {
       >
         {step !== 'start' && <Header />}
 
-        {/* ── Main content view area (always 100% opaque, background is stable) ── */}
         <div className="flex-1 flex overflow-hidden">
-          {/* === START STEP === */}
           {step === 'start' && (
             <div className="flex-1 flex overflow-hidden animate-fade-in">
               <StartScreen />
             </div>
           )}
 
-          {/* === UPLOAD STEP === */}
           {step === 'upload' && (
             <div className="flex-1 overflow-y-auto scrollbar-none animate-step-in">
               <UploadPanel />
             </div>
           )}
 
-          {/* === WORKSPACE STEPS (SYNC / DESIGN / EXPORT) === */}
           {step !== 'start' && step !== 'upload' && (
             <div className="flex-1 flex overflow-hidden animate-step-in">
 
-              {/* ── Center: video + unified data panel ── */}
+              {/* ── Center: video + data panel ── */}
               <div
                 className="flex-1 overflow-hidden min-w-0 flex flex-col"
                 style={{ background: 'var(--t-bg)' }}
               >
-                {/* Video area — flex-1, scales perfectly and holds the player */}
-                <div
-                  className="flex-1 min-h-0 flex flex-col justify-center items-center p-3 overflow-hidden"
-                >
+                {/* Video area */}
+                <div className="flex-1 min-h-0 flex flex-col justify-center items-center p-3 overflow-hidden">
                   <div className="max-w-4xl w-full flex-1 min-h-0 flex flex-col justify-center items-center">
                     <div className="flex-1 min-h-0 w-full flex items-center justify-center">
                       <VideoPlayer
@@ -179,19 +164,18 @@ export function AppShell() {
                 {isReady && (
                   <div ref={dataPanelRef} className="shrink-0 border-t border-white/10 flex flex-col">
 
-                    {/* Drag-to-resize handle — top border of the panel */}
+                    {/* Drag-to-resize handle */}
                     <div
                       className="h-1.5 cursor-row-resize bg-white/5 hover:bg-[var(--t-primary)]/40 active:bg-[var(--t-primary)]/70 transition-colors"
                       onPointerDown={isChartCollapsed ? undefined : onPanelDragStart}
                       style={{ cursor: isChartCollapsed ? 'default' : 'row-resize' }}
                     />
 
-                    {/* Header bar: tabs LEFT · centered pill · spacer RIGHT */}
+                    {/* Header bar */}
                     <div
                       className="relative flex items-center px-3 bg-black/40 border-b border-white/5 shrink-0"
                       style={{ height: PILL_BAR_H }}
                     >
-                      {/* Left: tab switcher (only when expanded) */}
                       <div className="flex-1 z-10">
                         {!isChartCollapsed && (
                           <div className="flex items-center bg-[var(--t-bg-alt)] rounded-full p-0.5 border border-[var(--t-border)] gap-0.5 w-fit">
@@ -221,7 +205,6 @@ export function AppShell() {
                         )}
                       </div>
 
-                      {/* Center: pill toggle — absolutely centered in the bar */}
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
                         <button
                           className="pointer-events-auto flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[var(--t-bg-alt)] border border-[var(--t-border)] text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)] transition-all select-none cursor-pointer"
@@ -231,13 +214,12 @@ export function AppShell() {
                         </button>
                       </div>
 
-                      {/* Right: expand button for active tab */}
                       <div className="flex-1 flex justify-end items-center z-10 gap-2">
                         {!isChartCollapsed && dataPanelTab === 'telemetry' && trackPoints.length > 0 && (
                           <button
                             className={`text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
-                              showTrimOverlay 
-                                ? 'border-[var(--t-primary)]/35 text-[var(--t-primary)] bg-[var(--t-primary)]/10 hover:bg-[var(--t-primary)]/20' 
+                              showTrimOverlay
+                                ? 'border-[var(--t-primary)]/35 text-[var(--t-primary)] bg-[var(--t-primary)]/10 hover:bg-[var(--t-primary)]/20'
                                 : 'border-[var(--t-border)] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)]'
                             }`}
                             onClick={() => setShowTrimOverlay(!showTrimOverlay)}
@@ -256,14 +238,19 @@ export function AppShell() {
                       </div>
                     </div>
 
-                    {/* Collapsible content area — height governed by CSS variable */}
+                    {/* Collapsible content — flex column so TelemetryTimeline stretches */}
                     <div
-                      className="chart-collapse overflow-hidden relative shrink-0"
+                      className="chart-collapse overflow-hidden relative shrink-0 flex flex-col"
                       style={{ height: isChartCollapsed ? 0 : 'var(--data-panel-height, 200px)' }}
                     >
-                      <div key={dataPanelTab} className={`w-full h-full ${slideDirection === 'right' ? 'animate-slide-in-right' : 'animate-slide-in-left'}`}>
+                      <div
+                        key={dataPanelTab}
+                        className={`flex-1 min-h-0 ${slideDirection === 'right' ? 'animate-slide-in-right' : 'animate-slide-in-left'}`}
+                      >
                         {dataPanelTab === 'telemetry' ? (
-                          <div className="px-3 py-2 w-full h-full">
+                          // px-3 horizontal padding only; no vertical padding so the
+                          // controls column gets the full height for scroll measurement
+                          <div className="w-full h-full flex flex-col px-3 pb-2">
                             <Suspense fallback={<div className="flex items-center justify-center h-full text-white/30 text-sm">Loading chart…</div>}>
                               <TelemetryTimeline />
                             </Suspense>
@@ -279,7 +266,7 @@ export function AppShell() {
                 )}
               </div>
 
-              {/* ── Resizer Handle (horizontal sidebar) ── */}
+              {/* ── Resizer Handle ── */}
               <div
                 className="w-1 cursor-col-resize hover:bg-[var(--t-primary)]/50 active:bg-[var(--t-primary)] transition-colors shrink-0 z-40 bg-white/5"
                 onPointerDown={(e) => {
@@ -287,10 +274,10 @@ export function AppShell() {
                   document.body.classList.add('is-resizing');
                   setIsResizing(true);
                   const startX = e.clientX;
-                  const startW = sidebarRef.current 
-                    ? sidebarRef.current.offsetWidth 
+                  const startW = sidebarRef.current
+                    ? sidebarRef.current.offsetWidth
                     : sidebarWidth;
-                  
+
                   const onMove = (me: PointerEvent) => {
                     const delta = startX - me.clientX;
                     const newWidth = Math.max(300, Math.min(800, startW + delta));
@@ -298,7 +285,7 @@ export function AppShell() {
                       sidebarRef.current.style.width = `${newWidth}px`;
                     }
                   };
-                  
+
                   const onUp = (me: PointerEvent) => {
                     document.body.classList.remove('is-resizing');
                     setIsResizing(false);
@@ -308,13 +295,13 @@ export function AppShell() {
                     const finalWidth = Math.max(300, Math.min(800, startW + delta));
                     setSidebarWidth(finalWidth);
                   };
-                  
+
                   window.addEventListener('pointermove', onMove);
                   window.addEventListener('pointerup', onUp);
                 }}
               />
 
-              {/* ── Right: Config panels (fades in smoothly on step swap) ── */}
+              {/* ── Right: Config panels ── */}
               <div
                 ref={sidebarRef}
                 className="shrink-0 border-l border-white/10 flex flex-col bg-black/20"
@@ -337,7 +324,11 @@ export function AppShell() {
                       <div className="px-4 py-3 border-b border-white/5">
                         <h2 className="text-sm font-semibold text-white/80">HUD Designer</h2>
                       </div>
-                      <div className="flex-1 overflow-y-auto scrollbar-none px-4 py-4">
+                      {/* id used by HUDConfigPanel to scroll selected widget into view */}
+                      <div
+                        id="hud-config-scroll-container"
+                        className="flex-1 overflow-y-auto scrollbar-none px-4 py-4"
+                      >
                         <HUDConfigPanel />
                       </div>
                     </div>
@@ -403,8 +394,8 @@ export function AppShell() {
                 {expandedView === 'telemetry' && (
                   <button
                     className={`text-[10px] px-2 py-1 rounded border transition-colors cursor-pointer ${
-                      showTrimOverlay 
-                        ? 'border-[var(--t-primary)]/35 text-[var(--t-primary)] bg-[var(--t-primary)]/10 hover:bg-[var(--t-primary)]/20' 
+                      showTrimOverlay
+                        ? 'border-[var(--t-primary)]/35 text-[var(--t-primary)] bg-[var(--t-primary)]/10 hover:bg-[var(--t-primary)]/20'
                         : 'border-[var(--t-border)] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-btn-hover)]'
                     }`}
                     onClick={() => setShowTrimOverlay(!showTrimOverlay)}
@@ -421,8 +412,11 @@ export function AppShell() {
                 </Button>
               </div>
             </DialogHeader>
-            <div className="flex-1 min-h-0 bg-[var(--t-bg)] relative">
-              <div key={expandedView} className={`w-full h-full p-4 ${slideDirection === 'right' ? 'animate-slide-in-right' : 'animate-slide-in-left'}`}>
+            <div className="flex-1 min-h-0 bg-[var(--t-bg)] relative flex flex-col">
+              <div
+                key={expandedView}
+                className={`flex-1 min-h-0 p-4 flex flex-col ${slideDirection === 'right' ? 'animate-slide-in-right' : 'animate-slide-in-left'}`}
+              >
                 {expandedView === 'track' ? (
                   <TrackControls fullHeight videoRef={videoRef} />
                 ) : (

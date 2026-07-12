@@ -18,41 +18,42 @@ export function HUDConfigPanel() {
   const { smoothWidgets, setSmoothWidgets } = useUIStore();
   const [addMetric, setAddMetric] = useState<MetricKey>('speed');
   const [dragIndex, setDragIndex] = useState<number | null>(null);
-  // Track whether the drag was initiated from the grip handle
   const dragFromGrip = useRef(false);
 
-  // Refs map for each widget row so we can scroll to the selected one
+  // Refs map for each widget row div
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  // The scrollable container in AppShell wrapping this panel
-  // We walk up to find the nearest scrollable ancestor
-  const panelRef = useRef<HTMLDivElement>(null);
 
-  // When selectedWidgetId changes (e.g. user clicked a widget on the canvas),
-  // scroll that row into view inside the sidebar scroll container
+  // When selectedWidgetId changes (e.g. user clicked widget on canvas),
+  // scroll that row into view inside the sidebar scroll container.
   useEffect(() => {
     if (!selectedWidgetId) return;
-    const rowEl = rowRefs.current.get(selectedWidgetId);
-    if (!rowEl) return;
-    // Small delay so the row has time to expand its detail panel before we measure
+    // Delay slightly so the ExpandPanel animation has started and the row
+    // has its final position before we measure
     const id = setTimeout(() => {
-      rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }, 80);
+      const rowEl = rowRefs.current.get(selectedWidgetId);
+      if (!rowEl) return;
+      const scrollContainer = document.getElementById('hud-config-scroll-container');
+      if (scrollContainer) {
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const rowRect = rowEl.getBoundingClientRect();
+        const relativeTop = rowRect.top - containerRect.top + scrollContainer.scrollTop;
+        scrollContainer.scrollTo({ top: Math.max(0, relativeTop - 16), behavior: 'smooth' });
+      } else {
+        rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }, 120);
     return () => clearTimeout(id);
   }, [selectedWidgetId]);
 
   return (
-    <div ref={panelRef} className="space-y-6">
-      {/* Canvas configuration options */}
+    <div className="space-y-6">
       <CanvasConfig />
 
       <div className="space-y-6">
-        {/* Preset selection bar */}
         <PresetBar />
-
-        {/* Widget Custom Theme Presets */}
         <WidgetThemePicker />
 
-        {/* Add widget dropdown */}
+        {/* Add widget */}
         <div>
           <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Add Widget</p>
           <div className="flex gap-2">
@@ -92,7 +93,6 @@ export function HUDConfigPanel() {
                 }}
                 draggable
                 onDragStart={(e) => {
-                  // Only allow drag when initiated from the grip icon
                   if (!dragFromGrip.current) {
                     e.preventDefault();
                     return;
@@ -146,7 +146,7 @@ export function HUDConfigPanel() {
           </div>
         </div>
 
-        {/* Telemetry Input Selection */}
+        {/* Telemetry Input */}
         <div className="border-t border-white/10 pt-4">
           <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Widget Telemetry Input</p>
           <div className="flex w-full bg-white/5 p-1 rounded-lg border border-white/5 gap-1">

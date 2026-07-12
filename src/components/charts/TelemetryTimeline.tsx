@@ -12,7 +12,6 @@ import { MetricSelector } from './MetricSelector';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 
-
 const YAXIS_MAP: Partial<Record<MetricKey, string>> = {
   speed: 'speed',
   gForce: 'gforce',
@@ -77,7 +76,6 @@ function CustomTooltip({ active, payload, label, coordinate, viewBox }: any) {
   );
 }
 
-
 export function TelemetryTimeline() {
   const chartData = useTelemetryStore((s) => s.chartData);
   const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
@@ -112,11 +110,8 @@ export function TelemetryTimeline() {
   }, []);
 
   // ── Scroll fade ────────────────────────────────────────────────────────────
-  // The controls column outer div is `overflow-hidden` with an explicit height
-  // derived from the flex layout. The inner scroll div fills it via `flex-1
-  // min-h-0`. We measure the scroll div directly with a ResizeObserver so we
-  // always know when its clientHeight changes (panel drag-resize, collapse, etc.)
   const scrollRef = useRef<HTMLDivElement>(null);
+  const outerColRef = useRef<HTMLDivElement>(null);
   const [scrollState, setScrollState] = useState({
     isScrollable: false,
     isAtTop: true,
@@ -136,34 +131,34 @@ export function TelemetryTimeline() {
 
   const handleScroll = useCallback(() => checkScroll(), [checkScroll]);
 
-  // Re-check when metric toggles change content height
   useEffect(() => {
-    const id1 = requestAnimationFrame(() => {
-      const id2 = requestAnimationFrame(() => checkScroll());
-      return () => cancelAnimationFrame(id2);
-    });
-    return () => cancelAnimationFrame(id1);
+    requestAnimationFrame(() => requestAnimationFrame(() => checkScroll()));
   }, [visibleChartMetrics, checkScroll]);
 
-  // Observe the scroll container — fires whenever its own clientHeight changes
-  // (this is the definitive signal: if clientHeight shrinks below scrollHeight
-  //  the fade should appear)
+  // Observe BOTH the outer column (clientHeight changes on panel resize)
+  // AND the scroll container (scrollHeight changes when content is added/removed).
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => {
-      // Two rAF frames to let the browser finish layout before measuring
-      requestAnimationFrame(() => requestAnimationFrame(() => checkScroll()));
-    });
-    ro.observe(el);
-    // Also observe the el's children so content additions are caught
-    const mo = new MutationObserver(() => {
-      requestAnimationFrame(() => requestAnimationFrame(() => checkScroll()));
-    });
-    mo.observe(el, { childList: true, subtree: true });
-    // Initial measurement
-    requestAnimationFrame(() => requestAnimationFrame(() => checkScroll()));
-    return () => { ro.disconnect(); mo.disconnect(); };
+    const scrollEl = scrollRef.current;
+    const outerEl = outerColRef.current;
+    if (!scrollEl || !outerEl) return;
+
+    const check = () => requestAnimationFrame(() => requestAnimationFrame(() => checkScroll()));
+
+    const roScroll = new ResizeObserver(check);
+    const roOuter = new ResizeObserver(check);
+    const mo = new MutationObserver(check);
+
+    roScroll.observe(scrollEl);
+    roOuter.observe(outerEl);
+    mo.observe(scrollEl, { childList: true, subtree: true });
+
+    check();
+
+    return () => {
+      roScroll.disconnect();
+      roOuter.disconnect();
+      mo.disconnect();
+    };
   }, [checkScroll]);
 
   // ── Chart metrics / axes ───────────────────────────────────────────────────
@@ -239,10 +234,10 @@ export function TelemetryTimeline() {
   const showBottomFade = scrollState.isScrollable && !scrollState.isAtBottom;
 
   return (
-    <div className="flex flex-row gap-4 h-full select-none pt-6 pl-2">
+    <div className="flex flex-row gap-4 select-none pl-2" style={{ height: '100%' }}>
       {/* ── Chart ── */}
-      <div className="flex-1 min-w-0 relative h-full">
-        <div ref={containerRef} className="min-h-0 select-none relative h-full">
+      <div className="flex-1 min-w-0 relative min-h-0">
+        <div ref={containerRef} className="absolute inset-0">
           {chartData.length > 0 && (
             <div className="absolute inset-0 pointer-events-none z-20" style={{ left: overlayLeft, right: 15 }}>
               {showTrimOverlay && trimStartPct > 0 && (
@@ -271,7 +266,6 @@ export function TelemetryTimeline() {
               </div>
             </div>
           )}
-
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={convertedChartData} margin={{ top: 20, right: 8, bottom: 4, left: chartLeftMargin }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -309,18 +303,16 @@ export function TelemetryTimeline() {
         </div>
       </div>
 
-      {/* ── Controls Column ────────────────────────────────────────────────────
-          Layout contract:
-          • Outer div: `overflow-hidden` gives a hard clipping boundary so the
-            browser can compute a definite clientHeight for the scroll child.
-          • Inner scroll div: `flex-1 min-h-0 overflow-y-auto` — flex-1 fills the
-            remaining space; min-h-0 lets it shrink below intrinsic content height
-            (the critical flex fix); overflow-y-auto makes scrollHeight measurable.
-          • Fade overlays are `absolute` so they sit on top without affecting layout.
-      ──────────────────────────────────────────────────────────────────────── */}
+      {/* ── Controls Column ──────────────────────────────────────────────────
+          The outer col is `relative` with no explicit height — it stretches to
+          fill the flex row via align-items:stretch (default). The scroll
+          container is `absolute inset-0` so its clientHeight always equals the
+          outer col's rendered height, making overflow reliably measurable.
+      ────────────────────────────────────────────────────────────────────── */}
       <div
-        className="w-44 shrink-0 flex flex-col overflow-hidden relative"
-        style={{ height: '100%' }}
+        ref={outerColRef}
+        className="w-44 shrink-0 relative"
+        style={{ minHeight: 0, alignSelf: 'stretch' }}
       >
         {/* Top fade */}
         <div
@@ -333,10 +325,10 @@ export function TelemetryTimeline() {
           <span className="block text-center text-[8px] uppercase tracking-widest text-white/40 font-bold pt-0.5">▲</span>
         </div>
 
-        {/* Scrollable content */}
+        {/* Scroll container — absolutely fills outer col */}
         <div
           ref={scrollRef}
-          className="flex-1 min-h-0 overflow-y-auto scrollbar-none flex flex-col gap-3 pb-4"
+          className="absolute inset-0 overflow-y-auto scrollbar-none flex flex-col gap-3 pb-4 pt-4"
           onScroll={handleScroll}
         >
           <div className="flex items-center gap-1.5 px-0.5 pb-2.5 border-b border-[var(--t-border)]">
