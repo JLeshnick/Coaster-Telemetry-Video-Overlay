@@ -131,9 +131,9 @@ export function TelemetryTimeline() {
 
   const handleScroll = useCallback(() => checkScroll(), [checkScroll]);
 
-  useEffect(() => {
+  const scheduleScrollCheck = useCallback(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => checkScroll()));
-  }, [visibleChartMetrics, checkScroll]);
+  }, [checkScroll]);
 
   // Observe BOTH the outer column (clientHeight changes on panel resize)
   // AND the scroll container (scrollHeight changes when content is added/removed).
@@ -142,28 +142,29 @@ export function TelemetryTimeline() {
     const outerEl = outerColRef.current;
     if (!scrollEl || !outerEl) return;
 
-    const check = () => requestAnimationFrame(() => requestAnimationFrame(() => checkScroll()));
-
-    const roScroll = new ResizeObserver(check);
-    const roOuter = new ResizeObserver(check);
-    const mo = new MutationObserver(check);
+    const roScroll = new ResizeObserver(() => scheduleScrollCheck());
+    const roOuter = new ResizeObserver(() => scheduleScrollCheck());
+    const mo = new MutationObserver(() => scheduleScrollCheck());
 
     roScroll.observe(scrollEl);
     roOuter.observe(outerEl);
     mo.observe(scrollEl, { childList: true, subtree: true });
 
-    check();
+    scheduleScrollCheck();
 
     return () => {
       roScroll.disconnect();
       roOuter.disconnect();
       mo.disconnect();
     };
-  }, [checkScroll]);
+  }, [scheduleScrollCheck]);
 
   // ── Chart metrics / axes ───────────────────────────────────────────────────
   const tickCount = Math.max(3, Math.min(10, Math.floor(chartHeightPx / 40)));
-  const visibleMetrics = METRIC_DISPLAY_ORDER.filter((m) => visibleChartMetrics.has(m));
+  const visibleMetrics = useMemo(
+    () => METRIC_DISPLAY_ORDER.filter((m) => visibleChartMetrics.has(m)),
+    [visibleChartMetrics]
+  );
   const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
   const chartLeftMargin = 8;
   const overlayLeft = chartLeftMargin + yAxisIds.length * 35;
@@ -188,6 +189,12 @@ export function TelemetryTimeline() {
     }
     return data;
   }, [chartData, unitSystem, isResizing, smoothChartTraces]);
+
+  const convertedDataLength = convertedChartData.length;
+
+  useEffect(() => {
+    scheduleScrollCheck();
+  }, [scheduleScrollCheck, visibleMetrics, chartHeightPx, convertedDataLength]);
 
   const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
     toggleChartMetric(metric, on);
@@ -319,7 +326,7 @@ export function TelemetryTimeline() {
           className="absolute top-0 left-0 right-0 h-8 pointer-events-none z-10 transition-opacity duration-200"
           style={{
             opacity: showTopFade ? 1 : 0,
-            background: 'linear-gradient(to bottom, var(--t-bg) 10%, transparent 100%)',
+            background: 'linear-gradient(to bottom, var(--t-bg, rgba(8,10,18,1)) 0%, rgba(8, 10, 18, 0) 75%)',
           }}
         >
           <span className="block text-center text-[8px] uppercase tracking-widest text-white/40 font-bold pt-0.5">▲</span>
@@ -350,7 +357,7 @@ export function TelemetryTimeline() {
           className="absolute bottom-0 left-0 right-0 h-10 pointer-events-none z-10 transition-opacity duration-200"
           style={{
             opacity: showBottomFade ? 1 : 0,
-            background: 'linear-gradient(to top, var(--t-bg) 10%, transparent 100%)',
+            background: 'linear-gradient(to top, var(--t-bg, rgba(8,10,18,1)) 0%, rgba(8, 10, 18, 0) 75%)',
           }}
         >
           <span className="block text-center text-[8px] uppercase tracking-widest text-white/40 font-bold animate-pulse" style={{ paddingTop: '1.6rem' }}>▼</span>

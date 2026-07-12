@@ -88,6 +88,7 @@ export function HUDInteractionLayer() {
   };
 
   const beginResize = (e: React.PointerEvent, id: string, dirX: number, dirY: number) => {
+    setSelectedWidgetId(id);
     if (!editable || !containerRef.current) return;
     const w = widgets.find((x) => x.id === id);
     if (!w) return;
