@@ -15,7 +15,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     unit: 'G',
     defaultMax: 5,
     defaultColor: '#22d3ee',
-    defaultWidgetType: 'gauge',
+    defaultWidgetType: 'friction-circle',
   },
   altitude: {
     key: 'altitude',
@@ -23,7 +23,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     unit: 'FT',
     defaultMax: 300,
     defaultColor: '#c084fc',
-    defaultWidgetType: 'readout',
+    defaultWidgetType: 'sparkline',
   },
   heartRate: {
     key: 'heartRate',
@@ -47,7 +47,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     unit: '°',
     defaultMax: 90,
     defaultColor: '#facc15',
-    defaultWidgetType: 'readout',
+    defaultWidgetType: 'orientation',
   },
   yaw: {
     key: 'yaw',
@@ -87,7 +87,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     unit: '°',
     defaultMax: 360,
     defaultColor: '#60a5fa',
-    defaultWidgetType: 'readout',
+    defaultWidgetType: 'compass-rose',
   },
   lateralG: {
     key: 'lateralG',
