@@ -317,28 +317,56 @@ export function WidgetRow({ widget: w, layoutMode, index, total }: WidgetRowProp
             </div>
           </div>
 
-          {/* Transparency Slider — hidden for sparkline since it uses canvas backplate */}
+          {/* Backplate Opacity Slider — hidden for sparkline since it uses canvas backplate */}
           {w.type !== 'sparkline' && (
-          <div className="space-y-1">
-            <div className="flex justify-between text-[10px] text-white/55">
-              <span>Backplate Opacity</span>
-              <span className="font-mono font-bold">{Math.round((w.opacity ?? 0.88) * 100)}%</span>
+            <div className="space-y-1.5" data-nodrag>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-white/55 font-semibold uppercase tracking-wider">
+                  Background Opacity
+                </span>
+                <span className="text-[10px] font-mono font-bold text-white/70 tabular-nums">
+                  {Math.round((w.opacity ?? 0.88) * 100)}%
+                </span>
+              </div>
+              {/* Checkerboard behind the swatch so transparency is visible */}
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-5 h-5 rounded border border-white/20 shrink-0"
+                  style={{
+                    backgroundImage: 'linear-gradient(45deg, #555 25%, transparent 25%), linear-gradient(-45deg, #555 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #555 75%), linear-gradient(-45deg, transparent 75%, #555 75%)',
+                    backgroundSize: '6px 6px',
+                    backgroundPosition: '0 0, 0 3px, 3px -3px, -3px 0px',
+                  }}
+                >
+                  <div
+                    className="w-full h-full rounded"
+                    style={{ background: w.bgColor ?? '#0a0a14', opacity: w.opacity ?? 0.88 }}
+                  />
+                </div>
+                {/* Wrap in data-nodrag + stopPropagation so dragging the slider
+                    doesn't trigger the HUDConfigPanel drag-to-reorder handler */}
+                <div
+                  className="flex-1"
+                  data-nodrag
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                >
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="2"
+                    className="w-full accent-[var(--t-primary)] h-1.5 rounded-lg cursor-pointer bg-white/10"
+                    value={Math.round((w.opacity ?? 0.88) * 100)}
+                    onChange={(e) => updateWidget(w.id, { opacity: Number(e.target.value) / 100 })}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-between text-[9px] text-white/25 px-0.5">
+                <span>Transparent</span>
+                <span>Opaque</span>
+              </div>
             </div>
-            <div className="flex items-center gap-3">
-              <input
-                type="range"
-                min="0"
-                max="100"
-                step="2"
-                className="w-full accent-[var(--t-primary)] h-1 rounded-lg cursor-pointer bg-white/10"
-                value={Math.round((w.opacity ?? 0.88) * 100)}
-                onChange={(e) => updateWidget(w.id, { opacity: Number(e.target.value) / 100 })}
-              />
-              <span className="text-[9px] text-white/40 font-mono w-8 text-right">
-                {(w.opacity ?? 0.88).toFixed(2)}
-              </span>
-            </div>
-          </div>
           )}
         </div>
       )}
@@ -375,7 +403,12 @@ export function WidgetRow({ widget: w, layoutMode, index, total }: WidgetRowProp
       {w.type === 'sparkline' && (
         <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5 space-y-1">
           <span className="text-[10px] text-white/50 uppercase">Sparkline Window</span>
-          <div className="flex items-center gap-3">
+          <div
+            className="flex items-center gap-3"
+            data-nodrag
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
             <input
               type="range"
               min="2"
