@@ -90,13 +90,34 @@ export function TelemetryTimeline() {
 
   useEffect(() => {
     if (!containerRef.current) return;
+    let lastRan = 0;
+    let timeoutId: NodeJS.Timeout;
+    
+    const updateHeight = (height: number) => {
+      setChartHeightPx(height);
+    };
+
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setChartHeightPx(entry.contentRect.height);
+        const height = entry.contentRect.height;
+        const now = Date.now();
+        if (now - lastRan >= 100) {
+          updateHeight(height);
+          lastRan = now;
+        } else {
+          clearTimeout(timeoutId);
+          timeoutId = setTimeout(() => {
+            updateHeight(height);
+            lastRan = Date.now();
+          }, 100);
+        }
       }
     });
     observer.observe(containerRef.current);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      clearTimeout(timeoutId);
+    };
   }, []);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -376,7 +397,7 @@ export function TelemetryTimeline() {
       <div className="w-44 shrink-0 relative flex flex-col min-h-0 h-full">
         {scrollState.isScrollable && !scrollState.isAtTop && (
           <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-[var(--t-bg)] to-transparent pointer-events-none flex items-start justify-center pt-0.5 z-10">
-            <span className="text-[8px] uppercase tracking-widest text-white/50 font-bold">▲</span>
+            <span className="text-[8px] uppercase tracking-widest text-white/50 font-bold">▲ Scroll</span>
           </div>
         )}
         
