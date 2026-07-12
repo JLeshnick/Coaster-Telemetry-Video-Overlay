@@ -3,7 +3,11 @@ import { Label } from '@/components/ui/label';
 import { METRICS } from '@/lib/constants';
 import type { MetricKey } from '@/lib/types';
 
-const CHART_METRICS: MetricKey[] = ['speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'dbfs'];
+const CHART_METRICS: MetricKey[] = [
+  'speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'dbfs',
+  'roll', 'pitch', 'yaw', 'heading',
+  'lateralG', 'longitudinalG', 'verticalG', 'angularVelocity'
+];
 
 interface Props {
   visible: Set<MetricKey>;
@@ -12,7 +16,7 @@ interface Props {
 
 export function MetricSelector({ visible, onChange }: Props) {
   return (
-    <div className="grid grid-cols-2 gap-x-2 gap-y-3 px-1">
+    <div className="grid grid-cols-2 gap-x-1.5 gap-y-3 pr-1 overflow-x-hidden">
       {CHART_METRICS.map((key) => {
         const def = METRICS[key];
         return (

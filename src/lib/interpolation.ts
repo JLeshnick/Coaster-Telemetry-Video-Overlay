@@ -214,8 +214,9 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
     const f = timeline[i];
     chartData.push({
       t: f.t, speed: f.speed, gForce: f.gForce, altitude: f.altitude,
-      heartRate: f.heartRate, roll: f.roll, pitch: f.pitch,
-      leanAngle: f.leanAngle, dbfs: f.dbfs,
+      heartRate: f.heartRate, roll: f.roll, pitch: f.pitch, yaw: f.yaw,
+      leanAngle: f.leanAngle, dbfs: f.dbfs, heading: f.heading,
+      angularVelocity: f.angularVelocity,
       lateralG: f.lateralG, longitudinalG: f.longitudinalG, verticalG: f.verticalG,
     });
   }

@@ -13,7 +13,9 @@ export async function saveActiveProject(): Promise<boolean> {
   const detectedFilePaths = pStore.detectedFiles.map(d => ({
     sensor: d.sensor,
     path: (d.file as any).path || '',
-    name: d.file.name
+    name: d.file.name,
+    size: d.file.size,
+    rowCount: d.rowCount
   }));
 
   const telemetryStore = useTelemetryStore.getState();

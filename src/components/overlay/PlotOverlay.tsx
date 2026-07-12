@@ -37,8 +37,11 @@ export function PlotOverlay({ canvasW, canvasH, metricsToDraw = ['speed', 'gForc
       const telemetryTime = Math.max(0, activeTime - syncOffset);
       
       const videoDuration = video?.duration && !isNaN(video.duration) ? video.duration : duration;
-      const tStart = Math.max(0, -syncOffset);
-      const tEnd = Math.min(duration, videoDuration - syncOffset);
+      const { trimStart, trimEnd } = usePlaybackStore.getState();
+      const limitEnd = trimEnd || videoDuration;
+      
+      const tStart = Math.max(0, trimStart - syncOffset);
+      const tEnd = Math.min(duration, limitEnd - syncOffset);
       const tRange = Math.max(0.1, tEnd - tStart);
 
       ctx.clearRect(0, 0, canvasW, canvasH);

@@ -217,14 +217,17 @@ export function UploadPanel() {
     setError(null);
 
     try {
-      // Get video duration first
-      const videoUrl = URL.createObjectURL(videoFile);
-      const videoDuration = await new Promise<number>((resolve) => {
-        const v = document.createElement('video');
-        v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-        v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
-        v.src = videoUrl;
-      });
+      // Get video duration first - use pre-probed metadata duration if available to avoid H.265/HEVC rendering failures in Electron
+      let videoDuration = useProjectStore.getState().videoMetadata?.duration;
+      if (!videoDuration || isNaN(videoDuration)) {
+        const videoUrl = URL.createObjectURL(videoFile);
+        videoDuration = await new Promise<number>((resolve) => {
+          const v = document.createElement('video');
+          v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
+          v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
+          v.src = videoUrl;
+        });
+      }
 
       // A freshly loaded video is unrelated to any prior project, so clear any
       // stale alignment (sync offset / trim) inherited from the persisted slice.
@@ -239,6 +242,8 @@ export function UploadPanel() {
         (progress) => setProcessing(true, progress),
       );
 
+      const updatedFiles = detectedFiles.map(f => ({ ...f, rowCount: data.sensorCoverage[f.sensor] || 0 }));
+      setDetectedFiles(updatedFiles);
       setTelemetryData(data);
       
       // Prefetch ffmpeg.wasm binaries in background for export speedups
@@ -257,10 +262,12 @@ export function UploadPanel() {
       const videoHandleToSave = pStore.videoHandle;
       const dataDirHandleToSave = pStore.dataDirHandle;
       
-      const detectedFilePaths = detectedFiles.map(d => ({
+      const detectedFilePaths = updatedFiles.map(d => ({
         sensor: d.sensor,
         path: (d.file as any).path || '',
-        name: d.file.name
+        name: d.file.name,
+        size: d.file.size,
+        rowCount: d.rowCount
       }));
 
       const id = generateId();
@@ -311,7 +318,7 @@ export function UploadPanel() {
       setError(err instanceof Error ? err.message : 'Processing failed');
       setProcessing(false, 0);
     }
-  }, [videoFile, detectedFiles, projectName, setProcessing, setError, setTelemetryData, setStep, setPlaybackDuration]);
+  }, [videoFile, detectedFiles, projectName, setProcessing, setError, setTelemetryData, setStep, setPlaybackDuration, setDetectedFiles]);
 
   const canProcess = videoFile && detectedFiles.length > 0 && !isProcessing && projectName.trim().length > 0;
 
