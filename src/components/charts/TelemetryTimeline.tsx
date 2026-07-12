@@ -122,8 +122,6 @@ export function TelemetryTimeline() {
   }, []);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  // The outer wrapper whose height we measure to constrain the scroll area
-  const controlsWrapperRef = useRef<HTMLDivElement>(null);
   const [scrollState, setScrollState] = useState({
     isScrollable: false,
     isAtTop: true,
@@ -131,27 +129,31 @@ export function TelemetryTimeline() {
   });
 
   const checkScroll = useCallback(() => {
-    const t = scrollRef.current;
-    if (!t) return;
-    const isScrollable = t.scrollHeight > t.clientHeight + 2;
+    const el = scrollRef.current;
+    if (!el) return;
+    const isScrollable = el.scrollHeight > el.clientHeight + 2;
     setScrollState({
       isScrollable,
-      isAtTop: t.scrollTop <= 2,
-      isAtBottom: t.scrollHeight - t.scrollTop - t.clientHeight < 2,
+      isAtTop: el.scrollTop <= 2,
+      isAtBottom: el.scrollHeight - el.scrollTop - el.clientHeight < 2,
     });
   }, []);
 
+  // Re-check on scroll
   const handleScroll = useCallback(() => {
     checkScroll();
   }, [checkScroll]);
 
   // Re-check whenever visible metrics change (content height changes)
   useEffect(() => {
-    const id = requestAnimationFrame(() => checkScroll());
+    // Double-rAF to ensure DOM has fully reflowed before measuring
+    const id = requestAnimationFrame(() => {
+      requestAnimationFrame(() => checkScroll());
+    });
     return () => cancelAnimationFrame(id);
   }, [visibleChartMetrics, checkScroll]);
 
-  // Observe the scroll container itself for size changes
+  // Observe the scroll container for size changes (panel resize, etc.)
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -159,18 +161,8 @@ export function TelemetryTimeline() {
       requestAnimationFrame(() => checkScroll());
     });
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [checkScroll]);
-
-  // Observe the outer controls wrapper — when the panel is resized vertically
-  // the wrapper's clientHeight changes, which constrains the scroll container.
-  useEffect(() => {
-    const el = controlsWrapperRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => {
-      requestAnimationFrame(() => checkScroll());
-    });
-    observer.observe(el);
+    // Initial check after mount
+    requestAnimationFrame(() => checkScroll());
     return () => observer.disconnect();
   }, [checkScroll]);
 
@@ -276,6 +268,9 @@ export function TelemetryTimeline() {
   const trimStartPct = getPct(Math.max(0, trimStart - syncOffset));
   const limitEnd = trimEnd || duration;
   const trimEndPct = getPct(Math.max(0, limitEnd - syncOffset));
+
+  const showTopFade = scrollState.isScrollable && !scrollState.isAtTop;
+  const showBottomFade = scrollState.isScrollable && !scrollState.isAtBottom;
 
   return (
     <div className="flex flex-row gap-4 h-full select-none pt-6 pl-2">
@@ -448,22 +443,24 @@ export function TelemetryTimeline() {
         </div>
       </div>
       
-      {/* Controls Column — outer wrapper is the height reference; inner div scrolls */}
-      <div
-        ref={controlsWrapperRef}
-        className="w-44 shrink-0 relative flex flex-col min-h-0 h-full overflow-hidden"
-      >
-        {/* Top fade — only shown when not at the top */}
-        {scrollState.isScrollable && !scrollState.isAtTop && (
-          <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-[var(--t-bg)] to-transparent pointer-events-none flex items-start justify-center pt-0.5 z-10">
-            <span className="text-[8px] uppercase tracking-widest text-white/50 font-bold">▲ Scroll</span>
-          </div>
-        )}
+      {/* Controls Column */}
+      <div className="w-44 shrink-0 flex flex-col min-h-0 h-full relative">
 
-        {/* Scrollable content — absolutely fills the wrapper so overflow is measurable */}
+        {/* Top fade — always in DOM, toggled via opacity so layout never shifts */}
+        <div
+          className="absolute top-0 left-0 right-0 h-8 pointer-events-none z-10 transition-opacity duration-150"
+          style={{
+            opacity: showTopFade ? 1 : 0,
+            background: 'linear-gradient(to bottom, var(--t-bg) 0%, transparent 100%)',
+          }}
+        >
+          <span className="block text-center text-[8px] uppercase tracking-widest text-white/50 font-bold pt-0.5">▲</span>
+        </div>
+
+        {/* Scrollable content — flex-1 + min-h-0 so it's constrained by the parent's h-full */}
         <div
           ref={scrollRef}
-          className="absolute inset-0 overflow-y-auto scrollbar-none flex flex-col gap-3 pb-4"
+          className="flex-1 min-h-0 overflow-y-auto scrollbar-none flex flex-col gap-3 pb-4"
           onScroll={handleScroll}
         >
           <div className="flex items-center gap-1.5 px-0.5 pb-2.5 border-b border-[var(--t-border)]">
@@ -483,12 +480,17 @@ export function TelemetryTimeline() {
           <MetricSelector visible={visibleChartMetrics} onChange={toggleMetric} />
         </div>
 
-        {/* Bottom fade — only shown when not at the bottom */}
-        {scrollState.isScrollable && !scrollState.isAtBottom && (
-          <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-[var(--t-bg)] to-transparent pointer-events-none flex items-end justify-center pb-0.5 z-10">
-            <span className="text-[8px] uppercase tracking-widest text-white/50 animate-pulse font-bold">▼ Scroll</span>
-          </div>
-        )}
+        {/* Bottom fade — always in DOM, toggled via opacity */}
+        <div
+          className="absolute bottom-0 left-0 right-0 h-10 pointer-events-none z-10 transition-opacity duration-150"
+          style={{
+            opacity: showBottomFade ? 1 : 0,
+            background: 'linear-gradient(to top, var(--t-bg) 0%, transparent 100%)',
+          }}
+        >
+          <span className="block text-center text-[8px] uppercase tracking-widest text-white/50 font-bold animate-pulse" style={{ marginTop: 'auto', paddingTop: '1.5rem' }}>▼</span>
+        </div>
+
       </div>
     </div>
   );
