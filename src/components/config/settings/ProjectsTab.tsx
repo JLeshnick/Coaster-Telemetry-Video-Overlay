@@ -222,7 +222,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
   return (
     <div className="flex-1 min-h-0 flex overflow-hidden">
       {/* LEFT: Project List */}
-      <div className="w-80 shrink-0 border-r border-[var(--t-border)] flex flex-col p-4 gap-3 bg-[var(--t-bg-alt)]">
+      <div className="w-[350px] shrink-0 border-r border-[var(--t-border)] flex flex-col p-4 gap-3 bg-[var(--t-bg-alt)]">
         <div className="flex justify-between items-center shrink-0">
           <h3 className="text-[10px] font-bold text-[var(--t-text-muted)] uppercase tracking-widest">Projects</h3>
           <span className="text-[10px] text-[var(--t-text-muted)]/50 font-mono">{projects.length} saved</span>
@@ -345,6 +345,133 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                 </div>
               </div>
             )}
+
+            {/* Telemetry Chart Preview */}
+            <div className="flex flex-col border border-[var(--t-border)] rounded-xl bg-[var(--t-panel)] overflow-hidden hover:shadow-lg transition-shadow shrink-0" style={{ height: '360px', minHeight: '320px' }}>
+              <div className="flex items-start justify-between gap-3 p-3.5 border-b border-[var(--t-border)] shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold text-[var(--t-text-muted)] uppercase tracking-widest">Telemetry Traces</span>
+                  {availableChartMetrics.length > 0 && (
+                    <span className="text-[9px] text-[var(--t-text-muted)]/50 font-mono font-normal">
+                      {visiblePreviewMetrics.size}/{availableChartMetrics.length} visible
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0 font-normal">
+                  <button
+                    onClick={() => setMetricGroupExpanded(!metricGroupExpanded)}
+                    className="flex items-center gap-1 text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] transition-colors"
+                  >
+                    {metricGroupExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                    {metricGroupExpanded ? 'Collapse' : 'Expand'} traces
+                  </button>
+                  {availableChartMetrics.length > 0 && (
+                    <button
+                      onClick={toggleAllMetrics}
+                      className="flex items-center gap-1 px-2 py-1 rounded text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-panel)] transition-all border border-[var(--t-border)] hover:border-[var(--t-text-muted)]/30"
+                    >
+                      {visiblePreviewMetrics.size === availableChartMetrics.length ? (
+                        <><EyeOff className="w-3 h-3" /> Reset</>
+                      ) : (
+                        <><Eye className="w-3 h-3" /> All</>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {metricGroupExpanded && (
+                <div className="flex flex-wrap gap-1.5 px-3.5 py-2.5 border-b border-[var(--t-border)] shrink-0 bg-[var(--t-bg-alt)] justify-start font-normal">
+                  {availableChartMetrics.map((key) => {
+                    const def = METRICS[key];
+                    const maxVal = maxValues[key];
+                    if (!def) return null;
+                    const active = visiblePreviewMetrics.has(key);
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => togglePreviewMetric(key)}
+                        className={cn(
+                          'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-all',
+                          active
+                            ? 'bg-[var(--t-primary)]/10 text-[var(--t-text)]'
+                            : 'bg-transparent text-[var(--t-text-muted)] border-[var(--t-border)] hover:border-[var(--t-text-muted)]/40 hover:text-[var(--t-text)]'
+                        )}
+                        style={active ? { borderColor: def.defaultColor, backgroundColor: `${def.defaultColor}18` } : {}}
+                        title={maxVal !== undefined ? `Peak: ${maxVal.toFixed(2)} ${def.unit}` : undefined}
+                      >
+                        <span 
+                          className="w-1.5 h-1.5 rounded-full shrink-0" 
+                          style={{ backgroundColor: active ? def.defaultColor : 'rgba(150,150,150,0.3)' }}
+                        />
+                        {def.label}
+                        {maxVal !== undefined && (
+                          <span className={cn('text-[9px]', active ? 'opacity-60' : 'opacity-40')}>
+                            {maxVal.toFixed(1)}{def.unit}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {availableChartMetrics.length === 0 && chartData.length > 0 && (
+                    <span className="text-xxs text-[var(--t-text-muted)] px-2 font-normal">No chartable traces in this project.</span>
+                  )}
+                </div>
+              )}
+
+              <div className="flex-1 min-h-0 cursor-crosshair p-2 font-normal">
+                {chartData.length > 0 && visiblePreviewMetrics.size > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart
+                      data={chartData}
+                      margin={{ top: 8, right: 12, bottom: 4, left: -20 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(150,150,150,0.05)" />
+                      <XAxis
+                        dataKey="t"
+                        tick={{ fill: 'var(--t-text-muted)', fontSize: 9 }}
+                        tickLine={false}
+                        axisLine={{ stroke: 'var(--t-border)' }}
+                        tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
+                      />
+                      <YAxis
+                        tick={{ fill: 'var(--t-text-muted)', fontSize: 9 }}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <RechartsTooltip
+                        content={<CustomPreviewTooltip />}
+                        isAnimationActive={false}
+                      />
+                      {Array.from(visiblePreviewMetrics).map((key) => {
+                        const def = METRICS[key];
+                        if (!def) return null;
+                        return (
+                          <Line
+                            key={key}
+                            type="monotone"
+                            dataKey={key}
+                            name={def.label}
+                            stroke={def.defaultColor}
+                            strokeWidth={1.5}
+                            dot={false}
+                            isAnimationActive={false}
+                          />
+                        );
+                      })}
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                ) : chartData.length > 0 ? (
+                  <div className="h-full flex items-center justify-center text-[var(--t-text-muted)] text-xs">
+                    Enable one or more telemetry traces above to view the plot.
+                  </div>
+                ) : (
+                  <div className="h-full flex items-center justify-center text-[var(--t-text-muted)] text-xs">
+                    No telemetry timeline data saved in this project file.
+                  </div>
+                )}
+              </div>
+            </div>
 
             {/* Metadata Stat Cards */}
             <div className="grid grid-cols-3 gap-2.5 shrink-0">
@@ -581,133 +708,6 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                 </div>
               </div>
             )}
-
-            {/* Telemetry Chart Preview */}
-            <div className="flex flex-col border border-[var(--t-border)] rounded-xl bg-[var(--t-panel)] overflow-hidden hover:shadow-lg transition-shadow" style={{ height: '480px', minHeight: '420px' }}>
-              <div className="flex items-start justify-between gap-3 p-3.5 border-b border-[var(--t-border)] shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-[var(--t-text-muted)] uppercase tracking-widest">Telemetry Traces</span>
-                  {availableChartMetrics.length > 0 && (
-                    <span className="text-[9px] text-[var(--t-text-muted)]/50 font-mono font-normal">
-                      {visiblePreviewMetrics.size}/{availableChartMetrics.length} visible
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 shrink-0 font-normal">
-                  <button
-                    onClick={() => setMetricGroupExpanded(!metricGroupExpanded)}
-                    className="flex items-center gap-1 text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] transition-colors"
-                  >
-                    {metricGroupExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                    {metricGroupExpanded ? 'Collapse' : 'Expand'} traces
-                  </button>
-                  {availableChartMetrics.length > 0 && (
-                    <button
-                      onClick={toggleAllMetrics}
-                      className="flex items-center gap-1 px-2 py-1 rounded text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-panel)] transition-all border border-[var(--t-border)] hover:border-[var(--t-text-muted)]/30"
-                    >
-                      {visiblePreviewMetrics.size === availableChartMetrics.length ? (
-                        <><EyeOff className="w-3 h-3" /> Reset</>
-                      ) : (
-                        <><Eye className="w-3 h-3" /> All</>
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {metricGroupExpanded && (
-                <div className="flex flex-wrap gap-1.5 px-3.5 py-2.5 border-b border-[var(--t-border)] shrink-0 bg-[var(--t-bg-alt)] justify-start font-normal">
-                  {availableChartMetrics.map((key) => {
-                    const def = METRICS[key];
-                    const maxVal = maxValues[key];
-                    if (!def) return null;
-                    const active = visiblePreviewMetrics.has(key);
-                    return (
-                      <button
-                        key={key}
-                        onClick={() => togglePreviewMetric(key)}
-                        className={cn(
-                          'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-all',
-                          active
-                            ? 'bg-[var(--t-primary)]/10 text-[var(--t-text)]'
-                            : 'bg-transparent text-[var(--t-text-muted)] border-[var(--t-border)] hover:border-[var(--t-text-muted)]/40 hover:text-[var(--t-text)]'
-                        )}
-                        style={active ? { borderColor: def.defaultColor, backgroundColor: `${def.defaultColor}18` } : {}}
-                        title={maxVal !== undefined ? `Peak: ${maxVal.toFixed(2)} ${def.unit}` : undefined}
-                      >
-                        <span 
-                          className="w-1.5 h-1.5 rounded-full shrink-0" 
-                          style={{ backgroundColor: active ? def.defaultColor : 'rgba(150,150,150,0.3)' }}
-                        />
-                        {def.label}
-                        {maxVal !== undefined && (
-                          <span className={cn('text-[9px]', active ? 'opacity-60' : 'opacity-40')}>
-                            {maxVal.toFixed(1)}{def.unit}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                  {availableChartMetrics.length === 0 && chartData.length > 0 && (
-                    <span className="text-xxs text-[var(--t-text-muted)] px-2 font-normal">No chartable traces in this project.</span>
-                  )}
-                </div>
-              )}
-
-              <div className="flex-1 min-h-0 cursor-crosshair p-2 font-normal">
-                {chartData.length > 0 && visiblePreviewMetrics.size > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart
-                      data={chartData}
-                      margin={{ top: 8, right: 12, bottom: 4, left: -20 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(150,150,150,0.05)" />
-                      <XAxis
-                        dataKey="t"
-                        tick={{ fill: 'var(--t-text-muted)', fontSize: 9 }}
-                        tickLine={false}
-                        axisLine={{ stroke: 'var(--t-border)' }}
-                        tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
-                      />
-                      <YAxis
-                        tick={{ fill: 'var(--t-text-muted)', fontSize: 9 }}
-                        tickLine={false}
-                        axisLine={false}
-                      />
-                      <RechartsTooltip
-                        content={<CustomPreviewTooltip />}
-                        isAnimationActive={false}
-                      />
-                      {Array.from(visiblePreviewMetrics).map((key) => {
-                        const def = METRICS[key];
-                        if (!def) return null;
-                        return (
-                          <Line
-                            key={key}
-                            type="monotone"
-                            dataKey={key}
-                            name={def.label}
-                            stroke={def.defaultColor}
-                            strokeWidth={1.5}
-                            dot={false}
-                            isAnimationActive={false}
-                          />
-                        );
-                      })}
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                ) : chartData.length > 0 ? (
-                  <div className="h-full flex items-center justify-center text-[var(--t-text-muted)] text-xs">
-                    Enable one or more telemetry traces above to view the plot.
-                  </div>
-                ) : (
-                  <div className="h-full flex items-center justify-center text-[var(--t-text-muted)] text-xs">
-                    No telemetry timeline data saved in this project file.
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center text-[var(--t-text-muted)] p-6">

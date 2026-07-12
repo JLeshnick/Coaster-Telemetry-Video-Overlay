@@ -369,6 +369,30 @@ export function WidgetRow({ widget: w, layoutMode, index, total }: WidgetRowProp
         </div>
       )}
 
+      {/* Sparkline window configuration controls */}
+      {w.type === 'sparkline' && (
+        <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5 space-y-1">
+          <span className="text-[10px] text-white/50 uppercase">Sparkline Window</span>
+          <div className="flex items-center gap-3">
+            <input
+              type="range"
+              min="2"
+              max="60"
+              step="1"
+              className="w-full accent-[var(--t-primary)] h-1 rounded-lg cursor-pointer bg-white/10"
+              value={w.sparklineWindowS ?? 10}
+              onChange={(e) => updateWidget(w.id, { sparklineWindowS: Number(e.target.value) })}
+            />
+            <span className="text-[10px] text-white/70 font-mono w-10 text-right shrink-0">
+              {w.sparklineWindowS ?? 10}s
+            </span>
+          </div>
+          <span className="text-[9px] text-white/30 leading-normal">
+            Control the duration of history data displayed in the sparkline trace.
+          </span>
+        </div>
+      )}
+
       {/* Label card text controls */}
       {w.type === 'label-card' && (
         <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5">
