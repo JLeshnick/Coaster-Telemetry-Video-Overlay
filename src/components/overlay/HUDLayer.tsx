@@ -172,7 +172,7 @@ export function HUDLayer({ videoRef }: Props) {
       } else if (w.type === 'friction-circle') {
         child = <FrictionCircle latG={frame?.lateralG ?? null} lonG={frame?.longitudinalG ?? null} size={w.size} maxG={resolvedMax || 2.0} valueAnimation={valueAnimation} />;
       } else if (w.type === 'speed-bar') {
-        child = <SpeedBar value={value} max={resolvedMax} label={def?.label} unit={def?.unit} color={w.color} valueAnimation={valueAnimation} precision={precision} />;
+        child = <SpeedBar value={value} max={resolvedMax} label={def?.label} unit={def?.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} />;
       } else if (w.type === 'label-card') {
         child = <LabelCard text={w.labelText ?? def?.label ?? 'Label'} subtext={w.labelSubtext} color={w.color} size={w.size} fontColor={w.fontColor} bgColor={w.bgColor} opacity={w.opacity} />;
       } else if (w.type === 'timestamp-card') {
