@@ -145,17 +145,22 @@ export function TelemetryTimeline() {
   }, [checkScroll]);
 
   useEffect(() => {
-    checkScroll();
+    // Use rAF to ensure the browser has painted and laid out the content
+    // before measuring scrollHeight vs clientHeight
+    const id = requestAnimationFrame(() => checkScroll());
+    return () => cancelAnimationFrame(id);
   }, [chartHeightPx, visibleChartMetrics, checkScroll]);
 
-  // Also re-check scroll state whenever the controls column changes height
-  // (e.g. when MetricSelector content grows / shrinks)
+  // Watch for DOM content changes inside the scroll container (e.g. MetricSelector
+  // adding/removing buttons) and re-check scroll state after each paint.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => checkScroll());
-    ro.observe(el);
-    return () => ro.disconnect();
+    const mo = new MutationObserver(() => {
+      requestAnimationFrame(() => checkScroll());
+    });
+    mo.observe(el, { childList: true, subtree: true });
+    return () => mo.disconnect();
   }, [checkScroll]);
 
   const tickCount = Math.max(3, Math.min(10, Math.floor(chartHeightPx / 40)));

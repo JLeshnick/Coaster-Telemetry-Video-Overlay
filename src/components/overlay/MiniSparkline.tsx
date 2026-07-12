@@ -57,7 +57,25 @@ export function MiniSparkline({ data, color, label, unit, currentValue, precisio
 
       ctx.stroke();
 
-      // Draw the playhead indicator dot
+      // Helper: draw a high-visibility playhead marker (colored ring + white core)
+      const drawPlayheadDot = (dotX: number, dotY: number) => {
+        // Outer colored glow
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 10 * dpr;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(dotX, dotY, 5.5 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+
+        // White inner core — stands out against any sparkline color
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(dotX, dotY, 2.5 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      // Draw the playhead indicator
       if (centered) {
         // In centered mode the current frame is at the midpoint
         const midIdx = Math.floor(data.length / 2);
@@ -66,9 +84,9 @@ export function MiniSparkline({ data, color, label, unit, currentValue, precisio
           const dotX = (midIdx / Math.max(data.length - 1, 1)) * width;
           const dotY = height - ((midVal - min) / range) * (height * 0.8) - height * 0.1;
 
-          // Vertical guide line
+          // Dashed vertical guide line (subtle, below the main line visually)
           ctx.shadowBlur = 0;
-          ctx.strokeStyle = `${color}60`;
+          ctx.strokeStyle = `rgba(255,255,255,0.25)`;
           ctx.lineWidth = 1 * dpr;
           ctx.setLineDash([3 * dpr, 3 * dpr]);
           ctx.beginPath();
@@ -77,13 +95,7 @@ export function MiniSparkline({ data, color, label, unit, currentValue, precisio
           ctx.stroke();
           ctx.setLineDash([]);
 
-          // Glow dot
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 8 * dpr;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(dotX, dotY, 4 * dpr, 0, Math.PI * 2);
-          ctx.fill();
+          drawPlayheadDot(dotX, dotY);
         }
       } else {
         // Edge-playhead mode: dot at the rightmost valid data point
@@ -94,12 +106,7 @@ export function MiniSparkline({ data, color, label, unit, currentValue, precisio
           lastValidY = height - ((v - min) / range) * (height * 0.8) - height * 0.1;
         });
         if (lastValidX >= 0) {
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 8 * dpr;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(lastValidX, lastValidY, 3 * dpr, 0, Math.PI * 2);
-          ctx.fill();
+          drawPlayheadDot(lastValidX, lastValidY);
         }
       }
     };

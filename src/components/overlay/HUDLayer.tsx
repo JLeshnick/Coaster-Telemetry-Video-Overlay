@@ -237,6 +237,7 @@ export function HUDLayer({ videoRef }: Props) {
               // Expose scale vars so child .unskew elements can counter the non-uniform scale
               ['--scale-x' as string]: customScaleX,
               ['--scale-y' as string]: customScaleY,
+              ['--scale-uniform' as string]: Math.sqrt(customScaleX * customScaleY),
             }}
             onPointerDown={(e) => {
               e.preventDefault();
