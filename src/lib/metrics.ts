@@ -1,6 +1,8 @@
 import type { RawRow } from './types';
 import { getRowNumber } from './row-utils';
 import { latLonToXY, METERS_TO_FEET, MPS_TO_MPH } from './geo-utils';
+import { quatNormalize, quatMultiply, quatConjugate, quatToEuler } from './quaternion';
+import type { Quat } from './quaternion';
 
 const G = 9.81;
 
@@ -100,14 +102,86 @@ export function processGyroscope(rows: RawRow[]): GyroPoint[] {
   });
 }
 
+
+
+function findMountingQuaternion(rows: RawRow[]): Quat | null {
+  const windowTime = 2.0;
+  let bestQ: Quat | null = null;
+  let minVar = Infinity;
+  if (!rows.length || typeof rows[0].qw !== 'number') return null;
+  
+  const endT = rows[rows.length - 1].seconds_elapsed;
+  for (let i = 0; i < rows.length; i++) {
+     const tStart = rows[i].seconds_elapsed;
+     // Only search first 30s or last 30s to find station rest periods
+     if (tStart > 30 && tStart < endT - 30) {
+       // skip middle of ride
+       continue;
+     }
+
+     let j = i;
+     let sumW = 0, sumX = 0, sumY = 0, sumZ = 0;
+     let count = 0;
+     while (j < rows.length && rows[j].seconds_elapsed - tStart < windowTime) {
+       sumW += rows[j].qw as number;
+       sumX += rows[j].qx as number;
+       sumY += rows[j].qy as number;
+       sumZ += rows[j].qz as number;
+       j++;
+       count++;
+     }
+     
+     if (count < 10) continue;
+     
+     const avgW = sumW / count;
+     const avgX = sumX / count;
+     const avgY = sumY / count;
+     const avgZ = sumZ / count;
+     
+     let variance = 0;
+     for (let k = i; k < j; k++) {
+       variance += Math.pow((rows[k].qw as number) - avgW, 2) +
+                   Math.pow((rows[k].qx as number) - avgX, 2) +
+                   Math.pow((rows[k].qy as number) - avgY, 2) +
+                   Math.pow((rows[k].qz as number) - avgZ, 2);
+     }
+     variance /= count;
+     
+     if (variance < minVar) {
+       minVar = variance;
+       bestQ = { w: avgW, x: avgX, y: avgY, z: avgZ };
+     }
+     i += Math.floor(count / 2); // speed up iteration
+  }
+  return bestQ ? quatNormalize(bestQ) : null;
+}
+
 export function processOrientation(rows: RawRow[]): OrientPoint[] {
   const toDeg = 180 / Math.PI;
-  return rows.map((r) => ({
-    t: r.seconds_elapsed,
-    yaw: getRowNumber(r, 'yaw') * toDeg,
-    roll: getRowNumber(r, 'roll') * toDeg,
-    pitch: getRowNumber(r, 'pitch') * toDeg,
-  }));
+  const qMount = findMountingQuaternion(rows);
+  const qMountInv = qMount ? quatConjugate(qMount) : null;
+
+  return rows.map((r) => {
+    let yaw = getRowNumber(r, 'yaw') * toDeg;
+    let roll = getRowNumber(r, 'roll') * toDeg;
+    let pitch = getRowNumber(r, 'pitch') * toDeg;
+
+    if (qMountInv && typeof r.qw === 'number' && typeof r.qx === 'number' && typeof r.qy === 'number' && typeof r.qz === 'number') {
+      const qPhone = { w: r.qw, x: r.qx, y: r.qy, z: r.qz };
+      const qCoaster = quatMultiply(qPhone, qMountInv);
+      const euler = quatToEuler(qCoaster);
+      yaw = euler.yaw * toDeg;
+      roll = euler.roll * toDeg;
+      pitch = euler.pitch * toDeg;
+    }
+
+    return {
+      t: r.seconds_elapsed,
+      yaw,
+      roll,
+      pitch,
+    };
+  });
 }
 
 export function processGravity(rows: RawRow[]): GravityPoint[] {

@@ -50,6 +50,8 @@ export function FrictionCircle({ latG, lonG, size = 'md', maxG = 2.0, valueAnima
         {/* The dot */}
         {latG !== null && lonG !== null && (
           <motion.circle
+            cx={dotX}
+            cy={dotY}
             animate={{ cx: dotX, cy: dotY }}
             transition={isBouncy ? { type: 'spring', stiffness: 300, damping: 20 } : { type: 'tween', duration: 0.1, ease: 'linear' }}
             r={5}

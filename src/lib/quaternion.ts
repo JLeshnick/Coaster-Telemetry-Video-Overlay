@@ -69,3 +69,25 @@ export function slerp(a: Quat, b: Quat, t: number): Quat {
     z: wa * a.z + wb * bAdj.z,
   };
 }
+
+export function quatToEuler(q: Quat): { roll: number, pitch: number, yaw: number } {
+  // Roll (x-axis rotation)
+  const sinr_cosp = 2 * (q.w * q.x + q.y * q.z);
+  const cosr_cosp = 1 - 2 * (q.x * q.x + q.y * q.y);
+  const roll = Math.atan2(sinr_cosp, cosr_cosp);
+
+  // Pitch (y-axis rotation)
+  const sinp = 2 * (q.w * q.y - q.z * q.x);
+  let pitch;
+  if (Math.abs(sinp) >= 1)
+    pitch = (Math.PI / 2) * Math.sign(sinp); // use 90 degrees if out of range
+  else
+    pitch = Math.asin(sinp);
+
+  // Yaw (z-axis rotation)
+  const siny_cosp = 2 * (q.w * q.z + q.x * q.y);
+  const cosy_cosp = 1 - 2 * (q.y * q.y + q.z * q.z);
+  const yaw = Math.atan2(siny_cosp, cosy_cosp);
+
+  return { roll, pitch, yaw };
+}
