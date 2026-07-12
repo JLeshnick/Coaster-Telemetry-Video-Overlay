@@ -1,4 +1,4 @@
-import { Keyboard, Save, FolderOpen, Plus, Settings, Undo, Redo } from 'lucide-react';
+import { Save, FolderOpen, Plus, Settings, Undo, Redo } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -13,7 +13,6 @@ import { CoasterIcon } from '@/components/icons/CoasterIcon';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export function Header() {
-  const setShowKeyboardHelp = useUIStore((s) => s.setShowKeyboardHelp);
   const setStep = useUIStore((s) => s.setStep);
   const step = useUIStore((s) => s.step);
   const projectName = useProjectStore((s) => s.projectName);
@@ -190,15 +189,6 @@ export function Header() {
           >
             <Settings className="w-3.5 h-3.5" />
             <span className="text-xs hidden sm:inline">Settings</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-white/40 hover:text-white gap-1.5 h-8 px-2"
-            onClick={() => setShowKeyboardHelp(true)}
-          >
-            <Keyboard className="w-3.5 h-3.5" />
-            <span className="text-xs hidden sm:inline">Shortcuts</span>
           </Button>
         </div>
       </header>

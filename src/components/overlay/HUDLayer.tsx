@@ -100,10 +100,10 @@ export function HUDLayer({ videoRef }: Props) {
     return map;
   }, [widgets]);
 
-  const getSparklineData = (metric: MetricKey): Array<number | null> => {
+  const getSparklineData = (metric: MetricKey, windowS?: number): Array<number | null> => {
     if (!timeline.length || !frame) return [];
     const idx = Math.floor(frame.t * TIMELINE_HZ);
-    const windowFrames = SPARKLINE_WINDOW_S * TIMELINE_HZ;
+    const windowFrames = (windowS ?? SPARKLINE_WINDOW_S) * TIMELINE_HZ;
     const start = Math.max(0, idx - windowFrames);
     return timeline
       .slice(start, idx + 1)
@@ -124,7 +124,8 @@ export function HUDLayer({ videoRef }: Props) {
     const precision = w.precision ?? 1;
 
     let child = null;
-    let customScale = 1;
+    let customScaleX = 1;
+    let customScaleY = 1;
 
     const defaultDims = getWidgetDefaultSizes(w.type, w.size);
     const baseW = w.width ?? defaultDims.width;
@@ -146,7 +147,7 @@ export function HUDLayer({ videoRef }: Props) {
       } else if (w.type === 'readout') {
         child = <NumericReadout value={value} label={def?.label} unit={def?.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} fontColor={w.fontColor} bgColor={w.bgColor} opacity={w.opacity} />;
       } else if (w.type === 'sparkline') {
-        child = <MiniSparkline data={getSparklineData(w.metric)} color={w.color} label={def?.label} unit={def?.unit} currentValue={value} precision={precision} />;
+        child = <MiniSparkline data={getSparklineData(w.metric, w.sparklineWindowS)} color={w.color} label={def?.label} unit={def?.unit} currentValue={value} precision={precision} />;
       } else if (w.type === 'orientation') {
         child = <OrientationIndicator roll={frame?.roll ?? null} pitch={frame?.pitch ?? null} size={w.size} />;
       } else if (w.type === 'friction-circle') {
@@ -177,13 +178,15 @@ export function HUDLayer({ videoRef }: Props) {
         child = <RideStatsCard size={w.size} color={w.color} />;
       }
       
-      if (w.width) {
-        // customScale scales the default dims to match the requested 1920-relative width, 
-        // AND then scales it down to the actual display preview size.
-        customScale = (w.width / defaultDims.width) * previewScale;
+      if (w.width && w.height) {
+        customScaleX = (w.width / defaultDims.width) * previewScale;
+        customScaleY = (w.height / defaultDims.height) * previewScale;
+      } else if (w.width) {
+        customScaleX = (w.width / defaultDims.width) * previewScale;
+        customScaleY = customScaleX;
       } else {
-        // Fall back to previewScale so it starts aligned with the display container width.
-        customScale = previewScale;
+        customScaleX = previewScale;
+        customScaleY = previewScale;
       }
     }
 
@@ -210,7 +213,7 @@ export function HUDLayer({ videoRef }: Props) {
             style={{ 
               width: defaultDims.width,
               height: defaultDims.height,
-              transform: `scale(${customScale})`, 
+              transform: `scale(${customScaleX}, ${customScaleY})`, 
               transformOrigin: 'center' 
             }}
             onPointerDown={(e) => {

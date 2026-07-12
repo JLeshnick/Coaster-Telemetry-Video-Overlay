@@ -77,6 +77,7 @@ export interface HUDWidget {
   fontColor?: string;         // custom text/font color
   bgColor?: string;           // custom background color
   opacity?: number;           // custom transparency (0 = fully transparent, 1 = solid background)
+  sparklineWindowS?: number;  // custom history window size in seconds for sparkline traces
 }
 
 // Raw parsed row from a CSV file (before processing)

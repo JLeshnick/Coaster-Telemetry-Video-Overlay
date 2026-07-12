@@ -14,7 +14,7 @@
  */
 
 import { METRICS, TIMELINE_HZ, SPARKLINE_WINDOW_S } from '@/lib/constants';
-import { getAutoMax } from '@/lib/utils';
+import { getAutoMax, getWidgetDefaultSizes } from '@/lib/utils';
 import { formatTimestamp } from '@/lib/format-timestamp';
 import { computeWidgetBox } from '@/lib/hud-geometry';
 import type { TelemetryFrame, MetricKey, ChartPoint, TrackPoint } from '@/lib/types';
@@ -1265,47 +1265,64 @@ export function drawHUD(
       drawPlotOverlay(ctx, chartData, telemetryTime, frame, duration, bx, by, wW, wH, tStart, tEnd, metricsToDraw, backgroundSource, canvasW, canvasH);
     } else if (w.type === 'track-map') {
       drawTrackMapOverlay(ctx, trackPoints, telemetryTime, bx, by, wW, backgroundSource, canvasW, canvasH);
-    } else if (w.type === 'gauge') {
-      drawCircularGauge(ctx, bx, by, wW, wH, value, def.label, def.unit, resolvedMax, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
-    } else if (w.type === 'readout') {
-      drawNumericReadout(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
-    } else if (w.type === 'speed-bar') {
-      drawSpeedBar(ctx, bx, by, wW, wH, value, def.label, def.unit, w.color, resolvedMax, precision, backgroundSource, canvasW, canvasH);
-    } else if (w.type === 'friction-circle') {
-      drawFrictionCircle(ctx, bx, by, wW, frame.lateralG ?? null, frame.longitudinalG ?? null, resolvedMax || 2.0, backgroundSource, canvasW, canvasH);
-    } else if (w.type === 'orientation') {
-      drawOrientationIndicator(ctx, bx, by, wW, frame.roll ?? null, frame.pitch ?? null, backgroundSource, canvasW, canvasH);
-    } else if (w.type === 'sparkline') {
-      const idx          = Math.floor(frame.t * TIMELINE_HZ);
-      const windowFrames = SPARKLINE_WINDOW_S * TIMELINE_HZ;
-      const start        = Math.max(0, idx - windowFrames);
-      const sparkData    = timeline
-        .slice(start, idx + 1)
-        .map(f => (f[w.metric as keyof TelemetryFrame] as number | null) ?? null);
-      drawMiniSparkline(ctx, bx, by, wW, wH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH);
-    } else if (w.type === 'label-card') {
-      drawLabelCard(ctx, bx, by, wW, wH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
-    } else if (w.type === 'timestamp-card') {
-      const projectStore = useProjectStore.getState();
-      const baseDate = projectStore.videoMetadata?.recordDate || null;
-      const activeTime = telemetryTime + syncOffset;
-      const formattedDate = formatTimestamp(
-        baseDate,
-        activeTime,
-        w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS',
-        w.timestampType ?? 'dynamic',
-        w.timestampTimezone ?? 'local'
-      );
-      drawLabelCard(ctx, bx, by, wW, wH, formattedDate, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
-    } else if (w.type === 'timer') {
-      drawRideTimer(ctx, bx, by, wW, wH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
-    } else if (w.type === 'compass-rose') {
-      const headingVal = frame.heading ?? value;
-      drawCompassRose(ctx, bx, by, wW, headingVal, w.color, precision, backgroundSource, canvasW, canvasH);
-    } else if (w.type === 'g-meter-cluster') {
-      drawGMeterCluster(ctx, bx, by, wW, wH, frame.lateralG ?? null, frame.longitudinalG ?? null, frame.verticalG ?? null, resolvedMax, w.color, backgroundSource, canvasW, canvasH);
-    } else if (w.type === 'ride-stats-card') {
-      drawRideStatsCard(ctx, bx, by, wW, wH, timeline, w.color, backgroundSource, canvasW, canvasH);
+    } else {
+      const defaultDims = getWidgetDefaultSizes(w.type, w.size);
+      const dimsW = defaultDims.width * widgetScale;
+      const dimsH = defaultDims.height * widgetScale;
+
+      ctx.save();
+      // Translate to center of widget
+      ctx.translate(bx + wW / 2, by + wH / 2);
+      // Scale context
+      ctx.scale(wW / dimsW, wH / dimsH);
+
+      const obx = -dimsW / 2;
+      const oby = -dimsH / 2;
+
+      if (w.type === 'gauge') {
+        drawCircularGauge(ctx, obx, oby, dimsW, dimsH, value, def.label, def.unit, resolvedMax, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
+      } else if (w.type === 'readout') {
+        drawNumericReadout(ctx, obx, oby, dimsW, dimsH, value, def.label, def.unit, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
+      } else if (w.type === 'speed-bar') {
+        drawSpeedBar(ctx, obx, oby, dimsW, dimsH, value, def.label, def.unit, w.color, resolvedMax, precision, backgroundSource, canvasW, canvasH);
+      } else if (w.type === 'friction-circle') {
+        drawFrictionCircle(ctx, obx, oby, dimsW, frame.lateralG ?? null, frame.longitudinalG ?? null, resolvedMax || 2.0, backgroundSource, canvasW, canvasH);
+      } else if (w.type === 'orientation') {
+        drawOrientationIndicator(ctx, obx, oby, dimsW, frame.roll ?? null, frame.pitch ?? null, backgroundSource, canvasW, canvasH);
+      } else if (w.type === 'sparkline') {
+        const idx          = Math.floor(frame.t * TIMELINE_HZ);
+        const windowFrames = (w.sparklineWindowS ?? SPARKLINE_WINDOW_S) * TIMELINE_HZ;
+        const start        = Math.max(0, idx - windowFrames);
+        const sparkData    = timeline
+          .slice(start, idx + 1)
+          .map(f => (f[w.metric as keyof TelemetryFrame] as number | null) ?? null);
+        drawMiniSparkline(ctx, obx, oby, dimsW, dimsH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH);
+      } else if (w.type === 'label-card') {
+        drawLabelCard(ctx, obx, oby, dimsW, dimsH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
+      } else if (w.type === 'timestamp-card') {
+        const projectStore = useProjectStore.getState();
+        const baseDate = projectStore.videoMetadata?.recordDate || null;
+        const activeTime = telemetryTime + syncOffset;
+        const formattedDate = formatTimestamp(
+          baseDate,
+          activeTime,
+          w.timestampFormat ?? 'MM/DD/YYYY HH:MM:SS',
+          w.timestampType ?? 'dynamic',
+          w.timestampTimezone ?? 'local'
+        );
+        drawLabelCard(ctx, obx, oby, dimsW, dimsH, formattedDate, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
+      } else if (w.type === 'timer') {
+        drawRideTimer(ctx, obx, oby, dimsW, dimsH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
+      } else if (w.type === 'compass-rose') {
+        const headingVal = frame.heading ?? value;
+        drawCompassRose(ctx, obx, oby, dimsW, headingVal, w.color, precision, backgroundSource, canvasW, canvasH);
+      } else if (w.type === 'g-meter-cluster') {
+        drawGMeterCluster(ctx, obx, oby, dimsW, dimsH, frame.lateralG ?? null, frame.longitudinalG ?? null, frame.verticalG ?? null, resolvedMax, w.color, backgroundSource, canvasW, canvasH);
+      } else if (w.type === 'ride-stats-card') {
+        drawRideStatsCard(ctx, obx, oby, dimsW, dimsH, timeline, w.color, backgroundSource, canvasW, canvasH);
+      }
+
+      ctx.restore();
     }
   }
 }
