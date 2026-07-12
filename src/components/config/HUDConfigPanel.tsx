@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -13,14 +13,35 @@ import { WidgetThemePicker } from './WidgetThemePicker';
 
 export function HUDConfigPanel() {
   const {
-    widgets, addWidget, valueAnimation, setValueAnimation, layoutMode, moveWidgetToIndex
+    widgets, addWidget, valueAnimation, setValueAnimation, layoutMode, moveWidgetToIndex, selectedWidgetId
   } = useHUDStore();
   const { smoothWidgets, setSmoothWidgets } = useUIStore();
   const [addMetric, setAddMetric] = useState<MetricKey>('speed');
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  // Track whether the drag was initiated from the grip handle
+  const dragFromGrip = useRef(false);
+
+  // Refs map for each widget row so we can scroll to the selected one
+  const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  // The scrollable container in AppShell wrapping this panel
+  // We walk up to find the nearest scrollable ancestor
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // When selectedWidgetId changes (e.g. user clicked a widget on the canvas),
+  // scroll that row into view inside the sidebar scroll container
+  useEffect(() => {
+    if (!selectedWidgetId) return;
+    const rowEl = rowRefs.current.get(selectedWidgetId);
+    if (!rowEl) return;
+    // Small delay so the row has time to expand its detail panel before we measure
+    const id = setTimeout(() => {
+      rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 80);
+    return () => clearTimeout(id);
+  }, [selectedWidgetId]);
 
   return (
-    <div className="space-y-6">
+    <div ref={panelRef} className="space-y-6">
       {/* Canvas configuration options */}
       <CanvasConfig />
 
@@ -65,10 +86,14 @@ export function HUDConfigPanel() {
             {widgets.map((w, i) => (
               <div
                 key={w.id}
+                ref={(el) => {
+                  if (el) rowRefs.current.set(w.id, el);
+                  else rowRefs.current.delete(w.id);
+                }}
                 draggable
                 onDragStart={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (target.closest('input, button, select, textarea, label, [data-nodrag]')) {
+                  // Only allow drag when initiated from the grip icon
+                  if (!dragFromGrip.current) {
                     e.preventDefault();
                     return;
                   }
@@ -78,11 +103,21 @@ export function HUDConfigPanel() {
                 onDrop={() => {
                   if (dragIndex !== null && dragIndex !== i) moveWidgetToIndex(dragIndex, i);
                   setDragIndex(null);
+                  dragFromGrip.current = false;
                 }}
-                onDragEnd={() => setDragIndex(null)}
+                onDragEnd={() => {
+                  setDragIndex(null);
+                  dragFromGrip.current = false;
+                }}
                 className={dragIndex === i ? 'opacity-50' : ''}
               >
-                <WidgetRow widget={w} layoutMode={layoutMode} index={i} total={widgets.length} />
+                <WidgetRow
+                  widget={w}
+                  layoutMode={layoutMode}
+                  index={i}
+                  total={widgets.length}
+                  onGripMouseDown={() => { dragFromGrip.current = true; }}
+                />
               </div>
             ))}
           </div>
@@ -98,8 +133,8 @@ export function HUDConfigPanel() {
                 <button
                   key={a}
                   className={`flex-1 text-xs py-1.5 rounded-md transition-all border font-semibold capitalize cursor-pointer flex items-center justify-center ${
-                    active 
-                      ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25' 
+                    active
+                      ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
                       : 'bg-transparent text-white/40 border-transparent hover:text-white/70 hover:bg-white/3'
                   }`}
                   onClick={() => setValueAnimation(a)}
@@ -124,8 +159,8 @@ export function HUDConfigPanel() {
                 <button
                   key={String(opt.id)}
                   className={`flex-1 text-xs py-1.5 rounded-md transition-all border font-semibold capitalize cursor-pointer flex items-center justify-center ${
-                    active 
-                      ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25' 
+                    active
+                      ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
                       : 'bg-transparent text-white/40 border-transparent hover:text-white/70 hover:bg-white/3'
                   }`}
                   onClick={() => setSmoothWidgets(opt.id)}
