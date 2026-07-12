@@ -327,7 +327,9 @@ export function TelemetryTimeline() {
           className="absolute top-0 left-0 right-0 h-8 pointer-events-none z-10 transition-opacity duration-200"
           style={{
             opacity: showTopFade ? 1 : 0,
-            background: 'linear-gradient(to bottom, var(--t-bg, rgba(8,10,18,1)) 0%, rgba(8, 10, 18, 0) 75%)',
+            background: 'linear-gradient(to bottom, rgba(10,12,24,0.95) 0%, rgba(10,12,24,0.65) 45%, rgba(10,12,24,0) 100%)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
           }}
         >
           <span className="block text-center text-[8px] uppercase tracking-widest text-white/40 font-bold pt-0.5">▲</span>
@@ -358,7 +360,9 @@ export function TelemetryTimeline() {
           className="absolute bottom-0 left-0 right-0 h-10 pointer-events-none z-10 transition-opacity duration-200"
           style={{
             opacity: showBottomFade ? 1 : 0,
-            background: 'linear-gradient(to top, var(--t-bg, rgba(8,10,18,1)) 0%, rgba(8, 10, 18, 0) 75%)',
+            background: 'linear-gradient(to top, rgba(10,12,24,0.95) 0%, rgba(10,12,24,0.65) 45%, rgba(10,12,24,0) 100%)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
           }}
         >
           <span className="block text-center text-[8px] uppercase tracking-widest text-white/40 font-bold animate-pulse" style={{ paddingTop: '1.6rem' }}>▼</span>

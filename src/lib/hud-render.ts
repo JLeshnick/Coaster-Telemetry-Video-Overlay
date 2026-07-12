@@ -351,7 +351,7 @@ function drawSpeedBar(
   const barH = Math.max(6, 12 * s);
 
   ctx.fillStyle   = 'rgba(0,0,0,0.4)';
-  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.strokeStyle = gridColor;
   ctx.lineWidth   = 1;
   ctx.beginPath();
   ctx.roundRect(barX, barY, barW, barH, barH / 2);
@@ -647,12 +647,19 @@ function drawPlotOverlay(
   metricsToDraw: MetricKey[],
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
   if (chartData.length === 0) return;
 
   const tRange = Math.max(0.1, tEnd - tStart);
-  drawCard(ctx, PX, PY, PW, PH, 12, 'transparent', backgroundSource, canvasW, canvasH);
+  drawCard(ctx, PX, PY, PW, PH, 12, 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
+
+  const gridColor = withAlpha(fontColor, 'rgba(255,255,255,0.05)', 0.08);
+  const legendTextColor = withAlpha(fontColor, 'rgba(255,255,255,0.65)', 0.75);
+  const timestampColor = withAlpha(fontColor, 'rgba(255,255,255,0.7)', 0.75);
 
   ctx.save();
 
@@ -673,6 +680,7 @@ function drawPlotOverlay(
     ctx.textAlign    = 'left';
     ctx.textBaseline = 'middle';
     ctx.beginPath(); ctx.arc(lx + 4, PY + 13, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = legendTextColor;
     ctx.fillText(md.label, lx + 12, PY + 13);
     lx += ctx.measureText(md.label).width + 24;
   });
@@ -722,7 +730,7 @@ function drawPlotOverlay(
 
   // Timestamp
   const phX = PX + ((Math.min(tEnd, Math.max(tStart, telemetryTime)) - tStart) / tRange) * PW;
-  ctx.fillStyle    = 'rgba(255,255,255,0.7)';
+  ctx.fillStyle    = timestampColor;
   ctx.font         = '10px monospace';
   ctx.textAlign    = 'center';
   ctx.textBaseline = 'bottom';
@@ -740,11 +748,16 @@ function drawTrackMapOverlay(
   MX: number, MY: number, MS: number,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
   if (trackPoints.length === 0) return;
 
-  drawCard(ctx, MX, MY, MS, MS, 12, 'transparent', backgroundSource, canvasW, canvasH);
+  drawCard(ctx, MX, MY, MS, MS, 12, 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
+
+  const captionColor = withAlpha(fontColor, 'rgba(255,255,255,0.7)', 0.8);
 
   let minX = Infinity, maxX = -Infinity;
   let minY = Infinity, maxY = -Infinity;
@@ -800,7 +813,7 @@ function drawTrackMapOverlay(
     const cc = gXY(curr.x, curr.y);
     ctx.fillStyle = '#ef4444';
     ctx.beginPath(); ctx.arc(cc.cx, cc.cy, 5.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle    = 'rgba(255,255,255,0.7)';
+    ctx.fillStyle    = captionColor;
     ctx.font         = 'bold 9px sans-serif';
     ctx.textAlign    = 'right';
     ctx.textBaseline = 'top';
@@ -1167,11 +1180,18 @@ function drawRideStatsCard(
   color: string,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
-  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   const scale = wW / 250;
+  const headerColor = withAlpha(fontColor, 'rgba(255,255,255,0.4)', 0.5);
+  const dividerColor = withAlpha(fontColor, 'rgba(255,255,255,0.1)', 0.14);
+  const labelColor = withAlpha(fontColor, 'rgba(255,255,255,0.5)', 0.6);
+  const valueColor = fontColor ?? '#ffffff';
   const padding = 12 * scale;
   
   const stats = getCachedStats(timeline);
@@ -1181,7 +1201,7 @@ function drawRideStatsCard(
   // Header Title
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.fillStyle = headerColor;
   ctx.font = `extrabold ${Math.max(8, 10 * scale)}px sans-serif`;
   ctx.fillText('RIDE SUMMARY', bx + padding, by + padding);
 
@@ -1195,7 +1215,7 @@ function drawRideStatsCard(
   ctx.shadowBlur = 0;
 
   // Horizontal separator line
-  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  ctx.strokeStyle = dividerColor;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(bx + padding, by + padding * 2);
@@ -1209,12 +1229,12 @@ function drawRideStatsCard(
     // Label text
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillStyle = labelColor;
     ctx.font = `500 ${Math.max(7, 9 * scale)}px sans-serif`;
     ctx.fillText(title, cx, by + wH * 0.5);
 
     // Value text
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = valueColor;
     ctx.font = `bold ${Math.max(11, 14 * scale)}px "JetBrains Mono", monospace`;
     ctx.fillText(value, cx, by + wH * 0.76);
   };
@@ -1329,9 +1349,9 @@ export function drawHUD(
       const tStart        = Math.max(0, -syncOffset);
       const tEnd          = Math.min(duration, videoDuration - syncOffset);
       const metricsToDraw = (w.plotMetrics as MetricKey[]) || ['speed', 'gForce', 'altitude'];
-      drawPlotOverlay(ctx, chartData, telemetryTime, frame, duration, bx, by, wW, wH, tStart, tEnd, metricsToDraw, backgroundSource, canvasW, canvasH);
+      drawPlotOverlay(ctx, chartData, telemetryTime, frame, duration, bx, by, wW, wH, tStart, tEnd, metricsToDraw, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
     } else if (w.type === 'track-map') {
-      drawTrackMapOverlay(ctx, trackPoints, telemetryTime, bx, by, wW, backgroundSource, canvasW, canvasH);
+      drawTrackMapOverlay(ctx, trackPoints, telemetryTime, bx, by, wW, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
     } else {
       const defaultDims = getWidgetDefaultSizes(w.type, w.size);
       const dimsW = defaultDims.width * widgetScale;
@@ -1386,7 +1406,7 @@ export function drawHUD(
       } else if (w.type === 'g-meter-cluster') {
         drawGMeterCluster(ctx, obx, oby, dimsW, dimsH, frame.lateralG ?? null, frame.longitudinalG ?? null, frame.verticalG ?? null, resolvedMax, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'ride-stats-card') {
-        drawRideStatsCard(ctx, obx, oby, dimsW, dimsH, timeline, w.color, backgroundSource, canvasW, canvasH);
+        drawRideStatsCard(ctx, obx, oby, dimsW, dimsH, timeline, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       }
 
       ctx.restore();
