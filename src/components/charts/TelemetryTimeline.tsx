@@ -158,14 +158,30 @@ export function TelemetryTimeline() {
 
   const unitSystem = useUIStore((s) => s.unitSystem);
   const convertedChartData = useMemo(() => {
-    if (unitSystem === 'imperial') return chartData;
-    return chartData.map((d) => {
-      const next = { ...d };
-      if ('speed' in next && next.speed !== null) next.speed = next.speed * 1.60934;
-      if ('altitude' in next && next.altitude !== null) next.altitude = next.altitude / 3.28084;
-      return next;
-    });
-  }, [chartData, unitSystem]);
+    let data = chartData;
+    if (unitSystem === 'metric') {
+      data = chartData.map((d) => {
+        const next = { ...d };
+        if ('speed' in next && next.speed !== null) next.speed = next.speed * 1.60934;
+        if ('altitude' in next && next.altitude !== null) next.altitude = next.altitude / 3.28084;
+        return next;
+      });
+    }
+
+    if (isResizing && data.length > 150) {
+      const factor = Math.ceil(data.length / 150);
+      const downsampled = [];
+      for (let i = 0; i < data.length; i += factor) {
+        downsampled.push(data[i]);
+      }
+      if (downsampled[downsampled.length - 1] !== data[data.length - 1]) {
+        downsampled.push(data[data.length - 1]);
+      }
+      return downsampled;
+    }
+
+    return data;
+  }, [chartData, unitSystem, isResizing]);
 
   const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
     toggleChartMetric(metric, on);
@@ -289,113 +305,109 @@ export function TelemetryTimeline() {
           </div>
         )}
 
-        {isResizing ? (
-          <div className="w-full h-full flex flex-col items-center justify-center border border-dashed border-[var(--t-border)] rounded-xl bg-[var(--t-panel)] select-none pointer-events-none">
-            <span className="text-xs font-semibold text-[var(--t-text-muted)] tracking-wider uppercase animate-pulse">Resizing Workspace...</span>
-          </div>
-        ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart
-              data={convertedChartData}
-              margin={{ top: 20, right: 8, bottom: 4, left: chartLeftMargin }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-              <XAxis
-                dataKey="t"
-                tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }}
-                tickLine={false}
-                axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
-                tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
-              />
-              {yAxisIds.map((id) => {
-                const metric = visibleMetrics.find((m) => YAXIS_MAP[m] === id);
-                const color = metric ? METRICS[metric].defaultColor : 'rgba(255,255,255,0.3)';
-                const unit = metric ? getMetricUnit(metric, unitSystem) : '';
-                return (
-                  <YAxis
-                    key={id}
-                    yAxisId={id}
-                    orientation="left"
-                    width={YAXIS_WIDTH}
-                    tickCount={tickCount}
-                    tick={{ fill: color, fontSize: 9.5 }}
-                    tickLine={false}
-                    axisLine={{ stroke: color, opacity: 0.15 }}
-                    padding={{ top: 18, bottom: 0 }}
-                    label={{
-                      content: ({ viewBox }: any) => {
-                        if (!viewBox) return null;
-                        // Align right edge with tick text:
-                        // tick text sits at axisRight - tickSize(6) - tickMargin(2) = axisRight - 8
-                        const x = viewBox.x + viewBox.width - 8;
-                        const y = viewBox.y + 2;
-                        return (
-                          <text
-                            x={x}
-                            y={y}
-                            textAnchor="end"
-                            dominantBaseline="hanging"
-                            fill={color}
-                            fontSize={11}
-                            fontWeight="bold"
-                          >
-                            {unit}
-                          </text>
-                        );
-                      },
-                    }}
-                  />
-                );
-              })}
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart
+            data={convertedChartData}
+            margin={{ top: 20, right: 8, bottom: 4, left: chartLeftMargin }}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+            <XAxis
+              dataKey="t"
+              tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }}
+              tickLine={false}
+              axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
+              tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
+            />
+            {yAxisIds.map((id) => {
+              const metric = visibleMetrics.find((m) => YAXIS_MAP[m] === id);
+              const color = metric ? METRICS[metric].defaultColor : 'rgba(255,255,255,0.3)';
+              const unit = metric ? getMetricUnit(metric, unitSystem) : '';
+              return (
+                <YAxis
+                  key={id}
+                  yAxisId={id}
+                  orientation="left"
+                  width={YAXIS_WIDTH}
+                  tickCount={tickCount}
+                  tick={{ fill: color, fontSize: 9.5 }}
+                  tickLine={false}
+                  axisLine={{ stroke: color, opacity: 0.15 }}
+                  padding={{ top: 18, bottom: 0 }}
+                  label={{
+                    content: ({ viewBox }: any) => {
+                      if (!viewBox) return null;
+                      // Align right edge with tick text:
+                      // tick text sits at axisRight - tickSize(6) - tickMargin(2) = axisRight - 8
+                      const x = viewBox.x + viewBox.width - 8;
+                      const y = viewBox.y + 2;
+                      return (
+                        <text
+                          x={x}
+                          y={y}
+                          textAnchor="end"
+                          dominantBaseline="hanging"
+                          fill={color}
+                          fontSize={11}
+                          fontWeight="bold"
+                        >
+                          {unit}
+                        </text>
+                      );
+                    },
+                  }}
+                />
+              );
+            })}
 
+            {!isResizing && (
               <Tooltip
                 content={<CustomTooltip />}
                 isAnimationActive={false}
                 cursor={{ stroke: 'rgba(255,255,255,0.15)', strokeWidth: 1 }}
                 wrapperStyle={{ zIndex: 100 }}
               />
+            )}
 
-              {visibleMetrics.map((metric) => {
-                const def = METRICS[metric];
-                const yId = YAXIS_MAP[metric] ?? 'speed';
-                return (
-                  <Line
-                    key={metric}
-                    type="monotone"
-                    dataKey={metric}
-                    yAxisId={yId}
-                    stroke={def.defaultColor}
-                    strokeWidth={1.5}
-                    dot={false}
-                    connectNulls
-                    isAnimationActive={false}
-                  />
-                );
-              })}
+            {visibleMetrics.map((metric) => {
+              const def = METRICS[metric];
+              const yId = YAXIS_MAP[metric] ?? 'speed';
+              return (
+                <Line
+                  key={metric}
+                  type="monotone"
+                  dataKey={metric}
+                  yAxisId={yId}
+                  stroke={def.defaultColor}
+                  strokeWidth={1.5}
+                  dot={false}
+                  connectNulls
+                  isAnimationActive={false}
+                />
+              );
+            })}
 
-              {/* Glowing dots tracking the playhead position on each line */}
-              {!isScrubbing && currentFrame && visibleMetrics.map((metric) => {
-                const def = METRICS[metric];
-                const yId = YAXIS_MAP[metric] ?? 'speed';
-                const val = currentFrame[metric as keyof typeof currentFrame] as number | null;
-                if (val === null || isNaN(val)) return null;
-                return (
-                  <ReferenceDot
-                    key={`dot-${metric}`}
-                    x={telemetryTime}
-                    y={val}
-                    yAxisId={yId}
-                    r={4}
-                    fill={def.defaultColor}
-                    stroke="#ffffff"
-                    strokeWidth={1.5}
-                  />
-                );
-              })}
+            {/* Glowing dots tracking the playhead position on each line */}
+            {!isResizing && !isScrubbing && currentFrame && visibleMetrics.map((metric) => {
+              const def = METRICS[metric];
+              const yId = YAXIS_MAP[metric] ?? 'speed';
+              const val = currentFrame[metric as keyof typeof currentFrame] as number | null;
+              if (val === null || isNaN(val)) return null;
+              return (
+                <ReferenceDot
+                  key={`dot-${metric}`}
+                  x={telemetryTime}
+                  y={val}
+                  yAxisId={yId}
+                  r={4}
+                  fill={def.defaultColor}
+                  stroke="#ffffff"
+                  strokeWidth={1.5}
+                />
+              );
+            })}
 
-            </ComposedChart>
-          </ResponsiveContainer>
-        )}
+          </ComposedChart>
+        </ResponsiveContainer>
         </div>
       </div>
       
