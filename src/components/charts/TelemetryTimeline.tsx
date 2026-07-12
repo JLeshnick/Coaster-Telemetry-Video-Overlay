@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
 import {
   ComposedChart, Line, XAxis, YAxis, ReferenceDot, ResponsiveContainer,
   CartesianGrid, Tooltip,
@@ -165,6 +165,7 @@ export function TelemetryTimeline() {
     () => METRIC_DISPLAY_ORDER.filter((m) => visibleChartMetrics.has(m)),
     [visibleChartMetrics]
   );
+  const visibleMetricsKey = visibleMetrics.join('|');
   const yAxisIds = [...new Set(visibleMetrics.map((m) => YAXIS_MAP[m]).filter(Boolean))] as string[];
   const chartLeftMargin = 8;
   const overlayLeft = chartLeftMargin + yAxisIds.length * 35;
@@ -192,9 +193,9 @@ export function TelemetryTimeline() {
 
   const convertedDataLength = convertedChartData.length;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     scheduleScrollCheck();
-  }, [scheduleScrollCheck, visibleMetrics, chartHeightPx, convertedDataLength]);
+  }, [scheduleScrollCheck, visibleMetricsKey, chartHeightPx, convertedDataLength]);
 
   const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
     toggleChartMetric(metric, on);

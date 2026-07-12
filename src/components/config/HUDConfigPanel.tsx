@@ -13,7 +13,7 @@ import { WidgetThemePicker } from './WidgetThemePicker';
 
 export function HUDConfigPanel() {
   const {
-    widgets, addWidget, valueAnimation, setValueAnimation, layoutMode, moveWidgetToIndex, selectedWidgetId
+    widgets, addWidget, valueAnimation, setValueAnimation, layoutMode, moveWidgetToIndex, selectedWidgetId, selectionRevision
   } = useHUDStore();
   const { smoothWidgets, setSmoothWidgets } = useUIStore();
   const [addMetric, setAddMetric] = useState<MetricKey>('speed');
@@ -71,7 +71,7 @@ export function HUDConfigPanel() {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
     };
-  }, [selectedWidgetId, widgets, layoutMode]);
+  }, [selectionRevision, selectedWidgetId, widgets, layoutMode]);
 
   return (
     <div className="space-y-6">
