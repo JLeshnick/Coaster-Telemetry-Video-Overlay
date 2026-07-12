@@ -526,7 +526,7 @@ function drawOrientationIndicator(
 
   // Border circle
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.strokeStyle = bezelColor;
   ctx.lineWidth   = 2 * (s / 100);
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -913,13 +913,21 @@ function drawCompassRose(
   precision: number,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
   const r = s / 2 - 8;
-  drawCard(ctx, bx, by, s, s, r, 'transparent', backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, s, s, r, 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   const cx = bx + s / 2;
   const cy = by + s / 2;
+  const pointerColor = color || '#f87171';
+  const baseTextColor = fontColor ?? '#ffffff';
+  const tickTextColor = withAlpha(fontColor, 'rgba(255,255,255,0.4)', 0.45);
+  const bezelColor = withAlpha(fontColor, 'rgba(255,255,255,0.2)', 0.25);
+  const gridColor = withAlpha(fontColor, 'rgba(255,255,255,0.15)', 0.18);
 
   ctx.save();
 
@@ -938,7 +946,7 @@ function drawCompassRose(
   ctx.translate(-cx, -cy);
 
   // Dial grid
-  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.strokeStyle = gridColor;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(cx, cy, r - 4, 0, Math.PI * 2);
@@ -963,7 +971,7 @@ function drawCompassRose(
     const x2 = cx + (r - 4) * Math.cos(rad);
     const y2 = cy + (r - 4) * Math.sin(rad);
 
-    ctx.strokeStyle = isCardinal ? color : 'rgba(255,255,255,0.4)';
+    ctx.strokeStyle = isCardinal ? pointerColor : tickTextColor;
     ctx.lineWidth = isCardinal ? 1.5 : 1;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
@@ -973,7 +981,7 @@ function drawCompassRose(
     if (label) {
       const tx = cx + (r - 18) * Math.cos(rad);
       const ty = cy + (r - 18) * Math.sin(rad);
-      ctx.fillStyle = label === 'N' ? '#f87171' : '#ffffff';
+      ctx.fillStyle = label === 'N' ? pointerColor : baseTextColor;
       ctx.font = `bold ${Math.max(7, 10 * (s / 120))}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -984,8 +992,8 @@ function drawCompassRose(
   ctx.restore();
 
   // Draw static header needle
-  ctx.fillStyle = '#f87171';
-  ctx.shadowColor = '#f87171';
+  ctx.fillStyle = pointerColor;
+  ctx.shadowColor = pointerColor;
   ctx.shadowBlur = 3 * (s / 120);
   ctx.beginPath();
   ctx.moveTo(cx, cy - r + 3);
@@ -1004,7 +1012,7 @@ function drawCompassRose(
 
   // Digital readout text
   const displayVal = heading !== null ? `${currentHeading.toFixed(precision)}°` : '--';
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = baseTextColor;
   ctx.font = `bold ${Math.max(10, 13 * (s / 120))}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1014,9 +1022,9 @@ function drawCompassRose(
   const dirIndex = Math.round(currentHeading / 45) % 8;
   const directionStr = heading !== null ? directions[dirIndex] : '--';
 
-  ctx.fillStyle = color;
+  ctx.fillStyle = pointerColor;
   ctx.font = `bold ${Math.max(7, 9 * (s / 120))}px sans-serif`;
-  ctx.shadowColor = color;
+  ctx.shadowColor = pointerColor;
   ctx.shadowBlur = 3 * (s / 120);
   ctx.fillText(directionStr, cx, cy + 10 * (s / 120));
   ctx.shadowBlur = 0;
