@@ -39,6 +39,21 @@ function hexToRgba(hex: string | undefined, alpha: number | undefined): string |
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
+function withAlpha(color: string | undefined, fallback: string, alpha: number): string {
+  if (!color) return fallback;
+  if (color.startsWith('#')) return hexToRgba(color, alpha) || fallback;
+  if (color.startsWith('rgba')) return color;
+  if (color.startsWith('rgb')) {
+    const body = color.slice(color.indexOf('(') + 1, color.lastIndexOf(')'));
+    const nums = body.split(',').map((v) => Number(v.trim()));
+    if (nums.length >= 3 && nums.every((n) => Number.isFinite(n))) {
+      const [r, g, b] = nums;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+  }
+  return fallback;
+}
+
 function drawCard(
   ctx: CanvasRenderingContext2D,
   x: number, y: number, w: number, h: number,
@@ -286,9 +301,12 @@ function drawSpeedBar(
   color: string, max: number, precision: number,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
-  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   const s       = wW / 192;
   const valPx   = 20 * s;   // text-xl
@@ -297,10 +315,14 @@ function drawSpeedBar(
   const pad     = 12 * s;
   const displayVal = value !== null ? value.toFixed(precision) : '--';
 
+  const labelColor = withAlpha(fontColor, 'rgba(255,255,255,0.5)', 0.5);
+  const valueColor = fontColor ?? '#ffffff';
+  const unitColor = withAlpha(fontColor, 'rgba(255,255,255,0.6)', 0.7);
+
   ctx.save();
 
   // label
-  ctx.fillStyle    = 'rgba(255,255,255,0.5)';
+  ctx.fillStyle    = labelColor;
   ctx.font         = `500 ${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'middle';
@@ -308,15 +330,17 @@ function drawSpeedBar(
 
   // value
   ctx.textAlign   = 'right';
-  ctx.fillStyle   = '#ffffff';
+  ctx.fillStyle   = valueColor;
   ctx.font        = `bold ${valPx}px "JetBrains Mono", "Courier New", monospace`;
-  ctx.shadowColor = `${color}80`;
-  ctx.shadowBlur  = 8 * s;
+  if (!fontColor) {
+    ctx.shadowColor = `${color}80`;
+    ctx.shadowBlur  = 8 * s;
+  }
   ctx.fillText(displayVal, bx + wW - pad - unitPx * 2.5, by + wH * 0.30);
   ctx.shadowBlur  = 0;
 
   // unit
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.fillStyle = unitColor;
   ctx.font      = `600 ${unitPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(unit, bx + wW - pad, by + wH * 0.30);
 
@@ -357,20 +381,23 @@ function drawFrictionCircle(
   maxG: number,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
   const s  = wW;
   const cx = bx + s / 2;
   const cy = by + s / 2;
   const r  = s / 2 - (10 * s / 120);
 
-  drawCard(ctx, bx, by, s, s, s / 2, 'transparent', backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, s, s, s / 2, 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   ctx.save();
 
   // Inner background circle
   ctx.fillStyle   = 'rgba(0,0,0,0.4)';
-  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.strokeStyle = withAlpha(fontColor, 'rgba(255,255,255,0.15)', 0.18);
   ctx.lineWidth   = 1;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -378,7 +405,7 @@ function drawFrictionCircle(
   ctx.stroke();
 
   // Inner ring dashed
-  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  ctx.strokeStyle = withAlpha(fontColor, 'rgba(255,255,255,0.1)', 0.12);
   ctx.setLineDash([3, 3]);
   ctx.beginPath();
   ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
@@ -386,7 +413,7 @@ function drawFrictionCircle(
   ctx.setLineDash([]);
 
   // Crosshairs
-  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.strokeStyle = withAlpha(fontColor, 'rgba(255,255,255,0.2)', 0.25);
   ctx.lineWidth   = 1;
   ctx.beginPath();
   ctx.moveTo(cx,     cy - r); ctx.lineTo(cx,     cy + r);
@@ -395,7 +422,7 @@ function drawFrictionCircle(
 
   // ACC / BRK labels
   const labelPx = Math.max(6, 8 * (s / 120));
-  ctx.fillStyle    = 'rgba(255,255,255,0.4)';
+  ctx.fillStyle    = withAlpha(fontColor, 'rgba(255,255,255,0.4)', 0.45);
   ctx.font         = `${labelPx}px sans-serif`;
   ctx.textAlign    = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -431,14 +458,17 @@ function drawOrientationIndicator(
   roll: number | null, pitch: number | null,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
   const s  = wW;
   const cx = bx + s / 2;
   const cy = by + s / 2;
   const r  = s / 2 - (6 * s / 100);
 
-  drawCard(ctx, bx, by, s, s, 16 * (s / 100), 'transparent', backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, s, s, 16 * (s / 100), 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   ctx.save();
 
@@ -477,7 +507,7 @@ function drawOrientationIndicator(
   const gap = 4  * (s / 100);
   ctx.strokeStyle = '#f97316';
   ctx.lineWidth   = 2.5 * (s / 100);
-  ctx.shadowColor = '#f97316';
+  ctx.shadowColor = fontColor ?? '#f97316';
   ctx.shadowBlur  = 4 * (s / 100);
   ctx.beginPath();
   ctx.moveTo(cx - arm, cy); ctx.lineTo(cx - gap, cy);
@@ -486,7 +516,7 @@ function drawOrientationIndicator(
 
   // Center dot
   const dotR = 3 * (s / 100);
-  ctx.fillStyle = '#f97316';
+  ctx.fillStyle = fontColor ?? '#f97316';
   ctx.beginPath();
   ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
   ctx.fill();
@@ -505,7 +535,7 @@ function drawOrientationIndicator(
   // Roll label
   const textY   = by + s - (10 * s / 100);
   const fontPx  = Math.max(7, 11 * (s / 100));
-  ctx.fillStyle    = 'rgba(255,255,255,0.8)';
+  ctx.fillStyle    = withAlpha(fontColor, 'rgba(255,255,255,0.8)', 0.85);
   ctx.font         = `bold ${fontPx}px monospace`;
   ctx.textAlign    = 'center';
   ctx.textBaseline = 'middle';
@@ -524,9 +554,12 @@ function drawMiniSparkline(
   currentValue: number | null, precision: number,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
-  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   const s      = wW / 120;
   const valPx  = 20 * s;
@@ -535,20 +568,26 @@ function drawMiniSparkline(
   const pad    = 12 * s;
   const displayVal = currentValue !== null ? currentValue.toFixed(precision) : '--';
 
+  const valueColor = fontColor ?? '#ffffff';
+  const unitColor = withAlpha(fontColor, 'rgba(255,255,255,0.8)', 0.8);
+  const labelColor = withAlpha(fontColor, 'rgba(255,255,255,0.5)', 0.5);
+
   ctx.save();
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'middle';
 
   // Value + unit row
-  ctx.fillStyle   = '#ffffff';
+  ctx.fillStyle   = valueColor;
   ctx.font        = `bold ${valPx}px "JetBrains Mono", "Courier New", monospace`;
-  ctx.shadowColor = `${color}80`;
-  ctx.shadowBlur  = 10 * s;
+  if (!fontColor) {
+    ctx.shadowColor = `${color}80`;
+    ctx.shadowBlur  = 10 * s;
+  }
   ctx.fillText(displayVal, bx + pad, by + wH * 0.25);
   ctx.shadowBlur  = 0;
 
   const valW = ctx.measureText(displayVal).width;
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.fillStyle = unitColor;
   ctx.font      = `600 ${unitPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.fillText(unit, bx + pad + valW + 4, by + wH * 0.26);
 
@@ -584,7 +623,7 @@ function drawMiniSparkline(
   }
 
   // Label
-  ctx.fillStyle    = 'rgba(255,255,255,0.5)';
+  ctx.fillStyle    = labelColor;
   ctx.font         = `500 ${labPx}px "JetBrains Mono", "Courier New", monospace`;
   ctx.textBaseline = 'bottom';
   ctx.fillText(label.toUpperCase(), bx + pad, by + wH - pad * 0.5);
@@ -821,9 +860,12 @@ function drawRideTimer(
   direction: 'up' | 'down', color: string,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
-  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   const scale = wW / 170;
   const timePx  = 25 * scale;
@@ -836,21 +878,26 @@ function drawRideTimer(
   const tenths = Math.floor((t % 1) * 10);
   const formatted = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${tenths}`;
 
+  const valueColor = fontColor ?? color;
+  const labelColor = withAlpha(fontColor, 'rgba(255,255,255,0.45)', 0.55);
+
   ctx.save();
   ctx.textAlign    = 'center';
   ctx.textBaseline = 'middle';
 
   // Time value
   ctx.font        = `bold ${timePx}px "JetBrains Mono", "Courier New", monospace`;
-  ctx.fillStyle   = color;
-  ctx.shadowColor = `${color}60`;
-  ctx.shadowBlur  = 8 * scale;
+  ctx.fillStyle   = valueColor;
+  if (!fontColor) {
+    ctx.shadowColor = `${color}60`;
+    ctx.shadowBlur  = 8 * scale;
+  }
   ctx.fillText(formatted, cx, by + wH * 0.40);
   ctx.shadowBlur  = 0;
 
   // Direction label
   ctx.font      = `600 ${labPx}px sans-serif`;
-  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillStyle = labelColor;
   ctx.fillText(direction === 'up' ? 'ELAPSED' : 'REMAINING', cx, by + wH * 0.72);
 
   ctx.restore();
@@ -986,15 +1033,24 @@ function drawGMeterCluster(
   maxG: number, color: string,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
-  canvasH?: number
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
 ) {
-  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH);
+  drawCard(ctx, bx, by, wW, wH, 12, color, backgroundSource, canvasW, canvasH, bgColor, opacity);
 
   const scale = wW / 170;
   const padding = 10 * scale;
   const rowH = (wH - padding * 2) / 3;
   const barH = 6 * scale;
   const textFontSize = Math.max(7, 9 * scale);
+
+  const labelColor = withAlpha(fontColor, 'rgba(255,255,255,0.5)', 0.55);
+  const valueColor = fontColor ?? '#ffffff';
+  const dividerColor = withAlpha(fontColor, 'rgba(255,255,255,0.3)', 0.3);
+  const barBg = withAlpha(fontColor, 'rgba(255,255,255,0.1)', 0.12);
+  const barBorder = withAlpha(fontColor, 'rgba(255,255,255,0.05)', 0.08);
 
   const drawRow = (idx: number, label: string, val: number | null, rowColor: string) => {
     const rowY = by + padding + idx * rowH;
@@ -1009,21 +1065,21 @@ function drawGMeterCluster(
     // Draw label
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillStyle = labelColor;
     ctx.font = `bold ${textFontSize}px sans-serif`;
     ctx.fillText(label.toUpperCase(), bx + padding, rowY + rowH * 0.25);
 
     // Draw value
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = valueColor;
     ctx.font = `bold ${textFontSize}px "JetBrains Mono", monospace`;
     ctx.fillText(formatG(val), bx + wW - padding, rowY + rowH * 0.25);
 
     // Bar background
     const barY = rowY + rowH * 0.55;
     const barW = wW - padding * 2;
-    ctx.fillStyle = 'rgba(255,255,255,0.1)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillStyle = barBg;
+    ctx.strokeStyle = barBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(bx + padding, barY, barW, barH, barH / 2);
@@ -1031,7 +1087,7 @@ function drawGMeterCluster(
     ctx.stroke();
 
     // Center divider
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillStyle = dividerColor;
     ctx.fillRect(bx + padding + barW / 2, barY, 1, barH);
 
     // G fill
@@ -1284,11 +1340,11 @@ export function drawHUD(
       } else if (w.type === 'readout') {
         drawNumericReadout(ctx, obx, oby, dimsW, dimsH, value, def.label, def.unit, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'speed-bar') {
-        drawSpeedBar(ctx, obx, oby, dimsW, dimsH, value, def.label, def.unit, w.color, resolvedMax, precision, backgroundSource, canvasW, canvasH);
+        drawSpeedBar(ctx, obx, oby, dimsW, dimsH, value, def.label, def.unit, w.color, resolvedMax, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'friction-circle') {
-        drawFrictionCircle(ctx, obx, oby, dimsW, frame.lateralG ?? null, frame.longitudinalG ?? null, resolvedMax || 2.0, backgroundSource, canvasW, canvasH);
+        drawFrictionCircle(ctx, obx, oby, dimsW, frame.lateralG ?? null, frame.longitudinalG ?? null, resolvedMax || 2.0, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'orientation') {
-        drawOrientationIndicator(ctx, obx, oby, dimsW, frame.roll ?? null, frame.pitch ?? null, backgroundSource, canvasW, canvasH);
+        drawOrientationIndicator(ctx, obx, oby, dimsW, frame.roll ?? null, frame.pitch ?? null, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'sparkline') {
         const idx          = Math.floor(frame.t * TIMELINE_HZ);
         const windowFrames = (w.sparklineWindowS ?? SPARKLINE_WINDOW_S) * TIMELINE_HZ;
@@ -1296,7 +1352,7 @@ export function drawHUD(
         const sparkData    = timeline
           .slice(start, idx + 1)
           .map(f => (f[w.metric as keyof TelemetryFrame] as number | null) ?? null);
-        drawMiniSparkline(ctx, obx, oby, dimsW, dimsH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH);
+        drawMiniSparkline(ctx, obx, oby, dimsW, dimsH, sparkData, w.color, def.label, def.unit, value, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'label-card') {
         drawLabelCard(ctx, obx, oby, dimsW, dimsH, w.labelText ?? def.label, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'timestamp-card') {
@@ -1312,12 +1368,12 @@ export function drawHUD(
         );
         drawLabelCard(ctx, obx, oby, dimsW, dimsH, formattedDate, w.labelSubtext, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'timer') {
-        drawRideTimer(ctx, obx, oby, dimsW, dimsH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH);
+        drawRideTimer(ctx, obx, oby, dimsW, dimsH, telemetryTime, duration, w.timerDirection ?? 'up', w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'compass-rose') {
         const headingVal = frame.heading ?? value;
-        drawCompassRose(ctx, obx, oby, dimsW, headingVal, w.color, precision, backgroundSource, canvasW, canvasH);
+        drawCompassRose(ctx, obx, oby, dimsW, headingVal, w.color, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'g-meter-cluster') {
-        drawGMeterCluster(ctx, obx, oby, dimsW, dimsH, frame.lateralG ?? null, frame.longitudinalG ?? null, frame.verticalG ?? null, resolvedMax, w.color, backgroundSource, canvasW, canvasH);
+        drawGMeterCluster(ctx, obx, oby, dimsW, dimsH, frame.lateralG ?? null, frame.longitudinalG ?? null, frame.verticalG ?? null, resolvedMax, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'ride-stats-card') {
         drawRideStatsCard(ctx, obx, oby, dimsW, dimsH, timeline, w.color, backgroundSource, canvasW, canvasH);
       }
