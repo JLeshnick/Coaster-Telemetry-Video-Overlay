@@ -22,7 +22,7 @@ export function SpeedBar({ value, max, label, unit, color, valueAnimation = 'smo
       className="glass rounded-xl p-3 flex flex-col gap-2 min-w-[12rem] shadow-lg border border-white/10"
       style={{ boxShadow: `0 4px 16px ${color}20` }}
     >
-      <div className="flex justify-between items-end">
+      <div className="flex justify-between items-end unskew">
         <span className="text-white/50 text-[0.65rem] uppercase tracking-widest font-medium">{label}</span>
         <div className="flex items-baseline gap-1">
           {isBouncy ? (

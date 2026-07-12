@@ -53,6 +53,7 @@ export function NumericReadout({ value, label, unit, color, size = 'md', valueAn
         WebkitBackdropFilter: isTransparent ? 'none' : undefined
       }}
     >
+      <div className="unskew flex flex-col items-center gap-1">
       {isBouncy ? (
         <motion.span 
           key={displayVal}
@@ -74,6 +75,7 @@ export function NumericReadout({ value, label, unit, color, size = 'md', valueAn
       )}
       <span className="text-white/70 font-mono uppercase font-semibold" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}cc` : undefined }}>{unit}</span>
       <span className="text-white/40 uppercase tracking-widest font-medium" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}66` : undefined }}>{label}</span>
+      </div>
     </motion.div>
   );
 }

@@ -3,6 +3,7 @@ import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { useProjectStore } from '@/stores/useProjectStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { METRICS, SPARKLINE_WINDOW_S, TIMELINE_HZ, ANCHOR_POSITIONS } from '@/lib/constants';
 import type { MetricKey, TelemetryFrame, WidgetAnchor } from '@/lib/types';
 import { CircularGauge } from './CircularGauge';
@@ -47,7 +48,8 @@ const resizeHandles = [
 
 export function HUDLayer({ videoRef }: Props) {
   const { widgets, valueAnimation, layoutMode, canvasWidth, canvasHeight } = useHUDStore();
-  const { getInterpolatedFrame, timeline } = useTelemetryStore();
+  const { getInterpolatedFrame, timeline, smoothedTimeline } = useTelemetryStore();
+  const smoothWidgets = useUIStore((s) => s.smoothWidgets);
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
   const [, setTick] = useState(0);
   const rafRef = useRef<number>(0);
@@ -100,12 +102,29 @@ export function HUDLayer({ videoRef }: Props) {
     return map;
   }, [widgets]);
 
-  const getSparklineData = (metric: MetricKey, windowS?: number): Array<number | null> => {
+  const getSparklineData = (metric: MetricKey, windowS?: number, centered?: boolean): Array<number | null> => {
     if (!timeline.length || !frame) return [];
+    const activeTimeline = (smoothWidgets && smoothedTimeline.length) ? smoothedTimeline : timeline;
     const idx = Math.floor(frame.t * TIMELINE_HZ);
-    const windowFrames = (windowS ?? SPARKLINE_WINDOW_S) * TIMELINE_HZ;
+    const windowFrames = Math.round((windowS ?? SPARKLINE_WINDOW_S) * TIMELINE_HZ);
+    if (centered) {
+      const halfWindow = Math.round(windowFrames / 2);
+      const start = Math.max(0, idx - halfWindow);
+      const end = Math.min(activeTimeline.length - 1, idx + halfWindow);
+      const result = activeTimeline
+        .slice(start, end + 1)
+        .map((f) => (f[metric as keyof TelemetryFrame] as number | null) ?? null);
+      // Pad to keep the array length stable so the center dot stays in position
+      const padLeft = halfWindow - (idx - start);
+      const padRight = halfWindow - (end - idx);
+      return [
+        ...Array(padLeft).fill(null),
+        ...result,
+        ...Array(padRight).fill(null),
+      ];
+    }
     const start = Math.max(0, idx - windowFrames);
-    return timeline
+    return activeTimeline
       .slice(start, idx + 1)
       .map((f) => (f[metric as keyof TelemetryFrame] as number | null) ?? null);
   };
@@ -147,7 +166,7 @@ export function HUDLayer({ videoRef }: Props) {
       } else if (w.type === 'readout') {
         child = <NumericReadout value={value} label={def?.label} unit={def?.unit} color={w.color} size={w.size} valueAnimation={valueAnimation} precision={precision} fontColor={w.fontColor} bgColor={w.bgColor} opacity={w.opacity} />;
       } else if (w.type === 'sparkline') {
-        child = <MiniSparkline data={getSparklineData(w.metric, w.sparklineWindowS)} color={w.color} label={def?.label} unit={def?.unit} currentValue={value} precision={precision} />;
+        child = <MiniSparkline data={getSparklineData(w.metric, w.sparklineWindowS, w.sparklineCentered)} color={w.color} label={def?.label} unit={def?.unit} currentValue={value} precision={precision} centered={w.sparklineCentered} />;
       } else if (w.type === 'orientation') {
         child = <OrientationIndicator roll={frame?.roll ?? null} pitch={frame?.pitch ?? null} size={w.size} />;
       } else if (w.type === 'friction-circle') {
@@ -214,7 +233,10 @@ export function HUDLayer({ videoRef }: Props) {
               width: defaultDims.width,
               height: defaultDims.height,
               transform: `scale(${customScaleX}, ${customScaleY})`, 
-              transformOrigin: 'center' 
+              transformOrigin: 'center',
+              // Expose scale vars so child .unskew elements can counter the non-uniform scale
+              ['--scale-x' as string]: customScaleX,
+              ['--scale-y' as string]: customScaleY,
             }}
             onPointerDown={(e) => {
               e.preventDefault();

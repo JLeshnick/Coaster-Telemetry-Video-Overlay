@@ -66,7 +66,14 @@ export function HUDConfigPanel() {
               <div
                 key={w.id}
                 draggable
-                onDragStart={() => setDragIndex(i)}
+                onDragStart={(e) => {
+                  const target = e.target as HTMLElement;
+                  if (target.closest('input, button, select, textarea, label, [data-nodrag]')) {
+                    e.preventDefault();
+                    return;
+                  }
+                  setDragIndex(i);
+                }}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => {
                   if (dragIndex !== null && dragIndex !== i) moveWidgetToIndex(dragIndex, i);
