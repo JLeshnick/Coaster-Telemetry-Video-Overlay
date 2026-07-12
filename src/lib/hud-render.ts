@@ -318,6 +318,7 @@ function drawSpeedBar(
   const labelColor = withAlpha(fontColor, 'rgba(255,255,255,0.5)', 0.5);
   const valueColor = fontColor ?? '#ffffff';
   const unitColor = withAlpha(fontColor, 'rgba(255,255,255,0.6)', 0.7);
+  const barBorderColor = withAlpha(fontColor, 'rgba(255,255,255,0.05)', 0.1);
 
   ctx.save();
 
@@ -351,7 +352,7 @@ function drawSpeedBar(
   const barH = Math.max(6, 12 * s);
 
   ctx.fillStyle   = 'rgba(0,0,0,0.4)';
-  ctx.strokeStyle = gridColor;
+  ctx.strokeStyle = barBorderColor;
   ctx.lineWidth   = 1;
   ctx.beginPath();
   ctx.roundRect(barX, barY, barW, barH, barH / 2);
