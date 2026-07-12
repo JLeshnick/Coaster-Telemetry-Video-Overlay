@@ -17,8 +17,8 @@
     "postinstall": "node -e \"const fs=require('fs');const path=require('path');const src=require('ffmpeg-static');const dest=path.join('ffmpeg_bin', path.basename(src));fs.mkdirSync('ffmpeg_bin',{recursive:true});fs.copyFileSync(src,dest);console.log('Copied ffmpeg binary to',dest);\"",
     "dev": "concurrently -k \"vite --port=3000 --host=0.0.0.0 --no-open\" \"electron src/main-electron.cjs\"",
     "dev:electron": "concurrently -k \"vite --port=3000 --host=0.0.0.0 --no-open\" \"electron src/main-electron.cjs\"",
-    "build:electron": "rm -rf release && tsc && npm run build && electron-builder",
-    "pack:electron": "rm -rf release && tsc && npm run build && electron-builder --dir",
+    "build:electron": "node -e \"const fs=require('fs'); fs.rmSync('release', {recursive:true, force:true});\" && tsc && npm run build && electron-builder",
+    "pack:electron": "node -e \"const fs=require('fs'); fs.rmSync('release', {recursive:true, force:true});\" && tsc && npm run build && electron-builder --dir",
     "prepare": "husky"
   },
   "dependencies": {
