@@ -383,6 +383,7 @@ function drawFrictionCircle(
   bx: number, by: number, wW: number,
   latG: number | null, lonG: number | null,
   maxG: number,
+  color: string,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
   canvasH?: number,
@@ -466,6 +467,7 @@ function drawOrientationIndicator(
   ctx: CanvasRenderingContext2D,
   bx: number, by: number, wW: number,
   roll: number | null, pitch: number | null,
+  color: string,
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
   canvasW?: number,
   canvasH?: number,
@@ -1388,9 +1390,9 @@ export function drawHUD(
       } else if (w.type === 'speed-bar') {
         drawSpeedBar(ctx, obx, oby, dimsW, dimsH, value, def.label, def.unit, w.color, resolvedMax, precision, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'friction-circle') {
-        drawFrictionCircle(ctx, obx, oby, dimsW, frame.lateralG ?? null, frame.longitudinalG ?? null, resolvedMax || 2.0, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
+        drawFrictionCircle(ctx, obx, oby, dimsW, frame.lateralG ?? null, frame.longitudinalG ?? null, resolvedMax || 2.0, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'orientation') {
-        drawOrientationIndicator(ctx, obx, oby, dimsW, frame.roll ?? null, frame.pitch ?? null, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
+        drawOrientationIndicator(ctx, obx, oby, dimsW, frame.roll ?? null, frame.pitch ?? null, w.color, backgroundSource, canvasW, canvasH, w.fontColor, w.bgColor, w.opacity);
       } else if (w.type === 'sparkline') {
         const idx          = Math.floor(frame.t * TIMELINE_HZ);
         const windowFrames = (w.sparklineWindowS ?? SPARKLINE_WINDOW_S) * TIMELINE_HZ;
