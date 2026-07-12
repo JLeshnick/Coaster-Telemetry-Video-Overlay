@@ -116,8 +116,11 @@ export interface ChartPoint {
   heartRate: number | null;
   roll: number | null;
   pitch: number | null;
+  yaw: number | null;
   leanAngle: number | null;
   dbfs: number | null;
+  angularVelocity: number | null;
+  heading: number | null;
   lateralG: number | null;
   longitudinalG: number | null;
   verticalG: number | null;

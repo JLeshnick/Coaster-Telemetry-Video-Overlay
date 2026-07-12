@@ -14,10 +14,18 @@ import { MetricSelector } from './MetricSelector';
 const YAXIS_MAP: Partial<Record<MetricKey, string>> = {
   speed: 'speed',
   gForce: 'gforce',
+  lateralG: 'gforce',
+  longitudinalG: 'gforce',
+  verticalG: 'gforce',
   altitude: 'alt',
   heartRate: 'hr',
-  leanAngle: 'lean',
+  leanAngle: 'deg',
+  roll: 'deg',
+  pitch: 'deg',
+  yaw: 'deg',
+  heading: 'deg',
   dbfs: 'dbfs',
+  angularVelocity: 'degps',
 };
 
 const YAXIS_WIDTH = 35;
@@ -90,6 +98,32 @@ export function TelemetryTimeline() {
     observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, []);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollState, setScrollState] = useState({
+    isScrollable: false,
+    isAtTop: true,
+    isAtBottom: false,
+  });
+
+  const checkScroll = useCallback(() => {
+    const t = scrollRef.current;
+    if (!t) return;
+    const isScrollable = t.scrollHeight > t.clientHeight;
+    setScrollState({
+      isScrollable,
+      isAtTop: t.scrollTop === 0,
+      isAtBottom: t.scrollHeight - t.scrollTop - t.clientHeight < 2,
+    });
+  }, [setScrollState]);
+
+  const handleScroll = useCallback(() => {
+    checkScroll();
+  }, [checkScroll]);
+
+  useEffect(() => {
+    checkScroll();
+  }, [chartHeightPx, visibleChartMetrics, checkScroll]);
 
   const tickCount = Math.max(3, Math.min(10, Math.floor(chartHeightPx / 40)));
 
@@ -339,10 +373,22 @@ export function TelemetryTimeline() {
       </div>
       
       {/* Controls Column */}
-      <div className="w-44 shrink-0 flex flex-col gap-4">
+      <div className="w-44 shrink-0 relative flex flex-col min-h-0 h-full">
+        {scrollState.isScrollable && !scrollState.isAtTop && (
+          <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-[var(--t-bg)] to-transparent pointer-events-none flex items-start justify-center pt-0.5 z-10">
+            <span className="text-[8px] uppercase tracking-widest text-white/50 font-bold">▲</span>
+          </div>
+        )}
         
-        {/* Toggles */}
-        <MetricSelector visible={visibleChartMetrics} onChange={toggleMetric} />
+        <div ref={scrollRef} className="overflow-y-auto pb-4 h-full scrollbar-none" onScroll={handleScroll}>
+          <MetricSelector visible={visibleChartMetrics} onChange={toggleMetric} />
+        </div>
+        
+        {scrollState.isScrollable && !scrollState.isAtBottom && (
+          <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-[var(--t-bg)] to-transparent pointer-events-none flex items-end justify-center pb-0.5 z-10">
+            <span className="text-[8px] uppercase tracking-widest text-white/50 animate-pulse font-bold">▼ Scroll</span>
+          </div>
+        )}
       </div>
     </div>
   );

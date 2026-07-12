@@ -4,7 +4,11 @@ import type { WorkflowStep } from '@/lib/types';
 
 // Canonical display order for chart metrics (stable regardless of toggle sequence)
 export const DEFAULT_VISIBLE_METRICS: MetricKey[] = ['speed', 'gForce', 'altitude'];
-export const METRIC_DISPLAY_ORDER: MetricKey[] = ['speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'dbfs'];
+export const METRIC_DISPLAY_ORDER: MetricKey[] = [
+  'speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'dbfs',
+  'roll', 'pitch', 'yaw', 'heading',
+  'lateralG', 'longitudinalG', 'verticalG', 'angularVelocity'
+];
 
 export type ChartHeight = 'sm' | 'md' | 'lg' | 'xl';
 export const CHART_HEIGHT_PX: Record<ChartHeight, number> = {
