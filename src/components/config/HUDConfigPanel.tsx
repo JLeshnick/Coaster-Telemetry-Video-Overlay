@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useHUDStore } from '@/stores/useHUDStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { METRICS } from '@/lib/constants';
 import type { MetricKey } from '@/lib/types';
 import { WidgetRow } from './WidgetRow';
@@ -14,6 +15,7 @@ export function HUDConfigPanel() {
   const {
     widgets, addWidget, valueAnimation, setValueAnimation, layoutMode, moveWidgetToIndex
   } = useHUDStore();
+  const { smoothWidgets, setSmoothWidgets } = useUIStore();
   const [addMetric, setAddMetric] = useState<MetricKey>('speed');
   const [dragIndex, setDragIndex] = useState<number | null>(null);
 
@@ -96,6 +98,32 @@ export function HUDConfigPanel() {
                   onClick={() => setValueAnimation(a)}
                 >
                   {a}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Telemetry Input Selection */}
+        <div className="border-t border-white/10 pt-4">
+          <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Widget Telemetry Input</p>
+          <div className="flex w-full bg-white/5 p-1 rounded-lg border border-white/5 gap-1">
+            {([
+              { id: false, label: 'Raw Data' },
+              { id: true, label: 'Smoothed' }
+            ] as const).map((opt) => {
+              const active = smoothWidgets === opt.id;
+              return (
+                <button
+                  key={String(opt.id)}
+                  className={`flex-1 text-xs py-1.5 rounded-md transition-all border font-semibold capitalize cursor-pointer flex items-center justify-center ${
+                    active 
+                      ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25' 
+                      : 'bg-transparent text-white/40 border-transparent hover:text-white/70 hover:bg-white/3'
+                  }`}
+                  onClick={() => setSmoothWidgets(opt.id)}
+                >
+                  {opt.label}
                 </button>
               );
             })}

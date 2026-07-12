@@ -9,6 +9,8 @@ import { useUIStore, METRIC_DISPLAY_ORDER } from '@/stores/useUIStore';
 import { METRICS } from '@/lib/constants';
 import type { MetricKey } from '@/lib/types';
 import { MetricSelector } from './MetricSelector';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 
 const YAXIS_MAP: Partial<Record<MetricKey, string>> = {
@@ -83,7 +85,7 @@ export function TelemetryTimeline() {
   const chartData = useTelemetryStore((s) => s.chartData);
   const getInterpolatedFrame = useTelemetryStore((s) => s.getInterpolatedFrame);
   const { currentTime, syncOffset, setCurrentTime, trimStart, trimEnd, duration, isScrubbing } = usePlaybackStore();
-  const { showTrimOverlay, visibleChartMetrics, toggleChartMetric, isResizing } = useUIStore();
+  const { showTrimOverlay, visibleChartMetrics, toggleChartMetric, isResizing, smoothChartTraces } = useUIStore();
   // No local visible state — use global store so normal + fullscreen views stay in sync
   const containerRef = useRef<HTMLDivElement>(null);
   const [chartHeightPx, setChartHeightPx] = useState(200);
@@ -168,7 +170,7 @@ export function TelemetryTimeline() {
       });
     }
 
-    if (isResizing && data.length > 150) {
+    if ((isResizing || smoothChartTraces) && data.length > 150) {
       const factor = Math.ceil(data.length / 150);
       const downsampled = [];
       for (let i = 0; i < data.length; i += factor) {
@@ -181,7 +183,7 @@ export function TelemetryTimeline() {
     }
 
     return data;
-  }, [chartData, unitSystem, isResizing]);
+  }, [chartData, unitSystem, isResizing, smoothChartTraces]);
 
   const toggleMetric = useCallback((metric: MetricKey, on: boolean) => {
     toggleChartMetric(metric, on);
@@ -419,7 +421,21 @@ export function TelemetryTimeline() {
           </div>
         )}
         
-        <div ref={scrollRef} className="overflow-y-auto pb-4 h-full scrollbar-none" onScroll={handleScroll}>
+        <div ref={scrollRef} className="overflow-y-auto pb-4 h-full scrollbar-none flex flex-col gap-3" onScroll={handleScroll}>
+          <div className="flex items-center gap-1.5 px-0.5 pb-2.5 border-b border-[var(--t-border)]">
+            <Switch
+              id="smooth-chart-traces"
+              checked={smoothChartTraces}
+              onCheckedChange={(v) => useUIStore.getState().setSmoothChartTraces(v)}
+              className="scale-75"
+            />
+            <Label
+              htmlFor="smooth-chart-traces"
+              className="text-xs cursor-pointer font-bold text-[var(--t-text)]"
+            >
+              Smooth Traces
+            </Label>
+          </div>
           <MetricSelector visible={visibleChartMetrics} onChange={toggleMetric} />
         </div>
         
