@@ -197,18 +197,18 @@ export function SettingsModal({ isOpen, onClose }: Props) {
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
                   className={cn(
-                    'flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 group cursor-pointer',
+                    'flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 group cursor-pointer border border-transparent',
                     activeTab === tab.key
-                      ? 'bg-[var(--t-primary)]/12 border border-[var(--t-primary)]/25 text-[var(--t-primary)]'
-                      : 'text-white/50 hover:text-white hover:bg-white/5 border border-transparent'
+                      ? 'bg-[var(--t-primary)]/12 border-[var(--t-primary)]/25 text-[var(--t-primary)]'
+                      : 'text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-panel)]'
                   )}
                 >
-                  <span className={cn('shrink-0 transition-colors', activeTab === tab.key ? 'text-[var(--t-primary)]' : 'text-white/40 group-hover:text-white/70')}>
+                  <span className={cn('shrink-0 transition-colors', activeTab === tab.key ? 'text-[var(--t-primary)]' : 'text-[var(--t-text-muted)] group-hover:text-[var(--t-text)]')}>
                     {tab.icon}
                   </span>
                   <div className="min-w-0">
                     <div className="text-xs font-semibold leading-none">{tab.label}</div>
-                    <div className={cn('text-[9px] mt-0.5 leading-none truncate', activeTab === tab.key ? 'text-[var(--t-primary)]/60' : 'text-white/30')}>
+                    <div className={cn('text-[9px] mt-0.5 leading-none truncate font-normal', activeTab === tab.key ? 'text-[var(--t-primary)]/70' : 'text-[var(--t-text-muted)]/50')}>
                       {tab.description}
                     </div>
                   </div>
@@ -216,17 +216,17 @@ export function SettingsModal({ isOpen, onClose }: Props) {
               ))}
  
               {/* Sidebar footer */}
-              <div className="mt-auto pt-3 px-1 border-t border-white/8">
-                <p className="text-[9px] text-white/20 leading-relaxed font-semibold">
+              <div className="mt-auto pt-3 px-1 border-t border-[var(--t-border)]">
+                <p className="text-[9px] text-[var(--t-text-muted)] opacity-60 leading-relaxed font-semibold">
                   Coaster HUD Studio
                 </p>
-                <p className="text-[9px] text-white/15">v1.0.1</p>
+                <p className="text-[9px] text-[var(--t-text-muted)] opacity-40">v1.0.1</p>
               </div>
             </div>
  
             {/* MAIN CONTENT AREA */}
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
-              <div key={activeTab} className={`w-full h-full ${slideDirection === 'bottom' ? 'animate-slide-in-bottom' : 'animate-slide-in-top'}`}>
+              <div key={activeTab} className={`w-full h-full flex flex-col min-h-0 overflow-hidden ${slideDirection === 'bottom' ? 'animate-slide-in-bottom' : 'animate-slide-in-top'}`}>
                 {activeTab === 'projects' && (
                   <ProjectsTab 
                     projects={projects}
@@ -264,7 +264,7 @@ export function SettingsModal({ isOpen, onClose }: Props) {
             </div>
           </div>
         ) : (
-          <div className="h-full flex-1 flex items-center justify-center gap-2 text-white/40 bg-[#08070f]">
+          <div className="h-full flex-1 flex items-center justify-center gap-2 text-[var(--t-text-muted)] bg-[var(--t-bg)]">
             <Loader2 className="w-6 h-6 animate-spin text-[var(--t-primary)]" />
             <span className="text-xs">Loading app settings...</span>
           </div>

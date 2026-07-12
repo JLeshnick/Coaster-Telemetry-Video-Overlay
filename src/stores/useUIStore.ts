@@ -41,6 +41,8 @@ interface UIState {
   /** Which telemetry metrics are visible in the chart (shared between normal + fullscreen views) */
   visibleChartMetrics: Set<MetricKey>;
   isResizing: boolean;
+  smoothChartTraces: boolean;
+  smoothWidgets: boolean;
 
   setStep: (step: WorkflowStep) => void;
   setSyncPanelTab: (tab: UIState['syncPanelTab']) => void;
@@ -57,6 +59,8 @@ interface UIState {
   setUnitSystem: (sys: 'imperial' | 'metric') => void;
   toggleChartMetric: (metric: MetricKey, on: boolean) => void;
   setIsResizing: (r: boolean) => void;
+  setSmoothChartTraces: (b: boolean) => void;
+  setSmoothWidgets: (b: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -75,6 +79,8 @@ export const useUIStore = create<UIState>((set) => ({
   unitSystem: (typeof localStorage !== 'undefined' && localStorage.getItem('unit-system') === 'metric') ? 'metric' : 'imperial',
   visibleChartMetrics: new Set<MetricKey>(DEFAULT_VISIBLE_METRICS),
   isResizing: false,
+  smoothChartTraces: (typeof localStorage !== 'undefined' && localStorage.getItem('smooth-chart-traces') === 'true'),
+  smoothWidgets: (typeof localStorage !== 'undefined' && localStorage.getItem('smooth-widgets') === 'true'),
 
   setStep: (step: WorkflowStep) => {
     set({ step });
@@ -107,4 +113,12 @@ export const useUIStore = create<UIState>((set) => ({
       return { visibleChartMetrics: next };
     }),
   setIsResizing: (isResizing: boolean) => set({ isResizing }),
+  setSmoothChartTraces: (smoothChartTraces: boolean) => {
+    try { localStorage.setItem('smooth-chart-traces', String(smoothChartTraces)); } catch { /* ignore */ }
+    set({ smoothChartTraces });
+  },
+  setSmoothWidgets: (smoothWidgets: boolean) => {
+    try { localStorage.setItem('smooth-widgets', String(smoothWidgets)); } catch { /* ignore */ }
+    set({ smoothWidgets });
+  },
 }));
