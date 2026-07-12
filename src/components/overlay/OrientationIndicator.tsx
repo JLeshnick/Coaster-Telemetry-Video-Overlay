@@ -22,7 +22,8 @@ export function OrientationIndicator({ roll, pitch, size = 'md' }: Props) {
 
   // 60 degrees of pitch moves the horizon to the edge of the circle
   const pitchScale = r / 60; 
-  const pitchOffset = normalizedPitch * pitchScale;
+  // Invert normalizedPitch so that nose-up (which may be reported as negative depending on the IMU axis convention) correctly translates the horizon DOWN
+  const pitchOffset = -normalizedPitch * pitchScale;
 
   return (
     <motion.div
