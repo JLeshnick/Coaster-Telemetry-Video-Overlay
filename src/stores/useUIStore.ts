@@ -25,6 +25,7 @@ interface UIState {
   showKeyboardHelp: boolean;
   chartHeight: ChartHeight;
   trackColorBy: 'speed' | 'gForce';
+  trackViewMode: '3d' | 'top' | 'side';
   /** True once an export has completed this session (drives the sidebar checkmark). */
   exportCompleted: boolean;
   /**
@@ -50,6 +51,7 @@ interface UIState {
   setShowKeyboardHelp: (s: boolean) => void;
   setChartHeight: (h: ChartHeight) => void;
   setTrackColorBy: (colorBy: 'speed' | 'gForce') => void;
+  setTrackViewMode: (mode: '3d' | 'top' | 'side') => void;
   setExportCompleted: (c: boolean) => void;
   setPreviewRenderer: (r: 'react' | 'canvas') => void;
   setSidebarWidth: (w: number) => void;
@@ -70,6 +72,7 @@ export const useUIStore = create<UIState>((set) => ({
   showKeyboardHelp: false,
   chartHeight: 'md',
   trackColorBy: 'speed',
+  trackViewMode: '3d',
   exportCompleted: false,
   previewRenderer: (typeof localStorage !== 'undefined' && localStorage.getItem('preview-renderer') === 'canvas') ? 'canvas' : 'react',
   sidebarWidth: 420,
@@ -93,6 +96,7 @@ export const useUIStore = create<UIState>((set) => ({
   setShowKeyboardHelp: (showKeyboardHelp: boolean) => set({ showKeyboardHelp }),
   setChartHeight: (chartHeight: ChartHeight) => set(() => ({ chartHeight, dataPanelHeight: CHART_HEIGHT_PX[chartHeight] })),
   setTrackColorBy: (trackColorBy: 'speed' | 'gForce') => set({ trackColorBy }),
+  setTrackViewMode: (trackViewMode: '3d' | 'top' | 'side') => set({ trackViewMode }),
   setExportCompleted: (exportCompleted: boolean) => set({ exportCompleted }),
   setPreviewRenderer: (previewRenderer: 'react' | 'canvas') => {
     try { localStorage.setItem('preview-renderer', previewRenderer); } catch { /* ignore */ }

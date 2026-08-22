@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChartPoint, ProcessedTelemetry, TelemetryFrame, TrackPoint } from '@/lib/types';
+import type { ChartPoint, ProcessedTelemetry, TelemetryFrame, TrackPoint, FusionDiagnostics } from '@/lib/types';
 import type { SensorType } from '@/lib/types';
 import { TIMELINE_HZ } from '@/lib/constants';
 import { useUIStore } from '@/stores/useUIStore';
@@ -11,6 +11,7 @@ interface TelemetryState {
   trackPoints: TrackPoint[];
   duration: number;
   sensorCoverage: Partial<Record<SensorType, number>>;
+  fusionStats: FusionDiagnostics | null;
   isReady: boolean;
 
   setData: (data: ProcessedTelemetry) => void;
@@ -19,13 +20,13 @@ interface TelemetryState {
   getInterpolatedFrame: (telemetryTime: number) => TelemetryFrame | null;
 }
 
-function interpolateValue(v1: number | null, v2: number | null, factor: number): number | null {
-  if (v1 === null || v2 === null) return v1 ?? v2;
+function interpolateValue(v1: number | null | undefined, v2: number | null | undefined, factor: number): number | null {
+  if (v1 === null || v1 === undefined || v2 === null || v2 === undefined) return (v1 ?? v2) ?? null;
   return v1 + (v2 - v1) * factor;
 }
 
-function interpolateAngle(a1: number | null, a2: number | null, factor: number): number | null {
-  if (a1 === null || a2 === null) return a1 ?? a2;
+function interpolateAngle(a1: number | null | undefined, a2: number | null | undefined, factor: number): number | null {
+  if (a1 === null || a1 === undefined || a2 === null || a2 === undefined) return (a1 ?? a2) ?? null;
   let diff = a2 - a1;
   // Normalize angular difference to [-180, 180] to find shortest path
   diff = ((diff + 180) % 360 + 360) % 360 - 180;
@@ -39,10 +40,11 @@ function generateSmoothedTimeline(timeline: TelemetryFrame[]): TelemetryFrame[] 
   const halfWin = Math.floor(windowSize / 2);
   const smoothed: TelemetryFrame[] = new Array(N);
 
-  const angleKeys = new Set(['roll', 'pitch', 'yaw', 'leanAngle', 'heading']);
+  const angleKeys = new Set(['roll', 'pitch', 'yaw', 'leanAngle', 'heading', 'bankAngle']);
   const scalarKeys = new Set([
     'speed', 'gForce', 'altitude', 'heartRate', 'dbfs', 
-    'angularVelocity', 'lateralG', 'longitudinalG', 'verticalG'
+    'angularVelocity', 'lateralG', 'longitudinalG', 'verticalG',
+    'jerk', 'kineticEnergy', 'potentialEnergy'
   ]);
 
   for (let i = 0; i < N; i++) {
@@ -105,6 +107,7 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
   trackPoints: [],
   duration: 0,
   sensorCoverage: {},
+  fusionStats: null,
   isReady: false,
 
   setData: (data) => {
@@ -116,6 +119,7 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
       trackPoints: data.trackPoints,
       duration: data.duration,
       sensorCoverage: data.sensorCoverage,
+      fusionStats: data.fusionStats ?? null,
       isReady: true,
     });
   },
@@ -128,6 +132,7 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
       trackPoints: [],
       duration: 0,
       sensorCoverage: {},
+      fusionStats: null,
       isReady: false,
     }),
 
@@ -177,6 +182,10 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
       lateralG: interpolateValue(f1.lateralG, f2.lateralG, factor),
       longitudinalG: interpolateValue(f1.longitudinalG, f2.longitudinalG, factor),
       verticalG: interpolateValue(f1.verticalG, f2.verticalG, factor),
+      jerk: interpolateValue(f1.jerk, f2.jerk, factor),
+      bankAngle: interpolateValue(f1.bankAngle, f2.bankAngle, factor),
+      kineticEnergy: interpolateValue(f1.kineticEnergy, f2.kineticEnergy, factor),
+      potentialEnergy: interpolateValue(f1.potentialEnergy, f2.potentialEnergy, factor),
     };
   },
 }));

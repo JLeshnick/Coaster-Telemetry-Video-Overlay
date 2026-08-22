@@ -26,6 +26,10 @@ export type MetricKey =
   | 'lateralG'
   | 'longitudinalG'
   | 'verticalG'
+  | 'jerk'
+  | 'bankAngle'
+  | 'kineticEnergy'
+  | 'potentialEnergy'
   | 'plot'
   | 'trackMap'
   | 'label'
@@ -107,6 +111,10 @@ export interface TelemetryFrame {
   lateralG: number | null;
   longitudinalG: number | null;
   verticalG: number | null;
+  jerk?: number | null;
+  bankAngle?: number | null;
+  kineticEnergy?: number | null;
+  potentialEnergy?: number | null;
 }
 
 // Downsampled point for chart rendering
@@ -126,6 +134,10 @@ export interface ChartPoint {
   lateralG: number | null;
   longitudinalG: number | null;
   verticalG: number | null;
+  jerk?: number | null;
+  bankAngle?: number | null;
+  kineticEnergy?: number | null;
+  potentialEnergy?: number | null;
 }
 
 // 3D track point for the Plotly map
@@ -138,12 +150,25 @@ export interface TrackPoint {
   gForce: number | null;
 }
 
+export interface FusionDiagnostics {
+  gForceCorrelation: number;
+  bankAngleAlignment: number;
+  altitudeConsistency: number;
+  noiseReductionDb: number;
+  peakGForce: number;
+  minGForce: number;
+  maxSpeedMph: number;
+  peakAltitudeFt: number;
+  status: 'optimal' | 'good' | 'degraded';
+}
+
 export interface ProcessedTelemetry {
   timeline: TelemetryFrame[];
   chartData: ChartPoint[];
   trackPoints: TrackPoint[];
   duration: number;
   sensorCoverage: Partial<Record<SensorType, number>>;
+  fusionStats?: FusionDiagnostics;
 }
 
 export interface DetectedFile {
