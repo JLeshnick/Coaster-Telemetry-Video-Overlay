@@ -4,29 +4,16 @@ import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { detectFiles } from '@/lib/file-detection';
 import { runPipeline } from '@/lib/data-pipeline';
-import { generateId } from '@/lib/utils';
-import type { WorkflowStep } from '@/lib/types';
-
-/**
- * Single source of truth for re-hydrating a saved project into the stores.
- *
- * Previously this logic was duplicated in ProjectModal.handleLoad AND inlined
- * in Header.tsx's Load-Project button with subtle differences. Both now call
- * this. The read strategy differs by host (Electron native `readFile` via the
- * injected electronAPI vs. browser File System Access handles stored on the
- * project record), so callers pass their resolved project payload; this module
- * handles everything from there.
- *
- * IMPORTANT: the reconstructed video/CSV `File` objects carry a `path` property
- * (Electron) — native export path resolution in useVideoExport depends on it,
- * so it must be preserved.
- */
+import { resetProjectSession, isSessionActive } from '@/lib/session';
+import { validateProjectDTO, type ProjectDTO } from '@/lib/project-schema';
+import type { WorkflowStep, DetectedFile, ProcessedTelemetry } from '@/lib/types';
 
 export interface RehydrateResult {
   ok: boolean;
   /** Step the wizard should land on after loading. */
   landingStep: WorkflowStep;
   error?: string;
+  warnings?: string[];
 }
 
 interface RehydrateOptions {
@@ -55,7 +42,7 @@ function landingStepFor(playbackStateJSON: string | undefined): WorkflowStep {
   try {
     if (playbackStateJSON) {
       const parsed = JSON.parse(playbackStateJSON);
-      const state = parsed?.state ?? parsed; // zustand persist wraps in { state, version }
+      const state = parsed?.state ?? parsed;
       if (state?.syncConfirmed || state?.syncPoint) return 'design';
     }
   } catch {
@@ -69,76 +56,101 @@ export async function rehydrateProject(
   opts: RehydrateOptions = {},
 ): Promise<RehydrateResult> {
   const { electronAPI, alreadyResolved, filePath } = opts;
-  const pStore = useProjectStore.getState();
+
+  // 1. Monotonic session guard for this load operation
+  const loadSessionId = resetProjectSession();
 
   try {
-    // ── Resolve the raw project JSON ───────────────────────────────────────
+    // 2. Resolve the raw project JSON
     let rawData = payload;
     if (!alreadyResolved && electronAPI && payload?.filePath) {
       const res = await electronAPI.readFile(payload.filePath);
-      if (!res.success) throw new Error(res.error);
+      if (!res.success) throw new Error(res.error || 'Failed to read project file from disk.');
       rawData = JSON.parse(new TextDecoder().decode(res.buffer));
     }
-    const resolvedFilePath = filePath ?? payload?.filePath;
+    const resolvedFilePath = filePath ?? payload?.filePath ?? null;
 
-    let videoDuration = 300;
+    // 3. Schema validation
+    const validation = validateProjectDTO(rawData);
+    if (!validation.valid || !validation.data) {
+      throw new Error(validation.error || 'Invalid project file schema.');
+    }
+    const projectDTO: ProjectDTO = validation.data;
+    const warnings = validation.warnings || [];
 
-    // ── Video ──────────────────────────────────────────────────────────────
-    if (electronAPI && rawData.videoFilePath) {
-      // Stream via file:// — never read the whole video into memory over IPC.
-      const size = rawData.videoMetadata?.fileSizeBytes || 0;
-      const file = new File([], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-      attachPath(file, rawData.videoFilePath, false);
+    // Check if session was interrupted while reading
+    if (!isSessionActive(loadSessionId)) {
+      return { ok: false, landingStep: 'upload', error: 'Project loading was superseded by a newer action.' };
+    }
+
+    // 4. Stage video
+    let stagedVideoFile: File | null = null;
+    const stagedVideoFilePath: string | null = projectDTO.videoFilePath ?? null;
+    const stagedVideoHandle: any = projectDTO.videoHandle ?? null;
+    let stagedVideoDuration = 300;
+
+    if (electronAPI && projectDTO.videoFilePath) {
+      const size = projectDTO.videoMetadata?.fileSizeBytes || 0;
+      const file = new File([], projectDTO.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
+      attachPath(file, projectDTO.videoFilePath, false);
       try {
         Object.defineProperty(file, 'size', { value: size, writable: false });
       } catch {
         (file as any).size = size;
       }
-      pStore.setVideoFilePath(rawData.videoFilePath);
-      pStore.setVideoFile(file);
+      stagedVideoFile = file;
 
-      const cleanPath = rawData.videoFilePath.replace(/\\/g, '/');
+      const cleanPath = projectDTO.videoFilePath.replace(/\\/g, '/');
       const videoUrl = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
-      videoDuration = await new Promise<number>((resolve) => {
+      stagedVideoDuration = await new Promise<number>((resolve) => {
         const v = document.createElement('video');
         v.onloadedmetadata = () => resolve(v.duration);
-        v.onerror = () => resolve(rawData.videoMetadata?.duration || 300);
+        v.onerror = () => resolve(projectDTO.videoMetadata?.duration || 300);
         v.src = videoUrl;
       });
-      usePlaybackStore.getState().setDuration(videoDuration);
-    } else if (rawData.videoHandle) {
-      if ((await rawData.videoHandle.queryPermission({ mode: 'read' })) !== 'granted') {
-        await rawData.videoHandle.requestPermission({ mode: 'read' });
+    } else if (projectDTO.videoHandle) {
+      if ((await projectDTO.videoHandle.queryPermission({ mode: 'read' })) !== 'granted') {
+        await projectDTO.videoHandle.requestPermission({ mode: 'read' });
       }
-      const file = await rawData.videoHandle.getFile();
-      pStore.setVideoFile(file);
-      pStore.setVideoHandle(rawData.videoHandle);
+      const file = await projectDTO.videoHandle.getFile();
+      stagedVideoFile = file;
 
       const videoUrl = URL.createObjectURL(file);
-      videoDuration = await new Promise<number>((resolve) => {
+      stagedVideoDuration = await new Promise<number>((resolve) => {
         const v = document.createElement('video');
         v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-        v.onerror = () => { resolve(rawData.videoMetadata?.duration || 300); URL.revokeObjectURL(videoUrl); };
+        v.onerror = () => { resolve(projectDTO.videoMetadata?.duration || 300); URL.revokeObjectURL(videoUrl); };
         v.src = videoUrl;
       });
-      usePlaybackStore.getState().setDuration(videoDuration);
     }
 
-    // ── Telemetry (prefer cached; else re-run the pipeline from CSVs) ───────
-    if (rawData.telemetryData) {
-      useTelemetryStore.getState().setData(rawData.telemetryData as any);
-      if (rawData.detectedFilePaths) {
-        const files = rawData.detectedFilePaths.map((df: any) => {
+    if (!isSessionActive(loadSessionId)) {
+      return { ok: false, landingStep: 'upload', error: 'Project loading was superseded.' };
+    }
+
+    // 5. Stage telemetry & detected CSVs
+    let stagedTelemetry: ProcessedTelemetry | null = projectDTO.telemetryData ? {
+      timeline: projectDTO.telemetryData.timeline,
+      chartData: projectDTO.telemetryData.chartData,
+      trackPoints: projectDTO.telemetryData.trackPoints,
+      duration: projectDTO.telemetryData.duration,
+      sensorCoverage: projectDTO.telemetryData.sensorCoverage || {},
+    } : null;
+
+    let stagedDetectedFiles: DetectedFile[] = [];
+
+    if (stagedTelemetry) {
+      if (projectDTO.detectedFilePaths) {
+        stagedDetectedFiles = projectDTO.detectedFilePaths.map((df) => {
           const file = new File([], df.name, { type: 'text/csv' });
           attachPath(file, df.path);
           try { Object.defineProperty(file, 'size', { value: df.size || 0, writable: false }); } catch { /* ignore */ }
           return { sensor: df.sensor as any, file, rowCount: df.rowCount || 0 };
         });
-        pStore.setDetectedFiles(files);
       }
-    } else if (electronAPI && rawData.detectedFilePaths?.length > 0) {
+    } else if (electronAPI && projectDTO.detectedFilePaths && projectDTO.detectedFilePaths.length > 0) {
       const files: File[] = [];
-      for (const df of rawData.detectedFilePaths) {
+      for (const df of projectDTO.detectedFilePaths) {
         if (!df.path) continue;
         try {
           const result = await electronAPI.readFile(df.path);
@@ -153,68 +165,74 @@ export async function rehydrateProject(
           console.warn(`Failed to load file at path: ${df.path}`, err);
         }
       }
-      const detected = detectFiles(files);
-      pStore.setDetectedFiles(detected);
-      if (detected.length > 0) {
-        const data = await runPipeline(detected, videoDuration, () => {});
-        useTelemetryStore.getState().setData(data);
+      stagedDetectedFiles = detectFiles(files);
+      if (stagedDetectedFiles.length > 0) {
+        stagedTelemetry = await runPipeline(stagedDetectedFiles, stagedVideoDuration, () => {});
       }
-    } else if (rawData.dataDirHandle) {
-      if ((await rawData.dataDirHandle.queryPermission({ mode: 'read' })) !== 'granted') {
-        await rawData.dataDirHandle.requestPermission({ mode: 'read' });
+    } else if (projectDTO.dataDirHandle) {
+      if ((await projectDTO.dataDirHandle.queryPermission({ mode: 'read' })) !== 'granted') {
+        await projectDTO.dataDirHandle.requestPermission({ mode: 'read' });
       }
       const files: File[] = [];
-      for await (const entry of rawData.dataDirHandle.values()) {
+      for await (const entry of projectDTO.dataDirHandle.values()) {
         if (entry.kind === 'file') files.push(await entry.getFile());
       }
-      const detected = detectFiles(files);
-      pStore.setDetectedFiles(detected);
-      pStore.setDataDirHandle(rawData.dataDirHandle);
-      if (detected.length > 0) {
-        const data = await runPipeline(detected, videoDuration, () => {});
-        useTelemetryStore.getState().setData(data);
+      stagedDetectedFiles = detectFiles(files);
+      if (stagedDetectedFiles.length > 0) {
+        stagedTelemetry = await runPipeline(stagedDetectedFiles, stagedVideoDuration, () => {});
       }
     }
 
-    // ── Metadata + persisted store slices ───────────────────────────────────
-    if (rawData.videoMetadata) pStore.setVideoMetadata(rawData.videoMetadata);
-    if (rawData.displayTimezone) pStore.setDisplayTimezone(rawData.displayTimezone);
+    // Final session activity check before atomic commit
+    if (!isSessionActive(loadSessionId)) {
+      return { ok: false, landingStep: 'upload', error: 'Project loading was superseded.' };
+    }
 
-    pStore.setProjectId(rawData.id);
-    pStore.setProjectName(rawData.name);
+    // 6. Atomic commit to live stores
+    const pStore = useProjectStore.getState();
+    pStore.setProjectId(projectDTO.id);
+    pStore.setProjectName(projectDTO.name);
     if (resolvedFilePath) pStore.setProjectFilePath(resolvedFilePath);
-    pStore.setLastSaved(rawData.updatedAt);
+    pStore.setLastSaved(projectDTO.updatedAt);
+    if (projectDTO.videoMetadata) pStore.setVideoMetadata(projectDTO.videoMetadata);
+    if (projectDTO.displayTimezone) pStore.setDisplayTimezone(projectDTO.displayTimezone);
+    if (stagedVideoHandle) pStore.setVideoHandle(stagedVideoHandle);
+    if (projectDTO.dataDirHandle) pStore.setDataDirHandle(projectDTO.dataDirHandle);
+    if (stagedDetectedFiles.length > 0) pStore.setDetectedFiles(stagedDetectedFiles);
 
-    localStorage.setItem('hud-storage', rawData.hudState || '{}');
-    localStorage.setItem('playback-storage', rawData.playbackState || '{}');
+    if (stagedVideoFile) {
+      if (stagedVideoFilePath) pStore.setVideoFilePath(stagedVideoFilePath);
+      pStore.setVideoFile(stagedVideoFile);
+    }
+    usePlaybackStore.getState().setDuration(stagedVideoDuration);
+
+    if (stagedTelemetry) {
+      useTelemetryStore.getState().setData(stagedTelemetry);
+    }
+
+    localStorage.setItem('hud-storage', projectDTO.hudState || '{}');
+    localStorage.setItem('playback-storage', projectDTO.playbackState || '{}');
     useHUDStore.persist.rehydrate();
     usePlaybackStore.persist.rehydrate();
-    
-    // Ensure playhead doesn't load before trim start
+
     const pbStore = usePlaybackStore.getState();
     if (pbStore.currentTime < pbStore.trimStart) {
       pbStore.setCurrentTime(pbStore.trimStart);
     }
 
-    return { ok: true, landingStep: landingStepFor(rawData.playbackState) };
+    return {
+      ok: true,
+      landingStep: landingStepFor(projectDTO.playbackState),
+      warnings: warnings.length > 0 ? warnings : undefined,
+    };
   } catch (e) {
     console.error('Project rehydrate failed:', e);
-    // Still restore HUD/playback config even if files are missing.
-    pStore.setProjectId(payload?.id || generateId());
-    pStore.setProjectName(payload?.name || 'Untitled');
-    pStore.setLastSaved(payload?.updatedAt || Date.now());
-    localStorage.setItem('hud-storage', payload?.hudState || '{}');
-    localStorage.setItem('playback-storage', payload?.playbackState || '{}');
-    useHUDStore.persist.rehydrate();
-    usePlaybackStore.persist.rehydrate();
-    const pbStore = usePlaybackStore.getState();
-    if (pbStore.currentTime < pbStore.trimStart) {
-      pbStore.setCurrentTime(pbStore.trimStart);
-    }
+    // On failure, ensure we don't leave partial, corrupted state
+    resetProjectSession();
     return {
       ok: false,
       landingStep: 'upload',
-      error: 'Failed to load project files. They may have been moved or deleted. Please re-upload them in the load screen.',
+      error: `Failed to load project: ${(e as Error).message || 'Corrupt or missing files'}`,
     };
   }
 }
