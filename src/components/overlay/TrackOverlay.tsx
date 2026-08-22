@@ -7,6 +7,33 @@ interface Props {
   height?: number;
 }
 
+function pointsToSmoothSvgPath(pts: Array<{ cx: number; cy: number }>): string {
+  if (!pts.length) return '';
+  if (pts.length === 1) return `M ${pts[0].cx.toFixed(1)} ${pts[0].cy.toFixed(1)}`;
+  if (pts.length === 2) {
+    return `M ${pts[0].cx.toFixed(1)} ${pts[0].cy.toFixed(1)} L ${pts[1].cx.toFixed(1)} ${pts[1].cy.toFixed(1)}`;
+  }
+
+  let d = `M ${pts[0].cx.toFixed(1)} ${pts[0].cy.toFixed(1)}`;
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = i > 0 ? pts[i - 1] : pts[0];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = i < pts.length - 2 ? pts[i + 2] : p2;
+
+    // Catmull-Rom to Cubic Bezier conversion
+    const cp1x = p1.cx + (p2.cx - p0.cx) / 6;
+    const cp1y = p1.cy + (p2.cy - p0.cy) / 6;
+    const cp2x = p2.cx - (p3.cx - p1.cx) / 6;
+    const cp2y = p2.cy - (p3.cy - p1.cy) / 6;
+
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.cx.toFixed(1)} ${p2.cy.toFixed(1)}`;
+  }
+
+  return d;
+}
+
 export function TrackOverlay({ width = 140, height = 140 }: Props) {
   const { trackPoints } = useTelemetryStore();
   const currentTime = usePlaybackStore((s) => s.currentTime);
@@ -32,7 +59,7 @@ export function TrackOverlay({ width = 140, height = 140 }: Props) {
     const rangeY = maxY - minY;
     const maxRange = Math.max(rangeX, rangeY) || 1;
 
-    // We want to fit inside the SVG size (e.g. 100) with padding
+    // Fit inside SVG with padding
     const padding = 8;
     const usable = 100 - padding * 2;
     const scale = usable / maxRange;
@@ -40,9 +67,6 @@ export function TrackOverlay({ width = 140, height = 140 }: Props) {
     const offsetX = padding + (usable - rangeX * scale) / 2;
     const offsetY = padding + (usable - rangeY * scale) / 2;
 
-    // Create SVG path data
-    // In SVG, positive Y is down, so we invert Y (usable - yScaled)
-    let pathData = '';
     const points: Array<{ cx: number; cy: number; t: number }> = [];
 
     for (let i = 0; i < trackPoints.length; i++) {
@@ -50,13 +74,9 @@ export function TrackOverlay({ width = 140, height = 140 }: Props) {
       const cx = offsetX + (p.x - minX) * scale;
       const cy = offsetY + usable - (p.y - minY) * scale;
       points.push({ cx, cy, t: p.t });
-      
-      if (i === 0) {
-        pathData += `M ${cx.toFixed(1)} ${cy.toFixed(1)}`;
-      } else {
-        pathData += ` L ${cx.toFixed(1)} ${cy.toFixed(1)}`;
-      }
     }
+
+    const pathData = pointsToSmoothSvgPath(points);
 
     return { pathData, points };
   }, [trackPoints]);

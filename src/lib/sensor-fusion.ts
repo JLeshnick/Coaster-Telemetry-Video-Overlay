@@ -305,6 +305,8 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
   // --- STAGE 2: INITIALIZATION ---
   let vx = 0, vy = 0, vz = 0;
   let posX = 0, posY = 0, posZ = 0;
+  let targetGpsX: number | null = null;
+  let targetGpsY: number | null = null;
   let orientIdx = 0;
   let gpsIdx = 0;
   let lastCorrectionT = prep.startT;
@@ -514,11 +516,10 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
         peakCorrectedTime = t;
       }
 
-      // Position correction
+      // Position anchor update (smooth guidance, no discrete teleport jumps)
       if (currentFix.localX !== undefined && currentFix.localY !== undefined) {
-        const posAlpha = alpha * CONFIG.COMP_FILTER_POSITION_ALPHA;
-        posX += posAlpha * (currentFix.localX - posX);
-        posY += posAlpha * (currentFix.localY - posY);
+        targetGpsX = currentFix.localX;
+        targetGpsY = currentFix.localY;
       }
     }
 
@@ -531,10 +532,23 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       vz *= scale;
     }
 
-    // Position integration
+    // Continuous smooth position guidance toward GPS anchor (eliminates staircase teleport jumps)
+    let posCorrVx = 0;
+    let posCorrVy = 0;
+    if (targetGpsX !== null && targetGpsY !== null) {
+      const errX = targetGpsX - posX;
+      const errY = targetGpsY - posY;
+      const errDist = Math.hypot(errX, errY);
+      const maxCorrSpeed = Math.max(0.5, Math.min(4.0, errDist * 0.35));
+      const corrFactor = 0.3; // smooth relaxation over ~3s
+      posCorrVx = Math.max(-maxCorrSpeed, Math.min(maxCorrSpeed, errX * corrFactor));
+      posCorrVy = Math.max(-maxCorrSpeed, Math.min(maxCorrSpeed, errY * corrFactor));
+    }
+
+    // Position integration (continuous C1 velocity path)
     if (dt > 0 && dt < 0.1) {
-      posX += vx * dt;
-      posY += vy * dt;
+      posX += (vx + posCorrVx) * dt;
+      posY += (vy + posCorrVy) * dt;
       posZ += vz * dt;
     }
 
