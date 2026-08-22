@@ -39,6 +39,14 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', f
   const divRef = useRef<HTMLDivElement | null>(null);
   const markerUpdateRef = useRef<number>(0);
   const prevClosestRef = useRef(-1);
+  const userCameraRef = useRef<any>(null);
+  const prevViewModeRef = useRef<string>(viewMode);
+
+  // If viewMode preset changes (user clicked 3D, Top, Side), update target camera
+  if (prevViewModeRef.current !== viewMode) {
+    userCameraRef.current = getCameraForViewMode(viewMode);
+    prevViewModeRef.current = viewMode;
+  }
 
   // Live playhead marker update loop
   useEffect(() => {
@@ -63,6 +71,10 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', f
           prevClosestRef.current = closest;
           const p = trackPoints[closest];
           try {
+            const el = divRef.current as any;
+            if (el?.layout?.scene?.camera) {
+              userCameraRef.current = { ...el.layout.scene.camera };
+            }
             Plotly.restyle(divRef.current, {
               x: [[p.x]],
               y: [[p.y]],
@@ -99,7 +111,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', f
       type: 'scatter3d',
       mode: 'lines',
       x: xs, y: ys, z: zs,
-      line: { width: 4, color: colorValues, colorscale },
+      line: { width: 5, color: colorValues, colorscale },
     };
 
     const markerTrace = {
@@ -109,27 +121,41 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', f
       marker: { size: 10, color: '#f87171' },
     };
 
+    const activeCamera = userCameraRef.current || getCameraForViewMode(viewMode);
+
     Plotly.react(
       divRef.current,
       [trackTrace, markerTrace],
       {
         paper_bgcolor: 'transparent',
         plot_bgcolor: 'transparent',
-        // uirevision preserves user rotate, pan, and zoom interactions when scrubbing
-        uirevision: `track-map-camera-${viewMode}`,
+        uirevision: 'user-camera-locked',
         scene: {
+          uirevision: 'user-camera-locked',
           bgcolor: 'rgba(0,0,0,0)',
           xaxis: { showgrid: false, zeroline: false, showticklabels: false },
           yaxis: { showgrid: false, zeroline: false, showticklabels: false },
           zaxis: { showgrid: false, zeroline: false, showticklabels: false },
-          camera: getCameraForViewMode(viewMode),
+          camera: activeCamera,
           aspectmode: 'data',
         },
         margin: { l: 0, r: 0, t: 0, b: 0 },
         showlegend: false,
       },
       { displayModeBar: false, responsive: true, scrollZoom: true }
-    );
+    ).then(() => {
+      const el = divRef.current as any;
+      if (el && el.on) {
+        if (el.removeAllListeners) el.removeAllListeners('plotly_relayout');
+        el.on('plotly_relayout', (eventData: any) => {
+          if (eventData && eventData['scene.camera']) {
+            userCameraRef.current = { ...eventData['scene.camera'] };
+          } else if (el.layout?.scene?.camera) {
+            userCameraRef.current = { ...el.layout.scene.camera };
+          }
+        });
+      }
+    });
   }, [trackPoints, colorBy, viewMode]);
   
   // Handle container resizing (e.g. dragging split panel)
