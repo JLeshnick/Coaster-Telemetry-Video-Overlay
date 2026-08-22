@@ -3,7 +3,7 @@ import type { VideoMetadata } from '@/stores/useProjectStore';
 import type { ProcessedTelemetry } from './types';
 
 export const CURRENT_SCHEMA_VERSION = 1;
-export const CURRENT_PIPELINE_VERSION = '2.0';
+export const CURRENT_PIPELINE_VERSION = '2.1';
 
 export interface PersistedDetectedFile {
   sensor: string;

@@ -6,7 +6,9 @@ import type { Quat } from './quaternion';
 
 const G = 9.81;
 
-export interface AccelPoint { t: number; gForce: number }
+export interface AccelPoint { t: number; gForce: number; accelMps2?: number }
+export interface JerkPoint { t: number; jerk: number }
+export interface BankAnglePoint { t: number; bankAngle: number }
 export interface LocationPoint {
   t: number; speed: number; altitude: number;
   lat: number; lon: number; bearing: number;
@@ -22,19 +24,36 @@ export interface MagPoint { t: number; heading: number }
 
 function movingAvg(arr: number[], window: number): number[] {
   const result: number[] = [];
-  let sum = 0;
+  const half = Math.floor(window / 2);
+  
+  // Running window sum with boundary clamping
   for (let i = 0; i < arr.length; i++) {
-    sum += arr[i];
-    if (i >= window) sum -= arr[i - window];
-    result.push(sum / Math.min(i + 1, window));
+    let count = 0;
+    let localSum = 0;
+    const start = Math.max(0, i - half);
+    const end = Math.min(arr.length, i + half + 1);
+    for (let j = start; j < end; j++) {
+      localSum += arr[j];
+      count++;
+    }
+    result.push(count > 0 ? localSum / count : arr[i]);
   }
   return result;
 }
 
-
-
 export function processAccelerometer(rows: RawRow[]): AccelPoint[] {
   if (!rows.length) return [];
+
+  // Check if data is already scalar G-force (e.g. G_force_processed_data.csv)
+  const first = rows[0];
+  const directG = getRowNumber(first, 'gForce', getRowNumber(first, 'accelerationg', NaN));
+  if (!isNaN(directG) || first['g_force'] !== undefined || (first['x'] === undefined && Object.keys(first).length <= 3)) {
+    return rows.map((r, i) => {
+      const g = getRowNumber(r, 'gForce', getRowNumber(r, 'accelerationg', getRowNumber(r, 'acceleration', 1.0)));
+      const t = getRowNumber(r, 'seconds_elapsed', i * 0.1);
+      return { t, gForce: g, accelMps2: g * G };
+    });
+  }
 
   const magnitudes = rows.map((r) => {
     const x = getRowNumber(r, 'x');
@@ -43,20 +62,147 @@ export function processAccelerometer(rows: RawRow[]): AccelPoint[] {
     return Math.sqrt(x * x + y * y + z * z);
   });
 
-  // Tare using first 100 points baseline
-  const tareWindow = Math.min(100, magnitudes.length);
-  const baseline = magnitudes.slice(0, tareWindow).reduce((a, b) => a + b, 0) / tareWindow;
+  // Check if data is already linear user acceleration (mean at rest ~ 0..2 m/s²)
+  // or uncalibrated total acceleration with gravity (mean at rest ~ 9.81 m/s²)
+  const sampleCount = Math.min(50, magnitudes.length);
+  const initialMean = magnitudes.slice(0, sampleCount).reduce((a, b) => a + b, 0) / sampleCount;
+  const isTotalAccel = initialMean > 6.0;
 
-  const smoothed = movingAvg(magnitudes, 21);
+  // 31-sample moving average (~0.31s window at 100Hz) removes high-frequency chassis vibration
+  const smoothed = movingAvg(magnitudes, 31);
+
+  return rows.map((r, i) => {
+    const aMag = smoothed[i];
+    // For user acceleration: G-force = a / G + 1.0 (baseline 1G).
+    // For total acceleration: G-force = a / G.
+    const gForce = isTotalAccel ? Math.max(0, aMag / G) : Math.max(0, aMag / G + 1.0);
+    return {
+      t: r.seconds_elapsed,
+      gForce,
+      accelMps2: aMag,
+    };
+  });
+}
+
+export function processJerk(rows: RawRow[], accelPoints?: AccelPoint[]): JerkPoint[] {
+  if (!rows.length) return [];
+
+  // Check if data is already processed jerk (e.g. Jerk_processed_data.csv)
+  const first = rows[0];
+  const directJerk = getRowNumber(first, 'jerk', getRowNumber(first, 'jerkg', NaN));
+  if (!isNaN(directJerk)) {
+    return rows.map((r, i) => ({
+      t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+      jerk: getRowNumber(r, 'jerk', getRowNumber(r, 'jerkg', 0)),
+    }));
+  }
+
+  const accels = accelPoints && accelPoints.length === rows.length
+    ? accelPoints.map((p) => p.accelMps2 ?? (p.gForce * G))
+    : processAccelerometer(rows).map((p) => p.accelMps2 ?? (p.gForce * G));
+
+  const jerkVals: number[] = new Array(rows.length);
+  for (let i = 0; i < rows.length; i++) {
+    const i0 = Math.max(0, i - 1);
+    const i1 = Math.min(rows.length - 1, i + 1);
+    const dt = (rows[i1].seconds_elapsed as number) - (rows[i0].seconds_elapsed as number);
+    if (dt > 0.001) {
+      jerkVals[i] = Math.abs(accels[i1] - accels[i0]) / dt;
+    } else {
+      jerkVals[i] = 0;
+    }
+  }
+
+  // Smooth jerk values with a moving average (~0.5s window)
+  const smoothedJerk = movingAvg(jerkVals, 51);
 
   return rows.map((r, i) => ({
     t: r.seconds_elapsed,
-    gForce: Math.max(0, (smoothed[i] - baseline) / G + 1),
+    jerk: smoothedJerk[i],
   }));
+}
+
+export function processBankAngle(rows: RawRow[]): BankAnglePoint[] {
+  if (!rows.length) return [];
+
+  // Check if data is already processed bank angle (e.g. Inversions_processed_data.csv)
+  const first = rows[0];
+  const directBank = getRowNumber(first, 'bankAngle', getRowNumber(first, 'inversionbankdeg', getRowNumber(first, 'inversionsdeg', NaN)));
+  if (!isNaN(directBank)) {
+    return rows.map((r, i) => ({
+      t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+      bankAngle: getRowNumber(r, 'bankAngle', getRowNumber(r, 'inversionbankdeg', getRowNumber(r, 'inversionsdeg', 0))),
+    }));
+  }
+
+  // Find initial station orientation quaternion
+  const sampleCount = Math.min(30, rows.length);
+  let sumW = 0, sumX = 0, sumY = 0, sumZ = 0, count = 0;
+  for (let i = 0; i < sampleCount; i++) {
+    const r = rows[i];
+    if (typeof r.qw === 'number' && typeof r.qx === 'number' && typeof r.qy === 'number' && typeof r.qz === 'number') {
+      sumW += r.qw;
+      sumX += r.qx;
+      sumY += r.qy;
+      sumZ += r.qz;
+      count++;
+    }
+  }
+
+  let q0: Quat | null = null;
+  if (count > 0) {
+    q0 = quatNormalize({ w: sumW / count, x: sumX / count, y: sumY / count, z: sumZ / count });
+  }
+
+  const q0Conj = q0 ? quatConjugate(q0) : null;
+  const toDeg = 180 / Math.PI;
+
+  return rows.map((r) => {
+    if (q0Conj && typeof r.qw === 'number' && typeof r.qx === 'number' && typeof r.qy === 'number' && typeof r.qz === 'number') {
+      const q = { w: r.qw, x: r.qx, y: r.qy, z: r.qz };
+      // q_rel = q * q0_conj
+      const qRel = quatMultiply(q, q0Conj);
+      // Roll from relative quaternion: atan2(2*(w*x + y*z), 1 - 2*(x*x + y*y))
+      const sinrCosp = 2 * (qRel.w * qRel.x + qRel.y * qRel.z);
+      const cosrCosp = 1 - 2 * (qRel.x * qRel.x + qRel.y * qRel.y);
+      const rollRel = Math.atan2(sinrCosp, cosrCosp) * toDeg;
+      // Bank Angle in coaster telemetry is represented as negative absolute deflection (-|roll|)
+      return {
+        t: r.seconds_elapsed,
+        bankAngle: -Math.abs(rollRel),
+      };
+    }
+
+    // Fallback if quaternions are missing
+    const roll = getRowNumber(r, 'roll') * toDeg;
+    return {
+      t: r.seconds_elapsed,
+      bankAngle: -Math.abs(roll),
+    };
+  });
 }
 
 export function processLocation(rows: RawRow[]): LocationPoint[] {
   if (!rows.length) return [];
+  const first = rows[0];
+
+  // If already X (ft), Y (ft) (e.g. Track_length_processed_data.csv)
+  if (first['xft'] !== undefined || (first['x'] !== undefined && first['latitude'] === undefined)) {
+    return rows.map((r, i) => {
+      const t = getRowNumber(r, 'seconds_elapsed', i * 0.3);
+      const x = getRowNumber(r, 'x', getRowNumber(r, 'xft', 0));
+      const y = getRowNumber(r, 'y', getRowNumber(r, 'yft', 0));
+      return {
+        t,
+        speed: 0,
+        altitude: 0,
+        lat: 0, lon: 0, bearing: 0,
+        trackX: x / METERS_TO_FEET, // trackX in meters internally
+        trackY: y / METERS_TO_FEET,
+      };
+    });
+  }
+
   const originLat = getRowNumber(rows[0], 'latitude');
   const originLon = getRowNumber(rows[0], 'longitude');
   const baseAlt = getRowNumber(rows[0], 'altitude');
@@ -80,9 +226,45 @@ export function processLocation(rows: RawRow[]): LocationPoint[] {
 
 export function processBarometer(rows: RawRow[]): BaroPoint[] {
   if (!rows.length) return [];
-  return rows.map((r) => ({
-    t: r.seconds_elapsed,
-    altitude: (getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude')) * METERS_TO_FEET, // meters → feet
+  const first = rows[0];
+  const isDirectFeet = first['verticaldisplacementft'] !== undefined || first['relativeheightft'] !== undefined || first['heightft'] !== undefined || first['altitudeft'] !== undefined;
+  const initialPressure = getRowNumber(rows[0], 'pressure', 1013.25);
+
+  return rows.map((r, i) => {
+    let rawAlt: number;
+    if (r['relative_altitude'] !== undefined || r['relativealtitude'] !== undefined || r['relativeAltitude'] !== undefined) {
+      rawAlt = getRowNumber(r, 'relative_altitude', getRowNumber(r, 'relativealtitude', getRowNumber(r, 'relativeAltitude', 0)));
+    } else if (r['altitude'] !== undefined || r['altitudeft'] !== undefined || r['verticaldisplacementft'] !== undefined || r['height'] !== undefined || r['heightft'] !== undefined) {
+      rawAlt = getRowNumber(r, 'altitude', getRowNumber(r, 'altitudeft', getRowNumber(r, 'verticaldisplacementft', getRowNumber(r, 'height', 0))));
+    } else if (r['pressure'] !== undefined) {
+      // Hypsometric formula from barometric pressure: h = 44330 * (1 - (P / P0)^(1/5.255))
+      const p = getRowNumber(r, 'pressure', initialPressure);
+      rawAlt = 44330 * (1 - Math.pow(p / initialPressure, 0.190284)); // in meters
+    } else {
+      rawAlt = 0;
+    }
+
+    return {
+      t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+      altitude: isDirectFeet ? rawAlt : rawAlt * METERS_TO_FEET, // ensure altitude is always in feet
+    };
+  });
+}
+
+export function processSpeed(rows: RawRow[]): Array<{ t: number; speed: number }> {
+  if (!rows.length) return [];
+  return rows.map((r, i) => ({
+    t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+    speed: getRowNumber(r, 'speed', getRowNumber(r, 'speedmph', 0)),
+  }));
+}
+
+export function processEnergy(rows: RawRow[]): Array<{ t: number; kineticEnergy: number; potentialEnergy: number }> {
+  if (!rows.length) return [];
+  return rows.map((r, i) => ({
+    t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+    kineticEnergy: getRowNumber(r, 'kineticEnergy', getRowNumber(r, 'kineticenergyj', 0)),
+    potentialEnergy: getRowNumber(r, 'potentialEnergy', getRowNumber(r, 'potentialenergyj', 0)),
   }));
 }
 

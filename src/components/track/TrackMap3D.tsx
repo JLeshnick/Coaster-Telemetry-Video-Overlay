@@ -5,15 +5,48 @@ import { usePlaybackStore } from '@/stores/usePlaybackStore';
 
 interface Props {
   colorBy: 'speed' | 'gForce';
+  viewMode?: '3d' | 'top' | 'side';
   fullHeight?: boolean;
   videoRef: React.RefObject<HTMLVideoElement | null>;
 }
 
-export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoRef }: Props) {
+const getCameraForViewMode = (mode: '3d' | 'top' | 'side') => {
+  switch (mode) {
+    case 'top':
+      return {
+        eye: { x: 0, y: 0.0001, z: 2.8 },
+        up: { x: 0, y: 1, z: 0 },
+        projection: { type: 'orthographic' },
+      };
+    case 'side':
+      return {
+        eye: { x: 0, y: -2.8, z: 0.0001 },
+        up: { x: 0, y: 0, z: 1 },
+        projection: { type: 'orthographic' },
+      };
+    case '3d':
+    default:
+      return {
+        eye: { x: 1.3, y: -1.5, z: 1.1 },
+        up: { x: 0, y: 0, z: 1 },
+        projection: { type: 'perspective' },
+      };
+  }
+};
+
+export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', fullHeight, videoRef }: Props) {
   const { trackPoints } = useTelemetryStore();
   const divRef = useRef<HTMLDivElement | null>(null);
   const markerUpdateRef = useRef<number>(0);
   const prevClosestRef = useRef(-1);
+  const userCameraRef = useRef<any>(null);
+  const prevViewModeRef = useRef<string>(viewMode);
+
+  // If viewMode preset changes (user clicked 3D, Top, Side), update target camera
+  if (prevViewModeRef.current !== viewMode) {
+    userCameraRef.current = getCameraForViewMode(viewMode);
+    prevViewModeRef.current = viewMode;
+  }
 
   // Live playhead marker update loop
   useEffect(() => {
@@ -38,6 +71,10 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
           prevClosestRef.current = closest;
           const p = trackPoints[closest];
           try {
+            const el = divRef.current as any;
+            if (el?.layout?.scene?.camera) {
+              userCameraRef.current = { ...el.layout.scene.camera };
+            }
             Plotly.restyle(divRef.current, {
               x: [[p.x]],
               y: [[p.y]],
@@ -56,7 +93,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
     return () => cancelAnimationFrame(markerUpdateRef.current);
   }, [trackPoints, videoRef]);
 
-  // Initial plot rendering
+  // Initial plot rendering & view updates
   useEffect(() => {
     if (!divRef.current || !trackPoints.length) return;
 
@@ -64,18 +101,6 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
     const ys = trackPoints.map((p) => p.y);
     const zs = trackPoints.map((p) => p.z);
     const colorValues = trackPoints.map((p) => (colorBy === 'speed' ? p.speed : p.gForce) ?? 0);
-
-    // Compute centroid so camera always centers on the track, regardless of coordinate system.
-    // Plotly's camera.center uses normalized scene coordinates (data range maps to [-0.5, 0.5]).
-    const xMin = Math.min(...xs), xMax = Math.max(...xs);
-    const yMin = Math.min(...ys), yMax = Math.max(...ys);
-    const zMin = Math.min(...zs), zMax = Math.max(...zs);
-    const maxRange = Math.max(xMax - xMin, yMax - yMin, zMax - zMin) || 1;
-    const normCx = ((xMin + xMax) / 2 - (xMin + xMax) / 2) / maxRange; // always 0
-    const normCy = ((yMin + yMax) / 2 - (yMin + yMax) / 2) / maxRange; // always 0
-    const normCz = ((zMin + zMax) / 2 - (zMin + zMax) / 2) / maxRange; // always 0
-    // These are always 0 because Plotly auto-centers per-axis — the real fix is aspectmode: 'data'
-    void normCx; void normCy; void normCz;
 
     const colorscale: [number, string][] =
       colorBy === 'speed'
@@ -86,7 +111,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
       type: 'scatter3d',
       mode: 'lines',
       x: xs, y: ys, z: zs,
-      line: { width: 4, color: colorValues, colorscale },
+      line: { width: 5, color: colorValues, colorscale },
     };
 
     const markerTrace = {
@@ -96,31 +121,42 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, fullHeight, videoR
       marker: { size: 10, color: '#f87171' },
     };
 
+    const activeCamera = userCameraRef.current || getCameraForViewMode(viewMode);
+
     Plotly.react(
       divRef.current,
       [trackTrace, markerTrace],
       {
         paper_bgcolor: 'transparent',
         plot_bgcolor: 'transparent',
+        uirevision: 'user-camera-locked',
         scene: {
+          uirevision: 'user-camera-locked',
           bgcolor: 'rgba(0,0,0,0)',
           xaxis: { showgrid: false, zeroline: false, showticklabels: false },
           yaxis: { showgrid: false, zeroline: false, showticklabels: false },
           zaxis: { showgrid: false, zeroline: false, showticklabels: false },
-          // aspectmode: 'data' auto-scales each axis to the data range, so the track fills the view.
-          // Eye position is top-down slightly angled, center at origin (Plotly normalizes automatically).
-          camera: {
-            eye: { x: 0, y: -1.8, z: 1.5 },
-            up: { x: 0, y: 0, z: 1 },
-          },
+          camera: activeCamera,
           aspectmode: 'data',
         },
         margin: { l: 0, r: 0, t: 0, b: 0 },
         showlegend: false,
       },
       { displayModeBar: false, responsive: true, scrollZoom: true }
-    );
-  }, [trackPoints, colorBy]);
+    ).then(() => {
+      const el = divRef.current as any;
+      if (el && el.on) {
+        if (el.removeAllListeners) el.removeAllListeners('plotly_relayout');
+        el.on('plotly_relayout', (eventData: any) => {
+          if (eventData && eventData['scene.camera']) {
+            userCameraRef.current = { ...eventData['scene.camera'] };
+          } else if (el.layout?.scene?.camera) {
+            userCameraRef.current = { ...el.layout.scene.camera };
+          }
+        });
+      }
+    });
+  }, [trackPoints, colorBy, viewMode]);
   
   // Handle container resizing (e.g. dragging split panel)
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { rotateVec3, quatConjugate, quatNormalize, slerp } from './quaternion';
+import { rotateVec3, quatNormalize, slerp } from './quaternion';
 import type { Quat, Vec3 } from './quaternion';
 import type { RawRow } from './types';
 import { getRowNumber } from './row-utils';
@@ -21,6 +21,9 @@ export interface FusedPoint {
   lateralG: number;
   longitudinalG: number;
   verticalG: number;
+  pitch?: number;
+  roll?: number;
+  yaw?: number;
 }
 
 export interface FusionInput {
@@ -206,7 +209,7 @@ function estimateBias(
       orientIdx = result.idx;
 
       const aBody = extractAccel(row);
-      const aWorld = rotateVec3(quatConjugate(result.quat), aBody);
+      const aWorld = rotateVec3(result.quat, aBody);
 
       sumX += aWorld.x;
       sumY += aWorld.y;
@@ -305,6 +308,8 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
   // --- STAGE 2: INITIALIZATION ---
   let vx = 0, vy = 0, vz = 0;
   let posX = 0, posY = 0, posZ = 0;
+  let targetGpsX: number | null = null;
+  let targetGpsY: number | null = null;
   let orientIdx = 0;
   let gpsIdx = 0;
   let lastCorrectionT = prep.startT;
@@ -336,7 +341,7 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
 
     // Body-to-world rotation with bias correction
     const aBody = extractAccel(row);
-    const aWorldRaw = rotateVec3(quatConjugate(quatResult.quat), {
+    const aWorldRaw = rotateVec3(quatResult.quat, {
       x: aBody.x - runningBiasX,
       y: aBody.y - runningBiasY,
       z: aBody.z - runningBiasZ,
@@ -514,11 +519,10 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
         peakCorrectedTime = t;
       }
 
-      // Position correction
+      // Position anchor update (smooth guidance, no discrete teleport jumps)
       if (currentFix.localX !== undefined && currentFix.localY !== undefined) {
-        const posAlpha = alpha * CONFIG.COMP_FILTER_POSITION_ALPHA;
-        posX += posAlpha * (currentFix.localX - posX);
-        posY += posAlpha * (currentFix.localY - posY);
+        targetGpsX = currentFix.localX;
+        targetGpsY = currentFix.localY;
       }
     }
 
@@ -531,11 +535,46 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       vz *= scale;
     }
 
-    // Position integration
+    // Calculate Euler angles and forward tangent vector in world frame from orientation quaternion
+    const q = quatResult.quat;
+    const sinPitch = 2 * (q.w * q.x - q.y * q.z);
+    const pitch = Math.asin(Math.max(-1, Math.min(1, sinPitch)));
+    const roll = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.x * q.x + q.y * q.y));
+    const yaw = Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.x * q.x + q.z * q.z));
+    const forwardTangent = rotateVec3(q, { x: 0, y: 1, z: 0 });
+
+    // Blend velocity vector direction with 3D forward tangent during high-speed movement
+    if (speed > 1.5) {
+      const tangentBlend = 0.25;
+      vx = (1 - tangentBlend) * vx + tangentBlend * speed * forwardTangent.x;
+      vy = (1 - tangentBlend) * vy + tangentBlend * speed * forwardTangent.y;
+      vz = (1 - tangentBlend) * vz + tangentBlend * speed * forwardTangent.z;
+    }
+
+    // Continuous smooth position guidance toward GPS anchor (eliminates staircase teleport jumps)
+    let posCorrVx = 0;
+    let posCorrVy = 0;
+    if (targetGpsX !== null && targetGpsY !== null) {
+      const errX = targetGpsX - posX;
+      const errY = targetGpsY - posY;
+      const errDist = Math.hypot(errX, errY);
+      const maxCorrSpeed = Math.max(0.5, Math.min(4.0, errDist * 0.35));
+      const corrFactor = 0.3; // smooth relaxation over ~3s
+      posCorrVx = Math.max(-maxCorrSpeed, Math.min(maxCorrSpeed, errX * corrFactor));
+      posCorrVy = Math.max(-maxCorrSpeed, Math.min(maxCorrSpeed, errY * corrFactor));
+    }
+
+    // Position integration (continuous C1 velocity path)
     if (dt > 0 && dt < 0.1) {
-      posX += vx * dt;
-      posY += vy * dt;
+      posX += (vx + posCorrVx) * dt;
+      posY += (vy + posCorrVy) * dt;
       posZ += vz * dt;
+
+      // Blend Z altitude toward calibrated barometer elevation
+      const currentBaroAlt = prep.altAtTime(t);
+      if (currentBaroAlt !== 0 || prep.peakAlt > 0) {
+        posZ += 0.05 * (currentBaroAlt - posZ);
+      }
     }
 
     // Directional g-force decomposition
@@ -565,6 +604,9 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       lateralG,
       longitudinalG,
       verticalG,
+      pitch,
+      roll,
+      yaw,
     });
 
     prevAWorld = aWorld;

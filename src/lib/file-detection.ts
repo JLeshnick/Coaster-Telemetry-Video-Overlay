@@ -1,15 +1,16 @@
 import type { DetectedFile, SensorType } from './types';
 
-// Ordered by priority. WatchLocation is listed before Location so it wins 'location'
-// when both are present (Watch GPS ~3 Hz vs iPhone ~1 Hz).
-// Location.csv is ALSO captured as 'locationPhone' when WatchLocation is the primary,
-// so the pipeline can merge both for a denser, more accurate GPS track.
+// Ordered by priority.
 const FILENAME_PATTERNS: Array<{ sensor: SensorType; patterns: RegExp[] }> = [
-  { sensor: 'accelerometer', patterns: [/^accelerometer(?!uncal)/i] },
-  { sensor: 'location',      patterns: [/^watchlocation/i, /^location(?!data)/i] },
+  { sensor: 'accelerometer', patterns: [/^accelerometer(?!uncal)/i, /^g_force_processed/i, /^g_force/i, /^gforce/i] },
+  { sensor: 'location',      patterns: [/^watchlocation/i, /^location(?!data)/i, /^track_length_processed/i, /^track_length/i, /^gps_processed/i] },
   { sensor: 'locationPhone', patterns: [/^location(?!data)/i] },  // Location.csv only
-  { sensor: 'barometer',     patterns: [/^watchbarometer/i, /^barometer/i] },
-  { sensor: 'heartRate',     patterns: [/^heartrate/i] },
+  { sensor: 'barometer',     patterns: [/^watchbarometer/i, /^barometer/i, /^height_processed/i, /^altitude_processed/i, /^height/i, /^altitude/i] },
+  { sensor: 'speed',         patterns: [/^speed_processed/i, /^speed/i, /^velocity_processed/i] },
+  { sensor: 'bankAngle',     patterns: [/^inversions_processed/i, /^inversions/i, /^bank_angle_processed/i, /^bank_angle/i, /^bankangle/i] },
+  { sensor: 'jerk',          patterns: [/^jerk_processed/i, /^jerk/i] },
+  { sensor: 'energy',        patterns: [/^energy_processed/i, /^energy/i] },
+  { sensor: 'heartRate',     patterns: [/^heartrate/i, /^heart_rate_processed/i, /^heart_rate/i] },
   { sensor: 'gyroscope',     patterns: [/^gyroscope(?!uncal)/i] },
   { sensor: 'orientation',   patterns: [/^orientation/i] },
   { sensor: 'gravity',       patterns: [/^gravity/i] },
@@ -21,7 +22,7 @@ const FILENAME_PATTERNS: Array<{ sensor: SensorType; patterns: RegExp[] }> = [
 const REQUIRED_SENSORS: SensorType[] = ['accelerometer', 'location'];
 const OPTIONAL_SENSORS: SensorType[] = [
   'locationPhone', 'barometer', 'heartRate', 'gyroscope', 'orientation',
-  'gravity', 'microphone', 'magnetometer',
+  'gravity', 'microphone', 'magnetometer', 'speed', 'bankAngle', 'jerk', 'energy'
 ];
 
 export { REQUIRED_SENSORS, OPTIONAL_SENSORS };
@@ -65,6 +66,16 @@ export function detectFiles(files: File[]): DetectedFile[] {
 
 export function getMissingRequired(detected: DetectedFile[]): SensorType[] {
   const found = new Set(detected.map((d) => d.sensor));
-  // 'location' is required; 'locationPhone' is optional secondary
-  return REQUIRED_SENSORS.filter((s) => !found.has(s));
+  const hasDynamics = found.has('accelerometer') || found.has('speed');
+  const hasSpatial = found.has('location') || found.has('barometer');
+
+  // If we have either valid processed set or raw required set, allow proceed
+  if (hasDynamics && (hasSpatial || found.size >= 2)) {
+    return [];
+  }
+
+  const missing: SensorType[] = [];
+  if (!found.has('accelerometer') && !found.has('speed')) missing.push('accelerometer');
+  if (!found.has('location') && !found.has('barometer')) missing.push('location');
+  return missing;
 }

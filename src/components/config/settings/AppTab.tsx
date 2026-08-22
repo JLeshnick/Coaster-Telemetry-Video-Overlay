@@ -1,4 +1,4 @@
-import { RefreshCw, Keyboard } from 'lucide-react';
+import { RefreshCw, Keyboard, ExternalLink, GitBranch, GitCommit, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface AppTabProps {
@@ -7,6 +7,8 @@ interface AppTabProps {
   updateResult: string | null;
   handleResetLocalStorage: () => void;
 }
+
+const GITHUB_REPO = 'https://github.com/JLeshnick/Coaster-Telemetry-Video-Overlay';
 
 const KEYBOARD_SHORTCUTS = [
   { group: 'Playback', shortcuts: [
@@ -27,6 +29,14 @@ const KEYBOARD_SHORTCUTS = [
 ];
 
 export function AppTab({ handleCheckForUpdates, updateChecking, updateResult, handleResetLocalStorage }: AppTabProps) {
+  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.9';
+  const branch = typeof __GIT_BRANCH__ !== 'undefined' ? __GIT_BRANCH__ : 'main';
+  const commitHash = typeof __GIT_COMMIT_HASH__ !== 'undefined' ? __GIT_COMMIT_HASH__ : 'dev';
+
+  const branchUrl = `${GITHUB_REPO}/tree/${branch}`;
+  const commitUrl = `${GITHUB_REPO}/commit/${commitHash}`;
+  const releasesUrl = `${GITHUB_REPO}/releases`;
+
   return (
     <div className="flex-1 overflow-y-auto p-6 font-sans">
       <div className="max-w-2xl space-y-6 text-left">
@@ -41,11 +51,59 @@ export function AppTab({ handleCheckForUpdates, updateChecking, updateResult, ha
             <div className="flex justify-between items-center border-b border-[var(--t-border)] pb-3">
               <div className="flex flex-col">
                 <span className="text-xs font-bold text-[var(--t-text)]">Software Version</span>
-                <span className="text-[10px] text-[var(--t-text-muted)] mt-0.5 font-normal">Desktop Application Release</span>
+                <span className="text-[10px] text-[var(--t-text-muted)] mt-0.5 font-normal">
+                  Coaster HUD Studio Release
+                </span>
               </div>
-              <span className="px-2.5 py-1 rounded-lg bg-[var(--t-primary)]/10 border border-[var(--t-primary)]/20 text-xxs font-bold text-[var(--t-primary)]">
-                v1.0.1
-              </span>
+              <div className="flex items-center gap-2">
+                <a
+                  href={releasesUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group px-2.5 py-1 rounded-lg bg-[var(--t-primary)]/10 hover:bg-[var(--t-primary)]/20 border border-[var(--t-primary)]/20 hover:border-[var(--t-primary)]/40 text-xxs font-bold font-mono text-[var(--t-primary)] flex items-center gap-1.5 transition-all cursor-pointer"
+                  title="View releases on GitHub"
+                >
+                  <Tag className="w-3 h-3 opacity-70" />
+                  <span>v{version}</span>
+                  <ExternalLink className="w-2.5 h-2.5 opacity-50 group-hover:opacity-100 transition-opacity" />
+                </a>
+              </div>
+            </div>
+
+            {/* Build & Git Environment Info */}
+            <div className="grid grid-cols-2 gap-3 py-1 text-xs border-b border-[var(--t-border)] pb-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] text-[var(--t-text-muted)] font-semibold uppercase tracking-wider flex items-center gap-1">
+                  <GitBranch className="w-3 h-3 text-[var(--t-primary)]" />
+                  Active Branch
+                </span>
+                <a
+                  href={branchUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex items-center gap-1.5 font-mono text-xxs text-[var(--t-primary)] bg-[var(--t-bg-alt)] hover:bg-[var(--t-primary)]/15 px-2 py-1 rounded border border-[var(--t-border)] hover:border-[var(--t-primary)]/30 w-fit font-bold transition-all cursor-pointer"
+                  title={`View branch '${branch}' on GitHub`}
+                >
+                  <span>{branch}</span>
+                  <ExternalLink className="w-2.5 h-2.5 opacity-50 group-hover:opacity-100 transition-opacity" />
+                </a>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] text-[var(--t-text-muted)] font-semibold uppercase tracking-wider flex items-center gap-1">
+                  <GitCommit className="w-3 h-3 text-[var(--t-primary)]" />
+                  Git Commit
+                </span>
+                <a
+                  href={commitUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex items-center gap-1.5 font-mono text-xxs text-[var(--t-primary)] bg-[var(--t-bg-alt)] hover:bg-[var(--t-primary)]/15 px-2 py-1 rounded border border-[var(--t-border)] hover:border-[var(--t-primary)]/30 w-fit font-bold transition-all cursor-pointer"
+                  title={`View commit ${commitHash} on GitHub`}
+                >
+                  <span>{commitHash}</span>
+                  <ExternalLink className="w-2.5 h-2.5 opacity-50 group-hover:opacity-100 transition-opacity" />
+                </a>
+              </div>
             </div>
 
             <div className="flex flex-col gap-2">

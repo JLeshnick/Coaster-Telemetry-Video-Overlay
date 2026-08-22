@@ -5,7 +5,8 @@ import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { detectFiles } from '@/lib/file-detection';
 import { runPipeline } from '@/lib/data-pipeline';
 import { resetProjectSession, isSessionActive } from '@/lib/session';
-import { validateProjectDTO, type ProjectDTO } from '@/lib/project-schema';
+import { validateProjectDTO, type ProjectDTO, CURRENT_PIPELINE_VERSION } from '@/lib/project-schema';
+import { catmullRomSpline3D } from '@/lib/interpolation';
 import type { WorkflowStep, DetectedFile, ProcessedTelemetry } from '@/lib/types';
 
 export interface RehydrateResult {
@@ -129,26 +130,19 @@ export async function rehydrateProject(
     }
 
     // 5. Stage telemetry & detected CSVs
-    let stagedTelemetry: ProcessedTelemetry | null = projectDTO.telemetryData ? {
+    const needsPipelineUpgrade = projectDTO.pipelineVersion !== CURRENT_PIPELINE_VERSION;
+    let stagedTelemetry: ProcessedTelemetry | null = (!needsPipelineUpgrade && projectDTO.telemetryData) ? {
       timeline: projectDTO.telemetryData.timeline,
       chartData: projectDTO.telemetryData.chartData,
-      trackPoints: projectDTO.telemetryData.trackPoints,
+      trackPoints: catmullRomSpline3D(projectDTO.telemetryData.trackPoints),
       duration: projectDTO.telemetryData.duration,
       sensorCoverage: projectDTO.telemetryData.sensorCoverage || {},
     } : null;
 
     let stagedDetectedFiles: DetectedFile[] = [];
 
-    if (stagedTelemetry) {
-      if (projectDTO.detectedFilePaths) {
-        stagedDetectedFiles = projectDTO.detectedFilePaths.map((df) => {
-          const file = new File([], df.name, { type: 'text/csv' });
-          attachPath(file, df.path);
-          try { Object.defineProperty(file, 'size', { value: df.size || 0, writable: false }); } catch { /* ignore */ }
-          return { sensor: df.sensor as any, file, rowCount: df.rowCount || 0 };
-        });
-      }
-    } else if (electronAPI && projectDTO.detectedFilePaths && projectDTO.detectedFilePaths.length > 0) {
+    // Re-read source CSV files from disk if available to execute latest fusion algorithms
+    if (electronAPI && projectDTO.detectedFilePaths && projectDTO.detectedFilePaths.length > 0) {
       const files: File[] = [];
       for (const df of projectDTO.detectedFilePaths) {
         if (!df.path) continue;
@@ -165,9 +159,11 @@ export async function rehydrateProject(
           console.warn(`Failed to load file at path: ${df.path}`, err);
         }
       }
-      stagedDetectedFiles = detectFiles(files);
-      if (stagedDetectedFiles.length > 0) {
-        stagedTelemetry = await runPipeline(stagedDetectedFiles, stagedVideoDuration, () => {});
+      if (files.length > 0) {
+        stagedDetectedFiles = detectFiles(files);
+        if (stagedDetectedFiles.length > 0 && (!stagedTelemetry || needsPipelineUpgrade)) {
+          stagedTelemetry = await runPipeline(stagedDetectedFiles, stagedVideoDuration, () => {});
+        }
       }
     } else if (projectDTO.dataDirHandle) {
       if ((await projectDTO.dataDirHandle.queryPermission({ mode: 'read' })) !== 'granted') {
@@ -177,9 +173,29 @@ export async function rehydrateProject(
       for await (const entry of projectDTO.dataDirHandle.values()) {
         if (entry.kind === 'file') files.push(await entry.getFile());
       }
-      stagedDetectedFiles = detectFiles(files);
-      if (stagedDetectedFiles.length > 0) {
-        stagedTelemetry = await runPipeline(stagedDetectedFiles, stagedVideoDuration, () => {});
+      if (files.length > 0) {
+        stagedDetectedFiles = detectFiles(files);
+        if (stagedDetectedFiles.length > 0 && (!stagedTelemetry || needsPipelineUpgrade)) {
+          stagedTelemetry = await runPipeline(stagedDetectedFiles, stagedVideoDuration, () => {});
+        }
+      }
+    }
+
+    // Fallback: If original CSV files were not accessible on disk, use cached telemetry with spline smoothing
+    if (!stagedTelemetry && projectDTO.telemetryData) {
+      stagedTelemetry = {
+        timeline: projectDTO.telemetryData.timeline,
+        chartData: projectDTO.telemetryData.chartData,
+        trackPoints: catmullRomSpline3D(projectDTO.telemetryData.trackPoints),
+        duration: projectDTO.telemetryData.duration,
+        sensorCoverage: projectDTO.telemetryData.sensorCoverage || {},
+      };
+      if (projectDTO.detectedFilePaths && !stagedDetectedFiles.length) {
+        stagedDetectedFiles = projectDTO.detectedFilePaths.map((df) => {
+          const file = new File([], df.name, { type: 'text/csv' });
+          attachPath(file, df.path);
+          return { sensor: df.sensor as any, file, rowCount: df.rowCount || 0 };
+        });
       }
     }
 

@@ -1,7 +1,7 @@
 {
   "name": "coaster-telemetry-overlay",
   "private": true,
-  "version": "2.0.8",
+  "version": "2.0.9",
   "description": "Coaster HUD Studio is a web application for overlaying real-time telemetry data on roller coaster POV videos.",
   "author": "jleshnick",
   "type": "module",
@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "benchmark:telemetry": "vite-node scripts/verify-coaster-logger.ts",
     "copy-ffmpeg": "node -e \"const fs=require('fs');fs.mkdirSync('public/ffmpeg',{recursive:true});['ffmpeg-core-mt.js:@ffmpeg/core-mt/dist/umd/ffmpeg-core.js','ffmpeg-core-mt.wasm:@ffmpeg/core-mt/dist/umd/ffmpeg-core.wasm','ffmpeg-core-mt.worker.js:@ffmpeg/core-mt/dist/umd/ffmpeg-core.worker.js','ffmpeg-core.js:@ffmpeg/core/dist/umd/ffmpeg-core.js','ffmpeg-core.wasm:@ffmpeg/core/dist/umd/ffmpeg-core.wasm'].forEach(p=>{const[d,s]=p.split(':');fs.copyFileSync('node_modules/'+s,'public/ffmpeg/'+d);console.log('Copied '+d)});\"",
     "prepare": "husky"
   },
