@@ -228,9 +228,22 @@ export function processBarometer(rows: RawRow[]): BaroPoint[] {
   if (!rows.length) return [];
   const first = rows[0];
   const isDirectFeet = first['verticaldisplacementft'] !== undefined || first['relativeheightft'] !== undefined || first['heightft'] !== undefined || first['altitudeft'] !== undefined;
+  const initialPressure = getRowNumber(rows[0], 'pressure', 1013.25);
 
   return rows.map((r, i) => {
-    const rawAlt = getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude') || getRowNumber(r, 'altitude', 0);
+    let rawAlt: number;
+    if (r['relative_altitude'] !== undefined || r['relativealtitude'] !== undefined || r['relativeAltitude'] !== undefined) {
+      rawAlt = getRowNumber(r, 'relative_altitude', getRowNumber(r, 'relativealtitude', getRowNumber(r, 'relativeAltitude', 0)));
+    } else if (r['altitude'] !== undefined || r['altitudeft'] !== undefined || r['verticaldisplacementft'] !== undefined || r['height'] !== undefined || r['heightft'] !== undefined) {
+      rawAlt = getRowNumber(r, 'altitude', getRowNumber(r, 'altitudeft', getRowNumber(r, 'verticaldisplacementft', getRowNumber(r, 'height', 0))));
+    } else if (r['pressure'] !== undefined) {
+      // Hypsometric formula from barometric pressure: h = 44330 * (1 - (P / P0)^(1/5.255))
+      const p = getRowNumber(r, 'pressure', initialPressure);
+      rawAlt = 44330 * (1 - Math.pow(p / initialPressure, 0.190284)); // in meters
+    } else {
+      rawAlt = 0;
+    }
+
     return {
       t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
       altitude: isDirectFeet ? rawAlt : rawAlt * METERS_TO_FEET, // ensure altitude is always in feet
