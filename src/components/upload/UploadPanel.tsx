@@ -323,15 +323,18 @@ export function UploadPanel() {
   const canProcess = videoFile && detectedFiles.length > 0 && !isProcessing && projectName.trim().length > 0;
 
   return (
-    <div className="flex flex-col gap-6 p-6 max-w-xl mx-auto text-[var(--t-text)]">
+    <div className="flex flex-col gap-4 text-left text-[var(--t-text)]">
       <div>
-        <h2 className="text-xl font-semibold text-[var(--t-text)] mb-1">Load Your Ride</h2>
-        <p className="text-sm text-[var(--t-text-muted)]">Upload your POV video and Coaster Logger data folder</p>
+        <label className="block mb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+          Source POV Video & Telemetry Data
+        </label>
+        <p className="text-xs text-[var(--t-text-muted)]">Upload your POV video and Coaster Logger CSV data</p>
       </div>
 
       {/* Video upload */}
       <div
-        className="glass-panel rounded-xl p-6 border-2 border-dashed border-[var(--t-border)] hover:border-[var(--t-primary)]/50 transition-colors cursor-pointer"
+        className="rounded-xl p-5 border-2 border-dashed transition-all cursor-pointer bg-[var(--t-card)]"
+        style={{ borderColor: videoFile ? 'var(--t-primary)' : 'var(--t-border)' }}
         onClick={handleVideoChange}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); handleFallbackVideoChange(e.dataTransfer.files); }}
@@ -343,34 +346,34 @@ export function UploadPanel() {
           className="hidden"
           onChange={(e) => handleFallbackVideoChange(e.target.files)}
         />
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Film className="w-10 h-10" style={{ color: videoFile ? 'var(--t-primary)' : 'var(--t-text-muted)' }} />
+        <div className="flex flex-col items-center gap-2.5 text-center">
+          <Film className="w-8 h-8" style={{ color: videoFile ? 'var(--t-primary)' : 'var(--t-text-muted)' }} />
           {videoFile ? (
-            <div className="w-full space-y-4">
+            <div className="w-full space-y-3">
               <div>
-                <p className="text-[var(--t-text)] font-semibold truncate max-w-sm mx-auto">{videoFile.name}</p>
-                <p className="text-[var(--t-text-muted)] text-xs mt-0.5">{(videoFile.size / 1e6).toFixed(1)} MB · Click or drag to change</p>
+                <p className="text-[var(--t-text)] font-bold text-xs truncate max-w-sm mx-auto">{videoFile.name}</p>
+                <p className="text-[var(--t-text-muted)] text-[11px] mt-0.5">{(videoFile.size / 1e6).toFixed(1)} MB · Click or drag to change</p>
               </div>
 
               {/* Merged Video Properties */}
               {videoMetadata && (
-                <div className="border-t border-[var(--t-border)] pt-3 mt-1 grid grid-cols-2 gap-x-4 gap-y-1.5 text-left text-[11px] max-w-sm mx-auto">
+                <div className="border-t pt-2.5 mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-left text-[10.5px] max-w-sm mx-auto" style={{ borderColor: 'var(--t-border)' }}>
                   {videoMetadata.width && videoMetadata.height && (
                     <div className="flex justify-between">
                       <span className="text-[var(--t-text-muted)]">Resolution</span>
-                      <span className="text-[var(--t-text)] font-mono">{videoMetadata.width} × {videoMetadata.height}</span>
+                      <span className="text-[var(--t-text)] font-mono font-semibold">{videoMetadata.width} × {videoMetadata.height}</span>
                     </div>
                   )}
                   {videoMetadata.fps && (
                     <div className="flex justify-between">
                       <span className="text-[var(--t-text-muted)]">Frame Rate</span>
-                      <span className="text-[var(--t-text)] font-mono">{videoMetadata.fps} fps</span>
+                      <span className="text-[var(--t-text)] font-mono font-semibold">{videoMetadata.fps} fps</span>
                     </div>
                   )}
                   {videoMetadata.duration && (
                     <div className="flex justify-between">
                       <span className="text-[var(--t-text-muted)]">Duration</span>
-                      <span className="text-[var(--t-text)]">
+                      <span className="text-[var(--t-text)] font-semibold">
                         {Math.floor(videoMetadata.duration / 60) > 0 
                           ? `${Math.floor(videoMetadata.duration / 60)}m ${Math.round(videoMetadata.duration % 60)}s` 
                           : `${videoMetadata.duration.toFixed(1)}s`}
@@ -380,164 +383,116 @@ export function UploadPanel() {
                   {videoMetadata.codec && (
                     <div className="flex justify-between">
                       <span className="text-[var(--t-text-muted)]">Codec</span>
-                      <span className="text-[var(--t-text)] font-mono">{videoMetadata.codec}</span>
+                      <span className="text-[var(--t-text)] font-mono font-semibold">{videoMetadata.codec}</span>
                     </div>
                   )}
                   {(videoMetadata.cameraModel || videoMetadata.cameraMake) && (
-                    <div className="flex justify-between col-span-2 border-t border-[var(--t-border)] pt-1.5 mt-0.5">
+                    <div className="flex justify-between col-span-2 border-t pt-1 mt-0.5" style={{ borderColor: 'var(--t-border)' }}>
                       <span className="text-[var(--t-text-muted)]">Camera</span>
-                      <span className="text-[var(--t-text)] truncate max-w-[200px]" title={[videoMetadata.cameraMake, videoMetadata.cameraModel].filter(Boolean).join(' ')}>
+                      <span className="text-[var(--t-text)] font-semibold truncate max-w-[200px]" title={[videoMetadata.cameraMake, videoMetadata.cameraModel].filter(Boolean).join(' ')}>
                         {[videoMetadata.cameraMake, videoMetadata.cameraModel].filter(Boolean).join(' ')}
                       </span>
                     </div>
                   )}
-                  {videoMetadata.recordDate && (
-                    <div className="flex justify-between col-span-2 items-start">
-                      <span className="text-[var(--t-text-muted)] mt-0.5">Recorded</span>
-                      <span className="text-[var(--t-text)] text-right">
-                        {(() => {
-                          try {
-                            const date = new Date(videoMetadata.recordDate);
-                            if (isNaN(date.getTime())) return videoMetadata.recordDate;
-                            
-                            const localStr = date.toLocaleString([], {
-                                timeZone: displayTimezone,
-                                year: 'numeric', month: 'short', day: 'numeric',
-                                hour: '2-digit', minute: '2-digit'
-                              });
-                              
-                              const utcStr = date.toLocaleString([], {
-                                timeZone: 'UTC',
-                                year: 'numeric', month: 'short', day: 'numeric',
-                                hour: '2-digit', minute: '2-digit'
-                              });
-                              
-                              let tz = '';
-                              try {
-                                const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(date);
-                                tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
-                              } catch {
-                                // ignore
-                              }
-                              const tzSuffix = tz ? ` ${tz}` : '';
-  
-                              return (
-                                <span className="flex flex-col">
-                                  <span>{localStr}{tzSuffix}</span>
-                                  <span className="text-[10px] text-[var(--t-text-muted)]">{utcStr} UTC</span>
-                                </span>
-                              );
-                            } catch {
-                              return videoMetadata.recordDate;
-                            }
-                          })()}
-                        </span>
-                      </div>
-                    )}
-                    {videoMetadata.lensModel && (
-                      <div className="flex justify-between col-span-2">
-                        <span className="text-[var(--t-text-muted)]">Lens</span>
-                        <span className="text-[var(--t-text)] truncate max-w-[200px]" title={videoMetadata.lensModel}>{videoMetadata.lensModel}</span>
-                      </div>
-                    )}
-                    {videoMetadata.location && (
-                      <div className="flex justify-between col-span-2">
-                        <span className="text-[var(--t-text-muted)]">Location</span>
-                        <span className="text-[var(--t-text)] font-mono truncate max-w-[200px]" title={videoMetadata.location}>{videoMetadata.location}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <>
-                <p className="text-[var(--t-text)] opacity-70">Drop video file here or click to browse</p>
-                <p className="text-[var(--t-text-muted)] text-sm">MP4, MOV, WebM</p>
-              </>
-            )}
-          </div>
-        </div>
-  
-        {/* Data folder upload */}
-        <div
-          className="glass-panel rounded-xl p-6 border-2 border-dashed border-[var(--t-border)] hover:border-[var(--t-secondary)]/50 transition-colors cursor-pointer"
-          onClick={handleDataChange}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => { e.preventDefault(); handleFallbackDataChange(e.dataTransfer.files); }}
-        >
-          <input
-            ref={dataInputRef}
-            type="file"
-            accept=".csv"
-            multiple
-            // @ts-expect-error - webkitdirectory is non-standard
-            webkitdirectory=""
-            className="hidden"
-            onChange={(e) => handleFallbackDataChange(e.target.files)}
-          />
-          <div className="flex flex-col items-center gap-3 text-center">
-            <FolderOpen className="w-10 h-10" style={{ color: detectedFiles.length ? 'var(--t-secondary)' : 'var(--t-text-muted)' }} />
-            {detectedFiles.length ? (
-              <>
-                <p className="text-[var(--t-text)] font-medium">{detectedFiles.length} sensor files detected</p>
-                <p className="text-[var(--t-text-muted)] text-sm">Click to change folder</p>
-              </>
-            ) : (
-              <>
-                <p className="text-[var(--t-text)] opacity-70">Drop Coaster Logger data folder</p>
-                <p className="text-[var(--t-text-muted)] text-sm">Select the exported folder with all CSV files</p>
-              </>
-            )}
-          </div>
-        </div>
-  
-        {/* File detection status */}
-        {detectedFiles.length > 0 && <FileDetector detectedFiles={detectedFiles} />}
-  
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium text-[var(--t-text-muted)] ml-1">Project Name <span className="text-red-400">*</span></label>
-          <input 
-            type="text" 
-            placeholder="e.g. Maverick POV" 
-            className="w-full bg-[var(--t-bg-alt)] border border-[var(--t-border)] rounded-xl px-4 py-3 text-[var(--t-text)] focus:outline-none focus:border-[var(--t-primary)] transition-colors"
-            value={projectName}
-            onChange={(e) => setProjectName(e.target.value)}
-          />
-        </div>
-  
-        {/* Error */}
-        {error && (
-          <div className="flex items-start gap-2 text-[var(--t-danger)] bg-[var(--t-danger)]/10 rounded-lg p-3 text-sm">
-            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-  
-        {/* Processing progress */}
-        {isProcessing && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm text-[var(--t-text-muted)]">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Processing telemetry data...
+                </div>
+              )}
             </div>
-            <div className="h-1.5 bg-[var(--t-border)] rounded-full overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{ background: 'var(--t-process-bar)', width: `${processingProgress}%` }}
-              />
-            </div>
-          </div>
-        )}
-  
-        <Button
-          variant="primary"
-          onClick={handleProcess}
-          disabled={!canProcess}
-          className="w-full py-3 rounded-xl disabled:opacity-40 transition-colors"
-        >
-          {isProcessing ? 'Processing...' : 'Load & Process'}
-          {!isProcessing && <Upload className="w-4 h-4 ml-2" />}
-        </Button>
+          ) : (
+            <>
+              <p className="text-xs font-semibold text-[var(--t-text)]">Drop video file here or click to browse</p>
+              <p className="text-[10.5px] text-[var(--t-text-muted)]">MP4, MOV, WebM</p>
+            </>
+          )}
+        </div>
       </div>
-    );
+
+      {/* Data folder upload */}
+      <div
+        className="rounded-xl p-5 border-2 border-dashed transition-all cursor-pointer bg-[var(--t-card)]"
+        style={{ borderColor: detectedFiles.length ? 'var(--t-primary)' : 'var(--t-border)' }}
+        onClick={handleDataChange}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); handleFallbackDataChange(e.dataTransfer.files); }}
+      >
+        <input
+          ref={dataInputRef}
+          type="file"
+          accept=".csv"
+          multiple
+          // @ts-expect-error - webkitdirectory is non-standard
+          webkitdirectory=""
+          className="hidden"
+          onChange={(e) => handleFallbackDataChange(e.target.files)}
+        />
+        <div className="flex flex-col items-center gap-2.5 text-center">
+          <FolderOpen className="w-8 h-8" style={{ color: detectedFiles.length ? 'var(--t-primary)' : 'var(--t-text-muted)' }} />
+          {detectedFiles.length ? (
+            <>
+              <p className="text-xs font-bold text-[var(--t-text)]">{detectedFiles.length} sensor files detected</p>
+              <p className="text-[10.5px] text-[var(--t-text-muted)]">Click to change telemetry folder</p>
+            </>
+          ) : (
+            <>
+              <p className="text-xs font-semibold text-[var(--t-text)]">Drop Coaster Logger data folder</p>
+              <p className="text-[10.5px] text-[var(--t-text-muted)]">Select the folder with accelerometer, GPS, and sensor CSVs</p>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* File detection status */}
+      {detectedFiles.length > 0 && <FileDetector detectedFiles={detectedFiles} />}
+
+      <div className="space-y-1.5">
+        <label className="text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+          Project Name <span className="text-red-400">*</span>
+        </label>
+        <input 
+          type="text" 
+          placeholder="e.g. Millennium Force POV" 
+          className="w-full bg-[var(--t-bg-alt)] border border-[var(--t-border)] rounded-md px-3 py-2 text-xs text-[var(--t-text)] outline-none focus:border-[var(--t-primary)] transition-colors"
+          value={projectName}
+          onChange={(e) => setProjectName(e.target.value)}
+        />
+      </div>
+
+      {/* Error */}
+      {error && (
+        <div className="flex items-start gap-2 text-[var(--t-danger)] bg-[var(--t-danger)]/10 rounded-lg p-3 text-xs">
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Processing progress */}
+      {isProcessing && (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 text-xs text-[var(--t-text-muted)]">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            Processing telemetry data...
+          </div>
+          <div className="h-1.5 bg-[var(--t-border)] rounded-full overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{ background: 'var(--t-primary)', width: `${processingProgress}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      <Button
+        variant="primary"
+        onClick={handleProcess}
+        disabled={!canProcess}
+        className="w-full py-2.5 rounded-md text-xs font-semibold disabled:opacity-40 transition-all cursor-pointer"
+        style={{
+          backgroundColor: 'var(--t-primary)',
+          color: 'var(--t-on-primary)',
+        }}
+      >
+        {isProcessing ? 'Processing...' : 'Load & Process'}
+        {!isProcessing && <Upload className="w-3.5 h-3.5 ml-2" />}
+      </Button>
+    </div>
+  );
 }
