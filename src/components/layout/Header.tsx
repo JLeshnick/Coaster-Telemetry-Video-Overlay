@@ -17,9 +17,8 @@ import {
 import { useUIStore } from '@/stores/useUIStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useHUDStore } from '@/stores/useHUDStore';
-import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useThemeStore } from '@/stores/useThemeStore';
-import { useTelemetryStore } from '@/stores/useTelemetryStore';
+import { resetProjectSession } from '@/lib/session';
 import { ProjectModal } from '@/components/config/ProjectModal';
 import { SettingsModal } from '@/components/config/SettingsModal';
 import { KeyboardHelpDialog } from '@/components/layout/KeyboardHelpDialog';
@@ -38,7 +37,6 @@ export function Header() {
   const setStep = useUIStore((s) => s.setStep);
   const step = useUIStore((s) => s.step);
   const projectName = useProjectStore((s) => s.projectName);
-  const isReady = useTelemetryStore((s) => s.isReady);
   const { lastSaved } = useProjectStore();
   const { undo, redo, history, future, reset: resetHUD } = useHUDStore();
   const { themeId, setTheme } = useThemeStore();
@@ -78,11 +76,7 @@ export function Header() {
   };
 
   const triggerNewProject = () => {
-    useHUDStore.getState().reset();
-    usePlaybackStore.getState().reset();
-    useProjectStore.getState().reset();
-    localStorage.removeItem('hud-storage');
-    localStorage.removeItem('playback-storage');
+    resetProjectSession();
     setStep('start');
     setConfirmOpen(false);
   };

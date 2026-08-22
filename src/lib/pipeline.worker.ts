@@ -1,4 +1,4 @@
-import { parseCSV } from './csv-parser';
+import { parseCSV, validateSensorCSV, type ParsedCSV } from './csv-parser';
 import {
   processAccelerometer, processLocation, processBarometer,
   processHeartRate, processGyroscope, processOrientation,
@@ -25,26 +25,50 @@ function mergeAndDedup(a: RawRow[], b: RawRow[], toleranceS = 0.15): RawRow[] {
 }
 
 self.onmessage = async (e: MessageEvent) => {
-  const { files, videoDuration, sensors } = e.data;
+  const { files, videoDuration, sensors, sessionId } = e.data;
+  const warnings: string[] = [];
 
-  const parseIfPresent = async (sensor: SensorType, step: number) => {
+  const parseIfPresent = async (sensor: SensorType, step: number): Promise<ParsedCSV | null> => {
     const file = files[sensor];
     if (!file) return null;
-    self.postMessage({ type: 'progress', progress: step, message: `Parsing ${sensor}...` });
+    self.postMessage({ type: 'progress', progress: step, message: `Parsing ${sensor}...`, sessionId });
     try {
-      return await parseCSV(file);
-    } catch {
+      const parsed = await parseCSV(file);
+      if (parsed.errors.length > 0) {
+        if (sensor === 'accelerometer' || sensor === 'location') {
+          throw new Error(`Error parsing ${sensor}: ${parsed.errors.join('; ')}`);
+        } else {
+          warnings.push(`Warning for ${sensor}: ${parsed.errors.join('; ')}`);
+        }
+      }
+      const validation = validateSensorCSV(sensor, parsed);
+      if (!validation.valid) {
+        if (sensor === 'accelerometer' || sensor === 'location') {
+          throw new Error(validation.error || `Invalid data structure for ${sensor}`);
+        } else {
+          warnings.push(`Warning for ${sensor}: ${validation.error}`);
+        }
+      }
+      if (parsed.warnings.length > 0) {
+        warnings.push(...parsed.warnings.map((w) => `${sensor}: ${w}`));
+      }
+      return parsed;
+    } catch (err) {
+      if (sensor === 'accelerometer' || sensor === 'location') {
+        throw err;
+      }
+      warnings.push(`Failed to parse optional sensor ${sensor}: ${(err as Error).message}`);
       return null;
     }
   };
 
   try {
-    const parsed: Record<string, Awaited<ReturnType<typeof parseCSV>> | null> = {};
+    const parsed: Record<string, ParsedCSV | null> = {};
     for (let i = 0; i < sensors.length; i++) {
       parsed[sensors[i]] = await parseIfPresent(sensors[i], Math.round((i / sensors.length) * 70));
     }
 
-    self.postMessage({ type: 'progress', progress: 75, message: 'Processing sensor data...' });
+    self.postMessage({ type: 'progress', progress: 75, message: 'Processing sensor data...', sessionId });
 
     let locationRows: RawRow[] = parsed.location?.rows ?? [];
     const phoneResult = parsed.locationPhone;
@@ -78,7 +102,7 @@ self.onmessage = async (e: MessageEvent) => {
     const mic      = parsed.microphone    ? processMicrophone(parsed.microphone.rows)       : [];
     const mag      = parsed.magnetometer  ? processMagnetometer(parsed.magnetometer.rows)   : [];
 
-    self.postMessage({ type: 'progress', progress: 80, message: 'Running sensor fusion...' });
+    self.postMessage({ type: 'progress', progress: 80, message: 'Running sensor fusion...', sessionId });
 
     const fusedData = (parsed.orientation && parsed.accelerometer)
       ? fuseSensors({
@@ -89,7 +113,7 @@ self.onmessage = async (e: MessageEvent) => {
         })
       : null;
 
-    self.postMessage({ type: 'progress', progress: 90, message: 'Building unified timeline...' });
+    self.postMessage({ type: 'progress', progress: 90, message: 'Building unified timeline...', sessionId });
 
     const { timeline, chartData, trackPoints, duration } = buildTimeline(
       { accel, location, baro, hr, gyro, orient, gravity, mic, mag, fusedData },
@@ -104,9 +128,10 @@ self.onmessage = async (e: MessageEvent) => {
 
     self.postMessage({
       type: 'done',
-      result: { timeline, chartData, trackPoints, duration, sensorCoverage }
+      sessionId,
+      result: { timeline, chartData, trackPoints, duration, sensorCoverage, warnings }
     });
   } catch (error) {
-    self.postMessage({ type: 'error', error: (error as Error).message });
+    self.postMessage({ type: 'error', sessionId, error: (error as Error).message });
   }
 };
