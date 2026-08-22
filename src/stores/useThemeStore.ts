@@ -33,6 +33,7 @@ interface ThemeState {
 
 function applyTheme(id: ThemeId, accent: string) {
   document.documentElement.setAttribute('data-theme', id);
+  document.documentElement.classList.toggle('dark', id === 'dark');
   
   // Set CSS variables on the document element
   const root = document.documentElement;

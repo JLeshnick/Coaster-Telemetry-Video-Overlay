@@ -102,7 +102,7 @@ export async function rehydrateProject(
       videoDuration = await new Promise<number>((resolve) => {
         const v = document.createElement('video');
         v.onloadedmetadata = () => resolve(v.duration);
-        v.onerror = () => resolve(300);
+        v.onerror = () => resolve(rawData.videoMetadata?.duration || 300);
         v.src = videoUrl;
       });
       usePlaybackStore.getState().setDuration(videoDuration);
@@ -118,7 +118,7 @@ export async function rehydrateProject(
       videoDuration = await new Promise<number>((resolve) => {
         const v = document.createElement('video');
         v.onloadedmetadata = () => { resolve(v.duration); URL.revokeObjectURL(videoUrl); };
-        v.onerror = () => { resolve(300); URL.revokeObjectURL(videoUrl); };
+        v.onerror = () => { resolve(rawData.videoMetadata?.duration || 300); URL.revokeObjectURL(videoUrl); };
         v.src = videoUrl;
       });
       usePlaybackStore.getState().setDuration(videoDuration);
@@ -131,7 +131,8 @@ export async function rehydrateProject(
         const files = rawData.detectedFilePaths.map((df: any) => {
           const file = new File([], df.name, { type: 'text/csv' });
           attachPath(file, df.path);
-          return { sensor: df.sensor as any, file };
+          try { Object.defineProperty(file, 'size', { value: df.size || 0, writable: false }); } catch { /* ignore */ }
+          return { sensor: df.sensor as any, file, rowCount: df.rowCount || 0 };
         });
         pStore.setDetectedFiles(files);
       }

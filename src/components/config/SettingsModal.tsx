@@ -1,24 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { 
-  Settings, Folder, HardDrive, Cpu, Palette, Loader2, Activity
+  Settings, Folder, Palette, Activity, Cpu
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
 import { ProjectsTab } from './settings/ProjectsTab';
-import { PathsTab } from './settings/PathsTab';
 import { AppearanceTab } from './settings/AppearanceTab';
 import { DiagnosticsTab } from './settings/DiagnosticsTab';
 import { AppTab } from './settings/AppTab';
+import { loadProjects as loadIndexedDBProjects, type ProjectData } from '@/lib/db';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-}
-
-interface AppSettings {
-  projectsDir: string;
-  defaultOpenDir: string;
-  defaultExportDir: string;
 }
 
 interface LocalProject {
@@ -29,246 +22,205 @@ interface LocalProject {
   videoFilePath?: string;
 }
 
-type TabKey = 'projects' | 'paths' | 'appearance' | 'diagnostics' | 'app';
+type TabKey = 'appearance' | 'projects' | 'diagnostics' | 'app';
 
 export function SettingsModal({ isOpen, onClose }: Props) {
-  const [activeTab, setActiveTab] = useState<TabKey>('projects');
-  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [activeTab, setActiveTab] = useState<TabKey>('appearance');
   const [projects, setProjects] = useState<LocalProject[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
-
-  // App Update states
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateResult, setUpdateResult] = useState<string | null>(null);
 
-  const [slideDirection, setSlideDirection] = useState<'top' | 'bottom'>('bottom');
-  const [prevTab, setPrevTab] = useState<TabKey>(activeTab);
-
-  useEffect(() => {
-    if (activeTab !== prevTab) {
-      const order: Record<TabKey, number> = { projects: 0, paths: 1, appearance: 2, diagnostics: 3, app: 4 };
-      const currentIdx = order[activeTab] ?? 0;
-      const prevIdx = order[prevTab] ?? 0;
-      setSlideDirection(currentIdx > prevIdx ? 'bottom' : 'top');
-      setPrevTab(activeTab);
-    }
-  }, [activeTab, prevTab]);
-
   const electronAPI = (window as any).electronAPI;
 
-  const loadSettingsAndProjects = useCallback(async () => {
-    if (!electronAPI) return;
-    try {
-      const activeSettings = await electronAPI.getSettings();
-      setSettings(activeSettings);
-
-      setLoadingProjects(true);
-      const projectList = await electronAPI.listProjects();
-      setProjects(projectList || []);
-    } catch (err) {
-      console.error('Failed to load settings or projects:', err);
-    } finally {
-      setLoadingProjects(false);
+  const loadAllProjects = useCallback(async () => {
+    setLoadingProjects(true);
+    if (electronAPI?.listProjects) {
+      try {
+        const projectList = await electronAPI.listProjects();
+        setProjects(projectList || []);
+      } catch (err) {
+        console.error('Failed to load electron projects:', err);
+      } finally {
+        setLoadingProjects(false);
+      }
+    } else {
+      // Pure Web Mode: Read from IndexedDB
+      try {
+        const dbProjects: ProjectData[] = await loadIndexedDBProjects();
+        setProjects(
+          dbProjects.map((p) => ({
+            id: p.id,
+            name: p.name,
+            filePath: `browser://${p.id}`,
+            updatedAt: p.updatedAt,
+          }))
+        );
+      } catch (err) {
+        console.warn('Failed to read browser projects:', err);
+      } finally {
+        setLoadingProjects(false);
+      }
     }
   }, [electronAPI]);
 
   useEffect(() => {
     if (isOpen) {
-      loadSettingsAndProjects();
-      setUpdateResult(null);
+      loadAllProjects();
     }
-  }, [isOpen, loadSettingsAndProjects]);
-
-  const handleSelectDir = async (key: keyof AppSettings, title: string) => {
-    if (!electronAPI || !settings) return;
-    try {
-      const selected = await electronAPI.selectDirectory(title);
-      if (selected) {
-        const updated = { ...settings, [key]: selected };
-        const saved = await electronAPI.setSettings(updated);
-        setSettings(saved);
-        if (key === 'projectsDir') {
-          setLoadingProjects(true);
-          const projectList = await electronAPI.listProjects();
-          setProjects(projectList || []);
-          setLoadingProjects(false);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to select directory:', err);
-    }
-  };
-
-  const handleOpenDir = async (dirPath: string) => {
-    if (!electronAPI) return;
-    try {
-      await electronAPI.openDirectory(dirPath);
-    } catch (err) {
-      console.error('Failed to open directory:', err);
-    }
-  };
+  }, [isOpen, loadAllProjects]);
 
   const handleCheckForUpdates = async () => {
-    if (!electronAPI) return;
-    setUpdateChecking(true);
-    setUpdateResult(null);
-    try {
-      const res = await electronAPI.checkForUpdates();
-      if (res.success) {
-        if (res.updateInfo) {
-          setUpdateResult(`New version available: ${res.updateInfo.version}`);
+    if (electronAPI?.checkForUpdates) {
+      setUpdateChecking(true);
+      setUpdateResult(null);
+      try {
+        const res = await electronAPI.checkForUpdates();
+        if (res.success) {
+          setUpdateResult(res.updateInfo ? `New version available: ${res.updateInfo.version}` : 'Up to date');
         } else {
-          setUpdateResult('Your application is up to date.');
+          setUpdateResult('Failed to check for updates');
         }
-      } else {
-        setUpdateResult(`Update check failed: ${res.message || res.error}`);
+      } catch {
+        setUpdateResult('Update check failed');
+      } finally {
+        setUpdateChecking(false);
       }
-    } catch (e: any) {
-      setUpdateResult(`Error checking updates: ${e.message}`);
-    } finally {
-      setUpdateChecking(false);
+    } else {
+      setUpdateResult('Running latest web version on GitHub Pages');
     }
   };
 
   const handleResetLocalStorage = () => {
-    if (confirm('Are you sure you want to clear your local workspace cache? This resets your live layout edits but does NOT delete your saved project files.')) {
-      localStorage.clear();
-      window.location.reload();
-    }
+    localStorage.clear();
+    window.location.reload();
   };
 
   const NAV_TABS: { key: TabKey; icon: React.ReactNode; label: string; description: string }[] = [
     {
-      key: 'projects',
-      icon: <Folder className="w-4 h-4" />,
-      label: 'Projects',
-      description: 'Browse & preview'
-    },
-    {
-      key: 'paths',
-      icon: <HardDrive className="w-4 h-4" />,
-      label: 'Storage',
-      description: 'File directories'
-    },
-    {
       key: 'appearance',
       icon: <Palette className="w-4 h-4" />,
-      label: 'Appearance',
-      description: 'Themes & display'
+      label: 'Appearance & Themes',
+      description: 'Color themes, accents & units',
+    },
+    {
+      key: 'projects',
+      icon: <Folder className="w-4 h-4" />,
+      label: 'Project Manager',
+      description: 'Saved rides & projects',
     },
     {
       key: 'diagnostics',
       icon: <Activity className="w-4 h-4" />,
       label: 'Diagnostics',
-      description: 'Sensor data health'
+      description: 'Sensor health & stats',
     },
     {
       key: 'app',
       icon: <Cpu className="w-4 h-4" />,
       label: 'Application',
-      description: 'Info & updates'
+      description: 'Info & documentation',
     },
   ];
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="bg-[var(--t-bg)] border border-[var(--t-border-card)] text-[var(--t-text)] w-[90vw] max-w-[90vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden shadow-2xl rounded-xl z-50" showCloseButton={true}>
-        
+      <DialogContent
+        className="w-[90vw] max-w-[900px] h-[85vh] flex flex-col p-0 gap-0 overflow-hidden shadow-2xl rounded-xl z-50 border select-none"
+        style={{
+          backgroundColor: 'var(--t-bg)',
+          borderColor: 'var(--t-border)',
+          color: 'var(--t-text)',
+        }}
+        showCloseButton={true}
+      >
         {/* MODAL HEADER */}
-        <DialogHeader className="flex flex-row items-center gap-3 border-b border-[var(--t-border)] px-6 py-4 shrink-0 bg-[var(--t-card)]">
+        <DialogHeader
+          className="flex flex-row items-center gap-3 border-b px-6 py-4 shrink-0"
+          style={{
+            borderColor: 'var(--t-border)',
+            backgroundColor: 'var(--t-card)',
+          }}
+        >
           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--t-primary)]/15 border border-[var(--t-primary)]/20 shrink-0">
             <Settings className="w-4 h-4 text-[var(--t-primary)]" />
           </div>
-          <div className="flex-1 min-w-0">
-            <DialogTitle className="text-base font-bold text-[var(--t-text)] leading-none">Settings & Project Manager</DialogTitle>
-            <DialogDescription className="text-[10px] text-[var(--t-text-muted)] mt-0.5 leading-none">
-              Configure app preferences, manage projects, and customize appearance
+          <div className="flex-1 min-w-0 text-left">
+            <DialogTitle className="text-sm font-bold leading-none text-[var(--t-text)]">
+              Settings & Preferences
+            </DialogTitle>
+            <DialogDescription className="text-[10px] text-[var(--t-text-muted)] mt-1 leading-none">
+              Customize appearance, color themes, unit systems, and manage saved projects
             </DialogDescription>
           </div>
         </DialogHeader>
- 
-        {settings ? (
-          <div className="flex-1 flex min-h-0 overflow-hidden">
-            
-            {/* SIDEBAR TABS */}
-            <div className="w-52 border-r border-[var(--t-border)] flex flex-col py-3 px-2.5 gap-0.5 shrink-0 bg-[var(--t-bg-alt)]">
-              {NAV_TABS.map((tab) => (
+
+        {/* MODAL BODY */}
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          {/* SIDEBAR TABS */}
+          <div
+            className="w-52 border-r flex flex-col py-3 px-2 gap-1 shrink-0"
+            style={{
+              borderColor: 'var(--t-border)',
+              backgroundColor: 'var(--t-bg-alt)',
+            }}
+          >
+            {NAV_TABS.map((tab) => {
+              const isActive = activeTab === tab.key;
+              return (
                 <button
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
-                  className={cn(
-                    'flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 group cursor-pointer',
-                    activeTab === tab.key
-                      ? 'bg-[var(--t-primary)]/12 border border-[var(--t-primary)]/25 text-[var(--t-primary)]'
-                      : 'text-white/50 hover:text-white hover:bg-white/5 border border-transparent'
-                  )}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all duration-150 cursor-pointer border ${
+                    isActive
+                      ? 'border-[var(--t-primary)] bg-[var(--t-card)] text-[var(--t-text)] font-semibold shadow-xs'
+                      : 'border-transparent text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-panel)]'
+                  }`}
                 >
-                  <span className={cn('shrink-0 transition-colors', activeTab === tab.key ? 'text-[var(--t-primary)]' : 'text-white/40 group-hover:text-white/70')}>
+                  <span style={{ color: isActive ? 'var(--t-primary)' : undefined }}>
                     {tab.icon}
                   </span>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold leading-none">{tab.label}</div>
-                    <div className={cn('text-[9px] mt-0.5 leading-none truncate', activeTab === tab.key ? 'text-[var(--t-primary)]/60' : 'text-white/30')}>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold leading-tight truncate">
+                      {tab.label}
+                    </p>
+                    <p className="text-[10px] text-[var(--t-text-muted)] truncate mt-0.5">
                       {tab.description}
-                    </div>
+                    </p>
                   </div>
                 </button>
-              ))}
- 
-              {/* Sidebar footer */}
-              <div className="mt-auto pt-3 px-1 border-t border-white/8">
-                <p className="text-[9px] text-white/20 leading-relaxed font-semibold">
-                  Coaster HUD Studio
-                </p>
-                <p className="text-[9px] text-white/15">v1.0.1</p>
-              </div>
-            </div>
- 
-            {/* MAIN CONTENT AREA */}
-            <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
-              <div key={activeTab} className={`w-full h-full ${slideDirection === 'bottom' ? 'animate-slide-in-bottom' : 'animate-slide-in-top'}`}>
-                {activeTab === 'projects' && (
-                  <ProjectsTab 
-                    projects={projects}
-                    loadingProjects={loadingProjects}
-                    setProjects={setProjects}
-                    onCloseSettings={onClose}
-                  />
-                )}
-   
-                {activeTab === 'paths' && (
-                  <PathsTab 
-                    settings={settings}
-                    handleOpenDir={handleOpenDir}
-                    handleSelectDir={handleSelectDir}
-                  />
-                )}
-   
-                {activeTab === 'appearance' && (
-                  <AppearanceTab />
-                )}
-   
-                {activeTab === 'diagnostics' && (
-                  <DiagnosticsTab />
-                )}
-   
-                {activeTab === 'app' && (
-                  <AppTab 
-                    handleCheckForUpdates={handleCheckForUpdates}
-                    updateChecking={updateChecking}
-                    updateResult={updateResult}
-                    handleResetLocalStorage={handleResetLocalStorage}
-                  />
-                )}
-              </div>
-            </div>
+              );
+            })}
           </div>
-        ) : (
-          <div className="h-full flex-1 flex items-center justify-center gap-2 text-white/40 bg-[#08070f]">
-            <Loader2 className="w-6 h-6 animate-spin text-[var(--t-primary)]" />
-            <span className="text-xs">Loading app settings...</span>
+
+          {/* TAB CONTENT AREA */}
+          <div
+            className="flex-1 overflow-y-auto min-h-0 relative flex flex-col"
+            style={{ backgroundColor: 'var(--t-bg)' }}
+          >
+            {activeTab === 'appearance' && <AppearanceTab />}
+
+            {activeTab === 'projects' && (
+              <ProjectsTab
+                projects={projects}
+                loadingProjects={loadingProjects}
+                setProjects={setProjects}
+                onCloseSettings={onClose}
+              />
+            )}
+
+            {activeTab === 'diagnostics' && <DiagnosticsTab />}
+
+            {activeTab === 'app' && (
+              <AppTab
+                handleCheckForUpdates={handleCheckForUpdates}
+                updateChecking={updateChecking}
+                updateResult={updateResult}
+                handleResetLocalStorage={handleResetLocalStorage}
+              />
+            )}
           </div>
-        )}
+        </div>
       </DialogContent>
     </Dialog>
   );

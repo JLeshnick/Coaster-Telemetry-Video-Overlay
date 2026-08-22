@@ -4,7 +4,11 @@ import type { WorkflowStep } from '@/lib/types';
 
 // Canonical display order for chart metrics (stable regardless of toggle sequence)
 export const DEFAULT_VISIBLE_METRICS: MetricKey[] = ['speed', 'gForce', 'altitude'];
-export const METRIC_DISPLAY_ORDER: MetricKey[] = ['speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'dbfs'];
+export const METRIC_DISPLAY_ORDER: MetricKey[] = [
+  'speed', 'gForce', 'altitude', 'heartRate', 'leanAngle', 'dbfs',
+  'roll', 'pitch', 'yaw', 'heading',
+  'lateralG', 'longitudinalG', 'verticalG', 'angularVelocity'
+];
 
 export type ChartHeight = 'sm' | 'md' | 'lg' | 'xl';
 export const CHART_HEIGHT_PX: Record<ChartHeight, number> = {
@@ -36,6 +40,9 @@ interface UIState {
   unitSystem: 'imperial' | 'metric';
   /** Which telemetry metrics are visible in the chart (shared between normal + fullscreen views) */
   visibleChartMetrics: Set<MetricKey>;
+  isResizing: boolean;
+  smoothChartTraces: boolean;
+  smoothWidgets: boolean;
 
   setStep: (step: WorkflowStep) => void;
   setSyncPanelTab: (tab: UIState['syncPanelTab']) => void;
@@ -51,6 +58,9 @@ interface UIState {
   setShowTrimOverlay: (s: boolean) => void;
   setUnitSystem: (sys: 'imperial' | 'metric') => void;
   toggleChartMetric: (metric: MetricKey, on: boolean) => void;
+  setIsResizing: (r: boolean) => void;
+  setSmoothChartTraces: (b: boolean) => void;
+  setSmoothWidgets: (b: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -68,6 +78,9 @@ export const useUIStore = create<UIState>((set) => ({
   showTrimOverlay: true,
   unitSystem: (typeof localStorage !== 'undefined' && localStorage.getItem('unit-system') === 'metric') ? 'metric' : 'imperial',
   visibleChartMetrics: new Set<MetricKey>(DEFAULT_VISIBLE_METRICS),
+  isResizing: false,
+  smoothChartTraces: (typeof localStorage !== 'undefined' && localStorage.getItem('smooth-chart-traces') === 'true'),
+  smoothWidgets: (typeof localStorage !== 'undefined' && localStorage.getItem('smooth-widgets') === 'true'),
 
   setStep: (step: WorkflowStep) => {
     set({ step });
@@ -99,4 +112,13 @@ export const useUIStore = create<UIState>((set) => ({
       if (on) next.add(metric); else next.delete(metric);
       return { visibleChartMetrics: next };
     }),
+  setIsResizing: (isResizing: boolean) => set({ isResizing }),
+  setSmoothChartTraces: (smoothChartTraces: boolean) => {
+    try { localStorage.setItem('smooth-chart-traces', String(smoothChartTraces)); } catch { /* ignore */ }
+    set({ smoothChartTraces });
+  },
+  setSmoothWidgets: (smoothWidgets: boolean) => {
+    try { localStorage.setItem('smooth-widgets', String(smoothWidgets)); } catch { /* ignore */ }
+    set({ smoothWidgets });
+  },
 }));

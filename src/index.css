@@ -85,55 +85,55 @@
     --sidebar-ring: oklch(0.556 0 0);
 }
 
-/* ─── App theme variables (consumed by custom components) ─── */
+/* ─── App theme variables (Identical to Baseball Scorecard Studio) ─── */
 [data-theme="dark"] {
-    --t-bg:         #080810;
-    --t-bg-alt:     #0d0d1a;
+    --t-bg:         #09090b;
+    --t-bg-alt:     #111113;
     --t-panel:      rgba(255,255,255,0.04);
-    --t-border:     rgba(255,255,255,0.08);
-    --t-primary:    #22d3ee;
-    --t-secondary:  #c084fc;
-    --t-tertiary:   #4ade80;
-    --t-danger:     #f87171;
-    --t-warn:       #fb923c;
-    --t-glow:       rgba(34, 211, 238, 0.25);
-    --t-btn-bg:     rgba(34, 211, 238, 0.15);
-    --t-btn-hover:  rgba(34, 211, 238, 0.25);
-    --t-process-bar: #22d3ee;
-    --t-slider-thumb: #22d3ee;
-    --t-slider-track: rgba(34, 211, 238, 0.3);
-    --t-playhead:   #f87171;
-    --t-text:       #f8fafc;
-    --t-text-muted: #94a3b8;
-    --t-card:       #111118;
-    --t-border-card: rgba(255,255,255,0.1);
-    --t-on-primary: #08131a;
-    --t-success:    #4ade80;
+    --t-border:     #27272a;
+    --t-primary:    #6366f1;
+    --t-secondary:  #818cf8;
+    --t-tertiary:   #10b981;
+    --t-danger:     #ef4444;
+    --t-warn:       #f59e0b;
+    --t-glow:       rgba(99, 102, 241, 0.25);
+    --t-btn-bg:     rgba(99, 102, 241, 0.15);
+    --t-btn-hover:  rgba(99, 102, 241, 0.25);
+    --t-process-bar: #6366f1;
+    --t-slider-thumb: #6366f1;
+    --t-slider-track: rgba(99, 102, 241, 0.3);
+    --t-playhead:   #ef4444;
+    --t-text:       #fafafa;
+    --t-text-muted: #71717a;
+    --t-card:       #18181c;
+    --t-border-card: #27272a;
+    --t-on-primary: #ffffff;
+    --t-success:    #10b981;
 }
 
 [data-theme="light"] {
-    --t-bg:         #f8fafc;
-    --t-bg-alt:     #f1f5f9;
-    --t-panel:      rgba(15, 23, 42, 0.04);
-    --t-border:     rgba(15, 23, 42, 0.08);
-    --t-primary:    #0284c7;
-    --t-secondary:  #7c3aed;
-    --t-tertiary:   #16a34a;
+    --t-bg:         #f0ede8;
+    --t-bg-alt:     #ffffff;
+    --t-panel:      rgba(0, 0, 0, 0.03);
+    --t-border:     #e4e0da;
+    --t-primary:    #4f46e5;
+    --t-secondary:  #6366f1;
+    --t-tertiary:   #059669;
     --t-danger:     #dc2626;
-    --t-warn:       #ea580c;
-    --t-glow:       rgba(2, 132, 199, 0.15);
-    --t-btn-bg:     rgba(2, 132, 199, 0.1);
-    --t-btn-hover:  rgba(2, 132, 199, 0.18);
-    --t-process-bar: #0284c7;
-    --t-slider-thumb: #0284c7;
-    --t-slider-track: rgba(2, 132, 199, 0.25);
+    --t-warn:       #d97706;
+    --t-glow:       rgba(79, 70, 229, 0.15);
+    --t-btn-bg:     rgba(79, 70, 229, 0.1);
+    --t-btn-hover:  rgba(79, 70, 229, 0.18);
+    --t-process-bar: #4f46e5;
+    --t-slider-thumb: #4f46e5;
+    --t-slider-track: rgba(79, 70, 229, 0.25);
     --t-playhead:   #dc2626;
-    --t-text:       #0f172a;
-    --t-text-muted: #64748b;
+    --t-text:       #0c0a09;
+    --t-text-muted: #78716c;
     --t-card:       #ffffff;
-    --t-border-card: rgba(15, 23, 42, 0.08);
+    --t-border-card: #e4e0da;
     --t-on-primary: #ffffff;
-    --t-success:    #16a34a;
+    --t-success:    #059669;
 
     /* Shadcn overrides for light mode compatibility */
     --background: oklch(0.985 0 0) !important;
@@ -298,6 +298,8 @@
     opacity: 0 !important;
   }
 
+
+
   /* Hide scrollbars while keeping scroll functionality */
   .scrollbar-none {
     scrollbar-width: none;
@@ -348,6 +350,23 @@
   }
   [data-theme="light"] .export-backdrop {
     background-color: rgba(241, 245, 249, 0.8) !important;
+  }
+
+  /**
+   * .unskew — corrects text/numbers inside non-uniformly scaled widgets.
+   * HUDLayer.tsx sets --scale-x, --scale-y, and --scale-uniform (geometric mean)
+   * on the parent scale wrapper. This class corrects each axis so the NET visual
+   * scale of text is always square (--scale-uniform × --scale-uniform).
+   *
+   * When scaleX == scaleY: correction = (1,1) → no visual change.
+   * When stretched: text scales to sqrt(scaleX*scaleY) in both axes — grows/shrinks
+   * with overall widget area but never stretches or squishes.
+   */
+  .unskew {
+    transform: scale(
+      calc(var(--scale-uniform, 1) / var(--scale-x, 1)),
+      calc(var(--scale-uniform, 1) / var(--scale-y, 1))
+    );
   }
 }
 
