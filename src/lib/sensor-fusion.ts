@@ -1,4 +1,4 @@
-import { rotateVec3, quatConjugate, quatNormalize, slerp } from './quaternion';
+import { rotateVec3, quatNormalize, slerp } from './quaternion';
 import type { Quat, Vec3 } from './quaternion';
 import type { RawRow } from './types';
 import { getRowNumber } from './row-utils';
@@ -206,7 +206,7 @@ function estimateBias(
       orientIdx = result.idx;
 
       const aBody = extractAccel(row);
-      const aWorld = rotateVec3(quatConjugate(result.quat), aBody);
+      const aWorld = rotateVec3(result.quat, aBody);
 
       sumX += aWorld.x;
       sumY += aWorld.y;
@@ -336,7 +336,7 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
 
     // Body-to-world rotation with bias correction
     const aBody = extractAccel(row);
-    const aWorldRaw = rotateVec3(quatConjugate(quatResult.quat), {
+    const aWorldRaw = rotateVec3(quatResult.quat, {
       x: aBody.x - runningBiasX,
       y: aBody.y - runningBiasY,
       z: aBody.z - runningBiasZ,

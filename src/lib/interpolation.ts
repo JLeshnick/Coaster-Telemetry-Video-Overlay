@@ -1,7 +1,7 @@
 import type { TelemetryFrame, ChartPoint, TrackPoint } from './types';
 import { TIMELINE_HZ, MAX_DURATION_S, CHART_MAX_POINTS } from './constants';
 import type {
-  AccelPoint, LocationPoint, BaroPoint, HRPoint,
+  AccelPoint, JerkPoint, BankAnglePoint, LocationPoint, BaroPoint, HRPoint,
   GyroPoint, OrientPoint, GravityPoint, MicPoint, MagPoint,
 } from './metrics';
 import type { FusedPoint } from './sensor-fusion';
@@ -98,6 +98,8 @@ function gaussianSmooth(values: number[], sigma: number): number[] {
 
 export interface MergeInputs {
   accel: AccelPoint[];
+  jerk?: JerkPoint[];
+  bankAngle?: BankAnglePoint[];
   location: LocationPoint[];
   baro: BaroPoint[];
   hr: HRPoint[];
@@ -120,14 +122,16 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
   let maxDataTime = 0;
   let pointCount = 0;
   
-  const updateMax = (arr: {t: number}[]) => {
-    if (!arr.length) return;
+  const updateMax = (arr?: {t: number}[]) => {
+    if (!arr || !arr.length) return;
     pointCount += arr.length;
     const lastT = arr[arr.length - 1].t;
     if (lastT > maxDataTime) maxDataTime = lastT;
   };
 
   updateMax(inputs.accel);
+  updateMax(inputs.jerk);
+  updateMax(inputs.bankAngle);
   updateMax(inputs.location);
   updateMax(inputs.baro);
   updateMax(inputs.hr);
@@ -149,6 +153,19 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
 
   const timeline: TelemetryFrame[] = new Array(count);
 
+  // First pass: compute altitudes to find baseline minimum for Potential Energy
+  let minAltitude = Infinity;
+  for (let i = 0; i < count; i++) {
+    const t = i * step;
+    const baroAlt = interp(inputs.baro, t, (p) => (p as BaroPoint).altitude);
+    const gpsAlt = interp(inputs.location, t, (p) => (p as LocationPoint).altitude);
+    const alt = baroAlt ?? gpsAlt;
+    if (alt !== null && isFinite(alt) && alt < minAltitude) {
+      minAltitude = alt;
+    }
+  }
+  if (!isFinite(minAltitude)) minAltitude = 0;
+
   for (let i = 0; i < count; i++) {
     const t = i * step;
 
@@ -162,6 +179,7 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       ? interp(fusedData, t, (p) => (p as FusedPoint).speed)
       : null;
     const gpsSpeed = interp(inputs.location, t, (p) => (p as LocationPoint).speed);
+    const speed = fusedSpeed ?? gpsSpeed;
 
     // Track position: prefer fused, fall back to GPS
     const fusedTrackX = fusedData
@@ -185,9 +203,19 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       ? interp(fusedData, t, (p) => (p as FusedPoint).verticalG)
       : null;
 
+    // Jerk and Bank Angle
+    const jerk = inputs.jerk ? interp(inputs.jerk, t, (p) => (p as JerkPoint).jerk) : null;
+    const bankAngle = inputs.bankAngle ? interp(inputs.bankAngle, t, (p) => (p as BankAnglePoint).bankAngle) : null;
+
+    // Kinetic Energy: 0.5 * speed^2 (where speed is in mph)
+    const kineticEnergy = speed !== null ? 0.5 * speed * speed : null;
+
+    // Potential Energy: 9.81 * (altitude - minAltitude)
+    const potentialEnergy = altitude !== null ? 9.81 * Math.max(0, altitude - minAltitude) : null;
+
     timeline[i] = {
       t,
-      speed: fusedSpeed ?? gpsSpeed,
+      speed,
       gForce: interp(inputs.accel, t, (p) => (p as AccelPoint).gForce),
       altitude,
       heartRate: interp(inputs.hr, t, (p) => (p as HRPoint).bpm),
@@ -204,6 +232,10 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       lateralG,
       longitudinalG,
       verticalG,
+      jerk,
+      bankAngle,
+      kineticEnergy,
+      potentialEnergy,
     };
   }
 
@@ -218,6 +250,8 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       leanAngle: f.leanAngle, dbfs: f.dbfs, heading: f.heading,
       angularVelocity: f.angularVelocity,
       lateralG: f.lateralG, longitudinalG: f.longitudinalG, verticalG: f.verticalG,
+      jerk: f.jerk, bankAngle: f.bankAngle, kineticEnergy: f.kineticEnergy,
+      potentialEnergy: f.potentialEnergy,
     });
   }
 

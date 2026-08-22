@@ -2,10 +2,27 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { execSync } from 'child_process';
 import { defineConfig } from 'vite';
+import pkg from './package.json';
+
+let commitHash = 'dev';
+let gitBranch = 'main';
+try {
+  commitHash = execSync('git rev-parse --short HEAD').toString().trim();
+  gitBranch = execSync('git rev-parse --abbrev-ref HEAD').toString().trim();
+} catch {
+  // git not available in environment
+}
 
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __GIT_COMMIT_HASH__: JSON.stringify(commitHash),
+    __GIT_BRANCH__: JSON.stringify(gitBranch),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

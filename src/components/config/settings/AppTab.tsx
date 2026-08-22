@@ -41,11 +41,31 @@ export function AppTab({ handleCheckForUpdates, updateChecking, updateResult, ha
             <div className="flex justify-between items-center border-b border-[var(--t-border)] pb-3">
               <div className="flex flex-col">
                 <span className="text-xs font-bold text-[var(--t-text)]">Software Version</span>
-                <span className="text-[10px] text-[var(--t-text-muted)] mt-0.5 font-normal">Desktop Application Release</span>
+                <span className="text-[10px] text-[var(--t-text-muted)] mt-0.5 font-normal">
+                  Coaster HUD Studio Release
+                </span>
               </div>
-              <span className="px-2.5 py-1 rounded-lg bg-[var(--t-primary)]/10 border border-[var(--t-primary)]/20 text-xxs font-bold text-[var(--t-primary)]">
-                v1.0.1
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-lg bg-[var(--t-primary)]/10 border border-[var(--t-primary)]/20 text-xxs font-bold font-mono text-[var(--t-primary)]">
+                  v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.9'}
+                </span>
+              </div>
+            </div>
+
+            {/* Build & Git Environment Info */}
+            <div className="grid grid-cols-2 gap-3 py-1 text-xs border-b border-[var(--t-border)] pb-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] text-[var(--t-text-muted)] font-semibold uppercase tracking-wider">Active Branch</span>
+                <span className="font-mono text-xxs text-[var(--t-text)] bg-[var(--t-bg-alt)] px-2 py-1 rounded border border-[var(--t-border)] w-fit font-bold">
+                  {typeof __GIT_BRANCH__ !== 'undefined' ? __GIT_BRANCH__ : 'main'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] text-[var(--t-text-muted)] font-semibold uppercase tracking-wider">Git Commit</span>
+                <span className="font-mono text-xxs text-[var(--t-text)] bg-[var(--t-bg-alt)] px-2 py-1 rounded border border-[var(--t-border)] w-fit font-bold">
+                  {typeof __GIT_COMMIT_HASH__ !== 'undefined' ? __GIT_COMMIT_HASH__ : 'dev'}
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-col gap-2">
