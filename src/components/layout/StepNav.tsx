@@ -16,7 +16,13 @@ export function StepNav() {
   const isReady = useTelemetryStore((s) => s.isReady);
 
   return (
-    <div className="flex items-center bg-black/40 rounded-full p-1 border border-white/5">
+    <div
+      className="flex items-center rounded-lg p-0.5 border"
+      style={{
+        backgroundColor: 'var(--t-bg-alt)',
+        borderColor: 'var(--t-border)',
+      }}
+    >
       {STEPS.map((s) => {
         const disabled = s.reqData && !isReady;
         const active = step === s.id;
@@ -25,16 +31,18 @@ export function StepNav() {
             key={s.id}
             disabled={disabled}
             onClick={() => !disabled && setStep(s.id)}
-            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold tracking-wide transition-all border cursor-pointer ${
               active 
-                ? 'bg-white/10 text-white shadow-sm' 
+                ? 'bg-[var(--t-card)] text-[var(--t-text)] border-[var(--t-border)] shadow-xs font-bold' 
                 : disabled
-                ? 'text-white/20 cursor-not-allowed'
-                : 'text-white/50 hover:text-white/80 hover:bg-white/5'
+                ? 'text-[var(--t-text-muted)] opacity-30 cursor-not-allowed border-transparent'
+                : 'text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)] hover:bg-[var(--t-panel)]'
             }`}
           >
-            {s.icon}
-            {s.label}
+            <span style={{ color: active ? 'var(--t-primary)' : undefined }}>
+              {s.icon}
+            </span>
+            <span>{s.label}</span>
           </button>
         );
       })}

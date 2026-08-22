@@ -96,44 +96,54 @@ export function HUDConfigPanel() {
   }, [selectionRevision, selectedWidgetId]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 text-left">
       <CanvasConfig />
 
-      <div className="space-y-6">
-        <PresetBar />
-        <WidgetThemePicker />
-
-        {/* Add widget */}
-        <div>
-          <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Add Widget</p>
-          <div className="flex gap-2">
-            <Select value={addMetric} onValueChange={(v) => setAddMetric(v as MetricKey)}>
-              <SelectTrigger className="flex-1 h-8 text-sm border-white/20 bg-white/5 text-white">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.values(METRICS).map((m) => (
-                  <SelectItem key={m.key} value={m.key}>{m.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              size="sm"
-              className="h-8 bg-white/10 hover:bg-white/20 text-white border border-white/20"
-              onClick={() => addWidget(addMetric)}
-            >
-              <Plus className="w-4 h-4" />
-            </Button>
-          </div>
+      {/* Add widget */}
+      <div className="pt-2 border-t" style={{ borderColor: 'var(--t-border)' }}>
+        <label className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+          Add New Widget
+        </label>
+        <div className="flex gap-2">
+          <Select value={addMetric} onValueChange={(v) => setAddMetric(v as MetricKey)}>
+            <SelectTrigger className="flex-1 h-9 text-xs border rounded-md bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)]">
+              {Object.values(METRICS).map((m) => (
+                <SelectItem key={m.key} value={m.key}>{m.label} ({m.unit || 'Graphic'})</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            size="sm"
+            className="h-9 px-3 bg-[var(--t-primary)] text-[var(--t-on-primary)] hover:opacity-90 font-semibold cursor-pointer"
+            onClick={() => addWidget(addMetric)}
+          >
+            <Plus className="w-4 h-4 mr-1" />
+            <span>Add</span>
+          </Button>
         </div>
+      </div>
 
-        {/* Active widgets list */}
-        <div>
-          <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Active Widgets</p>
-          <div className="space-y-2">
-            {widgets.length === 0 && (
-              <p className="text-sm text-white/30 py-2">No widgets. Add one.</p>
-            )}
+      {/* Preset HUD Layouts */}
+      <div className="pt-2 border-t" style={{ borderColor: 'var(--t-border)' }}>
+        <PresetBar />
+      </div>
+
+      {/* Active widgets list */}
+      <div className="pt-2 border-t" style={{ borderColor: 'var(--t-border)' }}>
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+            Active Widgets ({widgets.length})
+          </label>
+        </div>
+        <div className="space-y-2">
+          {widgets.length === 0 && (
+            <p className="text-xs text-[var(--t-text-muted)] py-4 text-center border border-dashed rounded-lg" style={{ borderColor: 'var(--t-border)' }}>
+              No active widgets on canvas. Choose a metric above and click "Add".
+            </p>
+          )}
             {widgets.map((w, i) => (
               <div
                 key={w.id}
@@ -173,53 +183,56 @@ export function HUDConfigPanel() {
           </div>
         </div>
 
-        {/* Animation Style */}
-        <div className="border-t border-white/10 pt-4">
-          <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Value Animation Style</p>
-          <div className="flex w-full bg-white/5 p-1 rounded-lg border border-white/5 gap-1">
-            {(['smooth', 'bouncy'] as const).map((a) => {
-              const active = valueAnimation === a;
-              return (
-                <button
-                  key={a}
-                  className={`flex-1 text-xs py-1.5 rounded-md transition-all border font-semibold capitalize cursor-pointer flex items-center justify-center ${
-                    active
-                      ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
-                      : 'bg-transparent text-white/40 border-transparent hover:text-white/70 hover:bg-white/3'
-                  }`}
-                  onClick={() => setValueAnimation(a)}
-                >
-                  {a}
-                </button>
-              );
-            })}
-          </div>
+      {/* Animation Style */}
+      <div className="border-t pt-3" style={{ borderColor: 'var(--t-border)' }}>
+        <label className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+          Value Animation Style
+        </label>
+        <div className="flex w-full bg-[var(--t-bg-alt)] p-1 rounded-lg border gap-1" style={{ borderColor: 'var(--t-border)' }}>
+          {(['smooth', 'bouncy'] as const).map((a) => {
+            const active = valueAnimation === a;
+            return (
+              <button
+                key={a}
+                className={`flex-1 text-xs py-1.5 rounded-md transition-all border font-semibold capitalize cursor-pointer flex items-center justify-center ${
+                  active
+                    ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25 font-bold'
+                    : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)] hover:bg-[var(--t-panel)]'
+                }`}
+                onClick={() => setValueAnimation(a)}
+              >
+                {a}
+              </button>
+            );
+          })}
         </div>
+      </div>
 
-        {/* Telemetry Input */}
-        <div className="border-t border-white/10 pt-4">
-          <p className="text-xs text-white/40 uppercase tracking-wider mb-2">Widget Telemetry Input</p>
-          <div className="flex w-full bg-white/5 p-1 rounded-lg border border-white/5 gap-1">
-            {([
-              { id: false, label: 'Raw Data' },
-              { id: true, label: 'Smoothed' }
-            ] as const).map((opt) => {
-              const active = smoothWidgets === opt.id;
-              return (
-                <button
-                  key={String(opt.id)}
-                  className={`flex-1 text-xs py-1.5 rounded-md transition-all border font-semibold capitalize cursor-pointer flex items-center justify-center ${
-                    active
-                      ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25'
-                      : 'bg-transparent text-white/40 border-transparent hover:text-white/70 hover:bg-white/3'
-                  }`}
-                  onClick={() => setSmoothWidgets(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+      {/* Telemetry Input */}
+      <div className="border-t pt-3" style={{ borderColor: 'var(--t-border)' }}>
+        <label className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+          Widget Telemetry Input
+        </label>
+        <div className="flex w-full bg-[var(--t-bg-alt)] p-1 rounded-lg border gap-1" style={{ borderColor: 'var(--t-border)' }}>
+          {([
+            { id: false, label: 'Raw Data' },
+            { id: true, label: 'Smoothed' }
+          ] as const).map((opt) => {
+            const active = smoothWidgets === opt.id;
+            return (
+              <button
+                key={String(opt.id)}
+                className={`flex-1 text-xs py-1.5 rounded-md transition-all border font-semibold capitalize cursor-pointer flex items-center justify-center ${
+                  active
+                    ? 'bg-[var(--t-primary)]/15 text-[var(--t-primary)] border-[var(--t-primary)]/25 font-bold'
+                    : 'bg-transparent text-[var(--t-text-muted)] border-transparent hover:text-[var(--t-text)] hover:bg-[var(--t-panel)]'
+                }`}
+                onClick={() => setSmoothWidgets(opt.id)}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
