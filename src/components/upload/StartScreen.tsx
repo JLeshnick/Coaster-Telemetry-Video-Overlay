@@ -1,22 +1,16 @@
+import { useState } from 'react';
 import { Plus, FolderOpen } from 'lucide-react';
 import { useUIStore } from '@/stores/useUIStore';
-import { useProjectStore } from '@/stores/useProjectStore';
-import { useHUDStore } from '@/stores/useHUDStore';
-import { usePlaybackStore } from '@/stores/usePlaybackStore';
-import { useState } from 'react';
 import { ProjectModal } from '@/components/config/ProjectModal';
 import { CoasterIcon } from '@/components/icons/CoasterIcon';
+import { resetProjectSession } from '@/lib/session';
 
 export function StartScreen() {
   const setStep = useUIStore((s) => s.setStep);
   const [showLoadModal, setShowLoadModal] = useState(false);
 
   const handleNewProject = () => {
-    useHUDStore.getState().reset();
-    usePlaybackStore.getState().reset();
-    useProjectStore.getState().reset();
-    localStorage.removeItem('hud-storage');
-    localStorage.removeItem('playback-storage');
+    resetProjectSession();
     setStep('upload');
   };
 

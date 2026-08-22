@@ -959,7 +959,6 @@ function drawCompassRose(
   const pointerColor = color || '#f87171';
   const baseTextColor = fontColor ?? '#ffffff';
   const tickTextColor = withAlpha(fontColor, 'rgba(255,255,255,0.4)', 0.45);
-  const bezelColor = withAlpha(fontColor, 'rgba(255,255,255,0.2)', 0.25);
   const gridColor = withAlpha(fontColor, 'rgba(255,255,255,0.15)', 0.18);
 
   ctx.save();

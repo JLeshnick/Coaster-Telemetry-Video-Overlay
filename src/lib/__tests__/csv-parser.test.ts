@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseCSV } from '../csv-parser';
+import { parseCSV, validateSensorCSV, detectTimestampUnit, normalizeTimestampToSeconds } from '../csv-parser';
 
 describe('csv-parser', () => {
   it('should parse simple CSV and normalize headers', async () => {
@@ -14,15 +14,53 @@ describe('csv-parser', () => {
     expect(result.rows[0].x).toBe(0.1);
   });
 
-  it('should detect and convert nanosecond timestamps', async () => {
+  it('should detect timestamp units correctly across scales', () => {
+    expect(detectTimestampUnit(1.5)).toBe('s');
+    expect(detectTimestampUnit(1700000000)).toBe('s');
+    expect(detectTimestampUnit(1700000000000)).toBe('ms');
+    expect(detectTimestampUnit(1700000000000000)).toBe('us');
+    expect(detectTimestampUnit(1780000000000000000)).toBe('ns');
+
+    expect(normalizeTimestampToSeconds(1700000000000)).toBe(1700000000);
+    expect(normalizeTimestampToSeconds(1780000000000000000)).toBe(1780000000);
+  });
+
+  it('should detect and convert nanosecond timestamps and compute median epoch', async () => {
     const minNano = 1780000000000000000;
-    const csvContent = `LoggingTime,X\n${minNano},0.1\n${minNano + 1000000000},0.2`;
+    const csvContent = `LoggingTime,Time,X\n0,${minNano},0.1\n1,${minNano + 1000000000},0.2\n2,${minNano + 2000000000},0.3`;
     const file = new File([csvContent], 'test.csv', { type: 'text/csv' });
     const result = await parseCSV(file);
 
-    expect(result.epochSeconds).toBe(minNano / 1e9);
+    expect(result.epochSeconds).toBeCloseTo(1780000000, 1);
     expect(result.rows[0].seconds_elapsed).toBe(0);
     expect(result.rows[1].seconds_elapsed).toBe(1);
+  });
+
+  it('should preserve null for missing/blank/NaN cells rather than fabricating 0', async () => {
+    const csvContent = 'seconds_elapsed,x,y,z\n1.0,0.5,,NaN\n2.0,1.2,3.4,5.6';
+    const file = new File([csvContent], 'accel.csv', { type: 'text/csv' });
+    const result = await parseCSV(file);
+
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows[0].x).toBe(0.5);
+    expect(result.rows[0].y).toBeNull();
+    expect(result.rows[0].z).toBeNull();
+  });
+
+  it('should validate sensor required columns', async () => {
+    const validAccel = 'seconds_elapsed,x,y,z\n1.0,0.1,0.2,0.3';
+    const validParsed = await parseCSV(new File([validAccel], 'accel.csv', { type: 'text/csv' }));
+    expect(validateSensorCSV('accelerometer', validParsed).valid).toBe(true);
+
+    const invalidAccel = 'seconds_elapsed,altitude,speed\n1.0,100,50';
+    const invalidParsed = await parseCSV(new File([invalidAccel], 'bad.csv', { type: 'text/csv' }));
+    const validation = validateSensorCSV('accelerometer', invalidParsed);
+    expect(validation.valid).toBe(false);
+    expect(validation.error).toContain('missing required X, Y, Z');
+
+    const validLoc = 'seconds_elapsed,latitude,longitude\n1.0,37.5,-122.1';
+    const locParsed = await parseCSV(new File([validLoc], 'loc.csv', { type: 'text/csv' }));
+    expect(validateSensorCSV('location', locParsed).valid).toBe(true);
   });
 
   it('should deduplicate rows within 1ms tolerance', async () => {
@@ -30,11 +68,6 @@ describe('csv-parser', () => {
     const file = new File([csvContent], 'test.csv', { type: 'text/csv' });
     const result = await parseCSV(file);
 
-    // 1.0005 is within 1ms of 1.0, so it should be skipped
-    // 1.002 is 1.5ms after 1.0005, but 2ms after 1.0. Wait, in loop:
-    // r0 = 1.0 (added, lastT=1.0)
-    // r1 = 1.0005 (diff 0.0005 < 0.001 -> skipped)
-    // r2 = 1.002 (diff to lastT (1.0) = 0.002 >= 0.001 -> added)
     expect(result.rows).toHaveLength(2);
     expect(result.rows[0].seconds_elapsed).toBe(1.0);
     expect(result.rows[1].seconds_elapsed).toBe(1.002);

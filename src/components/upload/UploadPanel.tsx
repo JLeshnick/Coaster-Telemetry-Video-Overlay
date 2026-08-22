@@ -9,13 +9,15 @@ import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { detectFiles, getMissingRequired } from '@/lib/file-detection';
 import { runPipeline } from '@/lib/data-pipeline';
 import { saveProject } from '@/lib/db';
+import { CURRENT_SCHEMA_VERSION, CURRENT_PIPELINE_VERSION } from '@/lib/project-schema';
+import { TIMELINE_HZ } from '@/lib/constants';
 import { generateId } from '@/lib/utils';
 
 export function UploadPanel() {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const dataInputRef = useRef<HTMLInputElement>(null);
 
-  const { videoFile, detectedFiles, isProcessing, processingProgress, error, videoMetadata, displayTimezone,
+  const { videoFile, detectedFiles, isProcessing, processingProgress, error, videoMetadata,
     setVideoFile, setDetectedFiles, setProcessing, setError } = useProjectStore();
   const setTelemetryData = useTelemetryStore((s) => s.setData);
   const setStep = useUIStore((s) => s.setStep);
@@ -246,11 +248,6 @@ export function UploadPanel() {
       setDetectedFiles(updatedFiles);
       setTelemetryData(data);
       
-      // Prefetch ffmpeg.wasm binaries in background for export speedups
-      import('@/hooks/useVideoExport').then(({ preloadFFmpeg }) => {
-        preloadFFmpeg().catch((err) => console.warn('Failed to prefetch ffmpeg in background:', err));
-      });
-      
       const pStore = useProjectStore.getState();
       pStore.setProjectName(projectName.trim());
       
@@ -274,6 +271,9 @@ export function UploadPanel() {
       const saveTime = Date.now();
 
       const projectData = {
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        pipelineVersion: CURRENT_PIPELINE_VERSION,
+        timelineHz: TIMELINE_HZ,
         id,
         name: projectName.trim(),
         updatedAt: saveTime,
