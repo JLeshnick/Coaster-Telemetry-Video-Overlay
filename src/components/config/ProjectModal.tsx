@@ -3,6 +3,8 @@ import { X, Save, FolderOpen, Trash2, AlertCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { saveProject, loadProjects, deleteProject } from '@/lib/db';
+import { CURRENT_SCHEMA_VERSION, CURRENT_PIPELINE_VERSION } from '@/lib/project-schema';
+import { TIMELINE_HZ } from '@/lib/constants';
 import { generateId } from '@/lib/utils';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -103,6 +105,9 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
     const saveTime = Date.now();
     
     const projectData = {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      pipelineVersion: CURRENT_PIPELINE_VERSION,
+      timelineHz: TIMELINE_HZ,
       id,
       name: saveName.trim(),
       updatedAt: saveTime,

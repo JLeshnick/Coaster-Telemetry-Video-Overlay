@@ -1,6 +1,6 @@
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { fetchFile } from '@ffmpeg/util';
+import { fetchFile, toBlobURL } from '@ffmpeg/util';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { useHUDStore } from '@/stores/useHUDStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
@@ -19,22 +19,29 @@ export async function preloadFFmpeg(): Promise<FFmpeg> {
     const ffmpeg = new FFmpeg();
     ffmpeg.on('log', ({ message }) => console.log('[ffmpeg]', message));
 
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+    const baseURL = `${origin}${base}/ffmpeg`;
+
     const hasSharedArrayBuffer = typeof SharedArrayBuffer !== 'undefined';
     if (hasSharedArrayBuffer) {
       await ffmpeg.load({
-        coreURL:   '/ffmpeg/ffmpeg-core-mt.js',
-        wasmURL:   '/ffmpeg/ffmpeg-core-mt.wasm',
-        workerURL: '/ffmpeg/ffmpeg-core-mt.worker.js',
+        coreURL:   await toBlobURL(`${baseURL}/ffmpeg-core-mt.js`, 'text/javascript'),
+        wasmURL:   await toBlobURL(`${baseURL}/ffmpeg-core-mt.wasm`, 'application/wasm'),
+        workerURL: await toBlobURL(`${baseURL}/ffmpeg-core-mt.worker.js`, 'text/javascript'),
       });
     } else {
       console.warn('[ffmpeg] SharedArrayBuffer not available — using single-threaded core.');
       await ffmpeg.load({
-        coreURL: '/ffmpeg/ffmpeg-core.js',
-        wasmURL: '/ffmpeg/ffmpeg-core.wasm',
+        coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+        wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
       });
     }
     return ffmpeg;
-  })();
+  })().catch((err) => {
+    globalFFmpegPromise = null;
+    throw err;
+  });
 
   return globalFFmpegPromise;
 }
@@ -479,7 +486,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
         await ffmpeg.exec([
           '-framerate', `${fps}`,
           '-i', 'frame_%06d.jpg',
-          '-itsoffset', `${exportStart}`,
+          '-ss', `${exportStart}`,
           '-i', 'input.video',
           '-c:v', 'libx264',
           '-preset', 'fast',
@@ -490,6 +497,7 @@ export function useVideoExport({ videoRef, syncOffset }: Options) {
           '-pix_fmt', 'yuv420p',
           '-t', `${clipDuration}`,
           '-movflags', '+faststart',
+          '-shortest',
           'output.mp4',
         ]);
       } else {

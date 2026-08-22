@@ -1,6 +1,8 @@
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { generateId } from './utils';
+import { CURRENT_SCHEMA_VERSION, CURRENT_PIPELINE_VERSION, type ProjectDTO, type VersionedTelemetryData } from './project-schema';
+import { TIMELINE_HZ } from './constants';
 
 export async function saveActiveProject(): Promise<boolean> {
   const pStore = useProjectStore.getState();
@@ -10,21 +12,24 @@ export async function saveActiveProject(): Promise<boolean> {
   const hudState = localStorage.getItem('hud-storage') || '{}';
   const playbackState = localStorage.getItem('playback-storage') || '{}';
 
-  const detectedFilePaths = pStore.detectedFiles.map(d => ({
+  const detectedFilePaths = pStore.detectedFiles.map((d) => ({
     sensor: d.sensor,
     path: (d.file as any).path || '',
     name: d.file.name,
     size: d.file.size,
-    rowCount: d.rowCount
+    rowCount: d.rowCount,
   }));
 
   const telemetryStore = useTelemetryStore.getState();
-  const telemetryData = telemetryStore.timeline.length > 0 ? {
+  const telemetryData: VersionedTelemetryData | null = telemetryStore.timeline.length > 0 ? {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    pipelineVersion: CURRENT_PIPELINE_VERSION,
+    timelineHz: TIMELINE_HZ,
     timeline: telemetryStore.timeline,
     chartData: telemetryStore.chartData,
     trackPoints: telemetryStore.trackPoints,
     duration: telemetryStore.duration || 0,
-    sensorCoverage: telemetryStore.sensorCoverage || {}
+    sensorCoverage: telemetryStore.sensorCoverage || {},
   } : null;
 
   const saveTime = Date.now();
@@ -47,7 +52,10 @@ export async function saveActiveProject(): Promise<boolean> {
     }
   }
 
-  const projectData = {
+  const projectData: ProjectDTO = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    pipelineVersion: CURRENT_PIPELINE_VERSION,
+    timelineHz: TIMELINE_HZ,
     id,
     name: projectName,
     updatedAt: saveTime,
@@ -57,7 +65,7 @@ export async function saveActiveProject(): Promise<boolean> {
     detectedFilePaths,
     telemetryData,
     videoMetadata,
-    displayTimezone: pStore.displayTimezone
+    displayTimezone: pStore.displayTimezone,
   };
 
   try {
@@ -78,7 +86,7 @@ export async function saveActiveProject(): Promise<boolean> {
       await saveProject({
         ...projectData,
         videoHandle: pStore.videoHandle,
-        dataDirHandle: pStore.dataDirHandle
+        dataDirHandle: pStore.dataDirHandle,
       });
       if (!projectId) pStore.setProjectId(id);
       pStore.setLastSaved(saveTime);

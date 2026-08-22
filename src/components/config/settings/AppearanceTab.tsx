@@ -9,8 +9,6 @@ import { cn } from '@/lib/utils';
 export function AppearanceTab() {
   const { themeId, setTheme, accentColor, setAccentColor } = useThemeStore();
   const { displayTimezone, setDisplayTimezone } = useProjectStore();
-  const previewRenderer = useUIStore((s) => s.previewRenderer);
-  const setPreviewRenderer = useUIStore((s) => s.setPreviewRenderer);
   const unitSystem = useUIStore((s) => s.unitSystem);
   const setUnitSystem = useUIStore((s) => s.setUnitSystem);
   const smoothWidgets = useUIStore((s) => s.smoothWidgets);

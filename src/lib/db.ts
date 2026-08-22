@@ -1,21 +1,7 @@
-export interface ProjectData {
-  id: string;
-  name: string;
-  updatedAt: number;
-  hudState: string;
-  playbackState: string;
-  videoHandle?: any;
-  dataDirHandle?: any;
-  videoFilePath?: string | null;
-  detectedFilePaths?: { sensor: string; path: string; name: string }[] | null;
-  telemetryData?: {
-    timeline: any[];
-    chartData: any[];
-    trackPoints: any[];
-    duration: number;
-    sensorCoverage: any;
-  } | null;
-}
+import type { ProjectDTO } from './project-schema';
+import { validateProjectDTO } from './project-schema';
+
+export type ProjectData = ProjectDTO;
 
 const DB_NAME = 'coaster-hud-db';
 const STORE_NAME = 'projects';
@@ -31,7 +17,12 @@ export async function initDB(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveProject(project: ProjectData): Promise<void> {
+export async function saveProject(project: ProjectDTO): Promise<void> {
+  const validation = validateProjectDTO(project);
+  if (!validation.valid || !validation.data) {
+    throw new Error(validation.error || 'Failed to validate project before saving.');
+  }
+
   const db = await initDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -42,13 +33,24 @@ export async function saveProject(project: ProjectData): Promise<void> {
   });
 }
 
-export async function loadProjects(): Promise<ProjectData[]> {
+export async function loadProjects(): Promise<ProjectDTO[]> {
   const db = await initDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
     const store = tx.objectStore(STORE_NAME);
     const req = store.getAll();
-    req.onsuccess = () => resolve((req.result as ProjectData[]).sort((a, b) => b.updatedAt - a.updatedAt));
+    req.onsuccess = () => {
+      const results = (req.result as any[]) || [];
+      const validProjects: ProjectDTO[] = [];
+      for (const item of results) {
+        const v = validateProjectDTO(item);
+        if (v.valid && v.data) {
+          validProjects.push(v.data);
+        }
+      }
+      validProjects.sort((a, b) => b.updatedAt - a.updatedAt);
+      resolve(validProjects);
+    };
     req.onerror = () => reject(req.error);
   });
 }
