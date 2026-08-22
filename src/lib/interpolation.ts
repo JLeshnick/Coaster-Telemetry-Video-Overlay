@@ -259,15 +259,35 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
   let trackPoints: TrackPoint[];
 
   if (fusedData && fusedData.length > 0) {
-    // Use fused position data (100 Hz) — much denser than GPS
-    // Downsample to ~10 Hz for rendering performance
-    const fusedStride = Math.max(1, Math.round(fusedData.length / (duration * 10)));
+    // Use fused position data (100 Hz) downsampled to ~15 Hz for smooth rendering
+    const targetPoints = Math.max(200, Math.min(1500, Math.round(duration * 15)));
+    const fusedStride = Math.max(1, Math.floor(fusedData.length / targetPoints));
     const rawFused: TrackPoint[] = [];
+
+    // Filter stationary start/end jitter
+    let stationOriginX: number | null = null;
+    let stationOriginY: number | null = null;
+
     for (let i = 0; i < fusedData.length; i += fusedStride) {
       const fp = fusedData[i];
+      let px = fp.posX;
+      let py = fp.posY;
+
+      // Lock stationary station jitter (< 1.5 mph)
+      if (fp.speed < 1.5) {
+        if (stationOriginX === null) {
+          stationOriginX = px;
+          stationOriginY = py;
+        } else {
+          // Soft pull toward station anchor
+          px = stationOriginX * 0.8 + px * 0.2;
+          py = (stationOriginY ?? 0) * 0.8 + py * 0.2;
+        }
+      }
+
       rawFused.push({
-        x: fp.posX,
-        y: fp.posY,
+        x: px,
+        y: py,
         z: fp.posZ * 3.28084, // meters → feet for display consistency
         t: fp.t,
         speed: fp.speed,
@@ -275,20 +295,34 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       });
     }
 
-    // Proximity dedup for fused track (0.3m threshold — fused is already smooth)
-    const FUSED_MIN_DIST_SQ = 0.09;
-    trackPoints = rawFused.length ? [rawFused[0]] : [];
-    for (let i = 1; i < rawFused.length; i++) {
+    // Apply 3D spatial Gaussian smoothing to eliminate discrete segment kinks
+    const sigma = 2.0;
+    const smoothX = gaussianSmooth(rawFused.map((p) => p.x), sigma);
+    const smoothY = gaussianSmooth(rawFused.map((p) => p.y), sigma);
+    const smoothZ = gaussianSmooth(rawFused.map((p) => p.z), sigma);
+
+    const smoothed: TrackPoint[] = rawFused.map((p, idx) => ({
+      ...p,
+      x: smoothX[idx],
+      y: smoothY[idx],
+      z: smoothZ[idx],
+    }));
+
+    // Proximity dedup to prevent zero-length segment artifacts
+    const FUSED_MIN_DIST_SQ = 0.16; // ~0.4m minimum spacing
+    trackPoints = smoothed.length ? [smoothed[0]] : [];
+    for (let i = 1; i < smoothed.length; i++) {
       const prev = trackPoints[trackPoints.length - 1];
-      const curr = rawFused[i];
+      const curr = smoothed[i];
       const dx = curr.x - prev.x;
       const dy = curr.y - prev.y;
-      if (dx * dx + dy * dy >= FUSED_MIN_DIST_SQ) {
+      const dz = (curr.z - prev.z) / 3.28084;
+      if (dx * dx + dy * dy + dz * dz >= FUSED_MIN_DIST_SQ) {
         trackPoints.push(curr);
       }
     }
   } else {
-    // Fallback: GPS-only track with smoothing (original behavior)
+    // Fallback: GPS-only track with outlier rejection and smoothing
     const rawTrackPoints: TrackPoint[] = inputs.location.map((p) => {
       const t = p.t;
       const gForce = interp(inputs.accel, t, (a) => (a as AccelPoint).gForce);
@@ -301,7 +335,7 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
 
     const noOutliers = rejectGPSOutliers(rawTrackPoints);
 
-    const sigma = 2.5;
+    const sigma = 3.0;
     const smoothX = gaussianSmooth(noOutliers.map((p) => p.x), sigma);
     const smoothY = gaussianSmooth(noOutliers.map((p) => p.y), sigma);
     const smoothZ = gaussianSmooth(noOutliers.map((p) => p.z), sigma);
