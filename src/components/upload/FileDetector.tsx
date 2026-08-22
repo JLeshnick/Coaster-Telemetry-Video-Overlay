@@ -9,16 +9,20 @@ interface Props {
 }
 
 const SENSOR_LABELS: Record<SensorType, string> = {
-  accelerometer: 'Accelerometer',
-  location: 'GPS (Watch / Primary)',
+  accelerometer: 'G-Force / Accelerometer',
+  location: 'GPS / Track Coordinates',
   locationPhone: 'GPS (iPhone / Secondary)',
-  barometer: 'Barometer',
+  barometer: 'Barometer / Elevation',
   heartRate: 'Heart Rate',
   gyroscope: 'Gyroscope',
-  orientation: 'Orientation',
+  orientation: 'Orientation / Bank Angle',
   gravity: 'Gravity',
   microphone: 'Microphone',
   magnetometer: 'Magnetometer',
+  speed: 'Speed',
+  bankAngle: 'Inversions / Bank Angle',
+  jerk: 'Jerk',
+  energy: 'Kinetic & Potential Energy',
   metadata: 'Metadata',
 };
 

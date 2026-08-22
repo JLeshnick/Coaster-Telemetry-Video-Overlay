@@ -3,6 +3,7 @@ import {
   processAccelerometer, processJerk, processBankAngle, processLocation, processBarometer,
   processHeartRate, processGyroscope, processOrientation,
   processGravity, processMicrophone, processMagnetometer,
+  processSpeed, processEnergy,
 } from './metrics';
 import { buildTimeline } from './interpolation';
 import { fuseSensors } from './sensor-fusion';
@@ -92,17 +93,21 @@ self.onmessage = async (e: MessageEvent) => {
       }
     }
 
-    const accel     = parsed.accelerometer ? processAccelerometer(parsed.accelerometer.rows) : [];
-    const jerk      = parsed.accelerometer ? processJerk(parsed.accelerometer.rows, accel) : [];
-    const bankAngle = parsed.orientation   ? processBankAngle(parsed.orientation.rows) : [];
-    const location  = processLocation(locationRows);
-    const baro      = parsed.barometer     ? processBarometer(parsed.barometer.rows)         : [];
-    const hr        = parsed.heartRate     ? processHeartRate(parsed.heartRate.rows)         : [];
-    const gyro      = parsed.gyroscope     ? processGyroscope(parsed.gyroscope.rows)         : [];
-    const orient    = parsed.orientation   ? processOrientation(parsed.orientation.rows)     : [];
-    const gravity   = parsed.gravity       ? processGravity(parsed.gravity.rows)             : [];
-    const mic       = parsed.microphone    ? processMicrophone(parsed.microphone.rows)       : [];
-    const mag       = parsed.magnetometer  ? processMagnetometer(parsed.magnetometer.rows)   : [];
+    const accel      = parsed.accelerometer ? processAccelerometer(parsed.accelerometer.rows) : [];
+    const jerk       = parsed.jerk          ? processJerk(parsed.jerk.rows)
+                     : parsed.accelerometer ? processJerk(parsed.accelerometer.rows, accel) : [];
+    const bankAngle  = parsed.bankAngle     ? processBankAngle(parsed.bankAngle.rows)
+                     : parsed.orientation   ? processBankAngle(parsed.orientation.rows) : [];
+    const speedData  = parsed.speed         ? processSpeed(parsed.speed.rows) : undefined;
+    const energyData = parsed.energy        ? processEnergy(parsed.energy.rows) : undefined;
+    const location   = processLocation(locationRows);
+    const baro       = parsed.barometer     ? processBarometer(parsed.barometer.rows)         : [];
+    const hr         = parsed.heartRate     ? processHeartRate(parsed.heartRate.rows)         : [];
+    const gyro       = parsed.gyroscope     ? processGyroscope(parsed.gyroscope.rows)         : [];
+    const orient     = parsed.orientation   ? processOrientation(parsed.orientation.rows)     : [];
+    const gravity    = parsed.gravity       ? processGravity(parsed.gravity.rows)             : [];
+    const mic        = parsed.microphone    ? processMicrophone(parsed.microphone.rows)       : [];
+    const mag        = parsed.magnetometer  ? processMagnetometer(parsed.magnetometer.rows)   : [];
 
     self.postMessage({ type: 'progress', progress: 80, message: 'Running sensor fusion...', sessionId });
 
@@ -118,7 +123,7 @@ self.onmessage = async (e: MessageEvent) => {
     self.postMessage({ type: 'progress', progress: 90, message: 'Building unified timeline...', sessionId });
 
     const { timeline, chartData, trackPoints, duration } = buildTimeline(
-      { accel, jerk, bankAngle, location, baro, hr, gyro, orient, gravity, mic, mag, fusedData },
+      { accel, jerk, bankAngle, speedData, energyData, location, baro, hr, gyro, orient, gravity, mic, mag, fusedData },
       videoDuration,
     );
 

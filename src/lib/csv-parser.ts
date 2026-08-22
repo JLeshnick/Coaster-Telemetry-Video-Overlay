@@ -10,18 +10,29 @@ const ALIASES: Record<string, string> = {
   secondselapsed: 'seconds_elapsed',
   elapsed: 'seconds_elapsed',
   loggingtime: 'seconds_elapsed',
+  times: 'seconds_elapsed',
   time: 'time',
   timestamp: 'time',
   x: 'x', y: 'y', z: 'z',
+  xft: 'x', yft: 'y', zft: 'z',
   accelerationx: 'x', accelerationy: 'y', accelerationz: 'z',
+  accelerationg: 'gForce', acceleration: 'gForce', gforce: 'gForce',
   rotationratex: 'rot_x', rotationratey: 'rot_y', rotationratez: 'rot_z',
   latitude: 'latitude', longitude: 'longitude',
-  altitude: 'altitude', speed: 'speed', bearing: 'bearing',
-  course: 'bearing',
+  altitude: 'altitude', altitudeft: 'relative_altitude',
+  verticaldisplacementft: 'relative_altitude', relativeheightft: 'relative_altitude',
+  heightft: 'relative_altitude', height: 'relative_altitude',
+  speedmph: 'speed', speedms: 'speed', speed: 'speed', velocity: 'speed',
+  bearing: 'bearing', course: 'bearing',
   horizontalaccuracy: 'h_accuracy', verticalaccuracy: 'v_accuracy',
   pressure: 'pressure', relativealtitude: 'relative_altitude',
-  bpm: 'bpm', heartrate: 'bpm',
+  bpm: 'bpm', heartrate: 'bpm', heartratebpm: 'bpm',
   yaw: 'yaw', roll: 'roll', pitch: 'pitch',
+  inversionbankdeg: 'bankAngle', inversionsdeg: 'bankAngle', inversions: 'bankAngle',
+  bankangledeg: 'bankAngle', bankangle: 'bankAngle',
+  jerkg: 'jerk', 'jerkm/s3': 'jerk', 'jerkm/s^3': 'jerk', 'jerkg/s': 'jerk', jerk: 'jerk',
+  kineticenergyj: 'kineticEnergy', kineticenergy: 'kineticEnergy',
+  potentialenergyj: 'potentialEnergy', potentialenergy: 'potentialEnergy',
   qw: 'qw', qx: 'qx', qy: 'qy', qz: 'qz',
   dbfs: 'dbfs', peakholddbfs: 'dbfs',
 };
@@ -117,7 +128,9 @@ export function parseCSV(file: File): Promise<ParsedCSV> {
         const hasElapsed = canonicalHeaders.includes('seconds_elapsed');
         const hasTime = canonicalHeaders.includes('time');
 
-        if (!hasElapsed && !hasTime) {
+        // If no timestamp column exists (e.g. Track_length_processed_data.csv with X, Y), synthesize sequential elapsed time
+        const isSpatialOnly = (canonicalHeaders.includes('x') && canonicalHeaders.includes('y')) || canonicalHeaders.includes('gForce') || canonicalHeaders.includes('speed');
+        if (!hasElapsed && !hasTime && !isSpatialOnly) {
           errors.push('CSV has no recognizable timestamp or elapsed time column (e.g. seconds_elapsed, loggingTime, time).');
         }
 
@@ -125,7 +138,8 @@ export function parseCSV(file: File): Promise<ParsedCSV> {
         const validRows: RawRow[] = [];
         const epochSamples: number[] = [];
 
-        for (const rawRow of results.data) {
+        for (let rowIndex = 0; rowIndex < results.data.length; rowIndex++) {
+          const rawRow = results.data[rowIndex];
           if (!rawRow || typeof rawRow !== 'object') continue;
 
           let rawElapsed: number | null = null;
@@ -167,6 +181,9 @@ export function parseCSV(file: File): Promise<ParsedCSV> {
             }
             secondsElapsed = timeSec - timeOffsetSeconds;
             epochSamples.push(timeOffsetSeconds);
+          } else if (isSpatialOnly) {
+            // Synthesize 0.3s per point for position-only CSVs
+            secondsElapsed = rowIndex * 0.3;
           }
 
           // If we have both absolute time and elapsed seconds, calculate estimated epoch
@@ -240,7 +257,8 @@ export function validateSensorCSV(sensor: SensorType, parsed: ParsedCSV): { vali
     case 'accelerometer': {
       const hasXYZ = (headers.has('x') && headers.has('y') && headers.has('z')) ||
                      (headers.has('accelerationx') && headers.has('accelerationy') && headers.has('accelerationz'));
-      if (!hasXYZ) {
+      const hasDirectG = headers.has('gForce') || headers.has('accelerationg') || headers.has('gforce') || headers.has('acceleration');
+      if (!hasXYZ && !hasDirectG) {
         return { valid: false, error: 'Accelerometer CSV is missing required X, Y, Z acceleration columns.' };
       }
       break;
@@ -248,8 +266,9 @@ export function validateSensorCSV(sensor: SensorType, parsed: ParsedCSV): { vali
     case 'location':
     case 'locationPhone': {
       const hasCoords = headers.has('latitude') && headers.has('longitude');
-      if (!hasCoords) {
-        return { valid: false, error: 'Location CSV is missing required latitude and longitude columns.' };
+      const hasXY = headers.has('x') && headers.has('y');
+      if (!hasCoords && !hasXY) {
+        return { valid: false, error: 'Location CSV is missing required coordinate columns.' };
       }
       break;
     }
@@ -264,15 +283,44 @@ export function validateSensorCSV(sensor: SensorType, parsed: ParsedCSV): { vali
     case 'orientation': {
       const hasEuler = headers.has('yaw') || headers.has('roll') || headers.has('pitch');
       const hasQuat = headers.has('qw') || headers.has('qx');
-      if (!hasEuler && !hasQuat) {
+      const hasBank = headers.has('bankAngle') || headers.has('inversionbankdeg') || headers.has('inversionsdeg');
+      if (!hasEuler && !hasQuat && !hasBank) {
         return { valid: false, error: 'Orientation CSV is missing Euler angles or Quaternion columns.' };
       }
       break;
     }
     case 'barometer': {
-      const hasAlt = headers.has('relative_altitude') || headers.has('relativealtitude') || headers.has('pressure') || headers.has('altitude');
+      const hasAlt = headers.has('relative_altitude') || headers.has('relativealtitude') || headers.has('pressure') || headers.has('altitude') || headers.has('verticaldisplacementft') || headers.has('relativeheightft') || headers.has('heightft');
       if (!hasAlt) {
         return { valid: false, error: 'Barometer CSV is missing altitude/pressure columns.' };
+      }
+      break;
+    }
+    case 'speed': {
+      const hasSpeed = headers.has('speed') || headers.has('speedmph') || headers.has('velocity');
+      if (!hasSpeed) {
+        return { valid: false, error: 'Speed CSV is missing speed columns.' };
+      }
+      break;
+    }
+    case 'bankAngle': {
+      const hasBank = headers.has('bankAngle') || headers.has('inversionbankdeg') || headers.has('inversionsdeg') || headers.has('roll');
+      if (!hasBank) {
+        return { valid: false, error: 'Bank angle CSV is missing inversion/bank columns.' };
+      }
+      break;
+    }
+    case 'jerk': {
+      const hasJerk = headers.has('jerk') || headers.has('jerkg');
+      if (!hasJerk) {
+        return { valid: false, error: 'Jerk CSV is missing jerk columns.' };
+      }
+      break;
+    }
+    case 'energy': {
+      const hasEnergy = headers.has('kineticEnergy') || headers.has('potentialEnergy');
+      if (!hasEnergy) {
+        return { valid: false, error: 'Energy CSV is missing energy columns.' };
       }
       break;
     }

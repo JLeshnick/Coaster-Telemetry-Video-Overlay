@@ -9,6 +9,10 @@ export type SensorType =
   | 'gravity'
   | 'microphone'
   | 'magnetometer'
+  | 'speed'
+  | 'bankAngle'
+  | 'jerk'
+  | 'energy'
   | 'metadata';
 
 export type MetricKey =

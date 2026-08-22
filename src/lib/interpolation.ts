@@ -100,6 +100,8 @@ export interface MergeInputs {
   accel: AccelPoint[];
   jerk?: JerkPoint[];
   bankAngle?: BankAnglePoint[];
+  speedData?: Array<{ t: number; speed: number }>;
+  energyData?: Array<{ t: number; kineticEnergy: number; potentialEnergy: number }>;
   location: LocationPoint[];
   baro: BaroPoint[];
   hr: HRPoint[];
@@ -132,6 +134,8 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
   updateMax(inputs.accel);
   updateMax(inputs.jerk);
   updateMax(inputs.bankAngle);
+  updateMax(inputs.speedData);
+  updateMax(inputs.energyData);
   updateMax(inputs.location);
   updateMax(inputs.baro);
   updateMax(inputs.hr);
@@ -174,12 +178,15 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
     const gpsAlt = interp(inputs.location, t, (p) => (p as LocationPoint).altitude);
     const altitude = baroAlt ?? gpsAlt;
 
-    // Speed: prefer fused, fall back to GPS
+    // Speed: prefer explicit processed speed, then fused, then GPS
+    const explicitSpeed = inputs.speedData
+      ? interp(inputs.speedData, t, (p) => (p as { t: number; speed: number }).speed)
+      : null;
     const fusedSpeed = fusedData
       ? interp(fusedData, t, (p) => (p as FusedPoint).speed)
       : null;
     const gpsSpeed = interp(inputs.location, t, (p) => (p as LocationPoint).speed);
-    const speed = fusedSpeed ?? gpsSpeed;
+    const speed = explicitSpeed ?? fusedSpeed ?? gpsSpeed;
 
     // Track position: prefer fused, fall back to GPS
     const fusedTrackX = fusedData
@@ -207,11 +214,11 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
     const jerk = inputs.jerk ? interp(inputs.jerk, t, (p) => (p as JerkPoint).jerk) : null;
     const bankAngle = inputs.bankAngle ? interp(inputs.bankAngle, t, (p) => (p as BankAnglePoint).bankAngle) : null;
 
-    // Kinetic Energy: 0.5 * speed^2 (where speed is in mph)
-    const kineticEnergy = speed !== null ? 0.5 * speed * speed : null;
-
-    // Potential Energy: 9.81 * (altitude - minAltitude)
-    const potentialEnergy = altitude !== null ? 9.81 * Math.max(0, altitude - minAltitude) : null;
+    // Energy: prefer explicit processed energy, then physics calculation
+    const explicitKinetic = inputs.energyData ? interp(inputs.energyData, t, (p) => (p as { t: number; kineticEnergy: number }).kineticEnergy) : null;
+    const explicitPotential = inputs.energyData ? interp(inputs.energyData, t, (p) => (p as { t: number; potentialEnergy: number }).potentialEnergy) : null;
+    const kineticEnergy = explicitKinetic ?? (speed !== null ? 0.5 * speed * speed : null);
+    const potentialEnergy = explicitPotential ?? (altitude !== null ? 9.81 * Math.max(0, altitude - minAltitude) : null);
 
     timeline[i] = {
       t,
@@ -286,9 +293,9 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       }
 
       rawFused.push({
-        x: px,
-        y: py,
-        z: fp.posZ * 3.28084, // meters → feet for display consistency
+        x: px * 3.28084, // meters → feet for 1:1 3D aspect ratio
+        y: py * 3.28084,
+        z: fp.posZ * 3.28084,
         t: fp.t,
         speed: fp.speed,
         gForce: interp(inputs.accel, fp.t, (a) => (a as AccelPoint).gForce),
@@ -296,7 +303,7 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
     }
 
     // Apply 3D spatial Gaussian smoothing to eliminate discrete segment kinks
-    const sigma = 2.0;
+    const sigma = 2.5;
     const smoothX = gaussianSmooth(rawFused.map((p) => p.x), sigma);
     const smoothY = gaussianSmooth(rawFused.map((p) => p.y), sigma);
     const smoothZ = gaussianSmooth(rawFused.map((p) => p.z), sigma);
@@ -308,15 +315,15 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       z: smoothZ[idx],
     }));
 
-    // Proximity dedup to prevent zero-length segment artifacts
-    const FUSED_MIN_DIST_SQ = 0.16; // ~0.4m minimum spacing
+    // Proximity dedup to prevent zero-length segment artifacts (~1.0 ft min spacing)
+    const FUSED_MIN_DIST_SQ = 1.0;
     trackPoints = smoothed.length ? [smoothed[0]] : [];
     for (let i = 1; i < smoothed.length; i++) {
       const prev = trackPoints[trackPoints.length - 1];
       const curr = smoothed[i];
       const dx = curr.x - prev.x;
       const dy = curr.y - prev.y;
-      const dz = (curr.z - prev.z) / 3.28084;
+      const dz = curr.z - prev.z;
       if (dx * dx + dy * dy + dz * dz >= FUSED_MIN_DIST_SQ) {
         trackPoints.push(curr);
       }
@@ -327,7 +334,8 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       const t = p.t;
       const gForce = interp(inputs.accel, t, (a) => (a as AccelPoint).gForce);
       return {
-        x: p.trackX, y: p.trackY,
+        x: p.trackX * 3.28084, // meters → feet
+        y: p.trackY * 3.28084,
         z: interp(inputs.baro, t, (b) => (b as BaroPoint).altitude) ?? p.altitude,
         t, speed: p.speed, gForce,
       };
@@ -335,7 +343,7 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
 
     const noOutliers = rejectGPSOutliers(rawTrackPoints);
 
-    const sigma = 3.0;
+    const sigma = 3.5;
     const smoothX = gaussianSmooth(noOutliers.map((p) => p.x), sigma);
     const smoothY = gaussianSmooth(noOutliers.map((p) => p.y), sigma);
     const smoothZ = gaussianSmooth(noOutliers.map((p) => p.z), sigma);
@@ -347,14 +355,15 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       z: smoothZ[i],
     }));
 
-    const MIN_DIST_SQ = 0.25;
+    const MIN_DIST_SQ = 1.5;
     trackPoints = smoothed.length ? [smoothed[0]] : [];
     for (let i = 1; i < smoothed.length; i++) {
       const prev = trackPoints[trackPoints.length - 1];
       const curr = smoothed[i];
       const dx = curr.x - prev.x;
       const dy = curr.y - prev.y;
-      if (dx * dx + dy * dy >= MIN_DIST_SQ) {
+      const dz = curr.z - prev.z;
+      if (dx * dx + dy * dy + dz * dz >= MIN_DIST_SQ) {
         trackPoints.push(curr);
       }
     }
