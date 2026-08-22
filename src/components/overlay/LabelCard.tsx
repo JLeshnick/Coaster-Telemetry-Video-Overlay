@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { getWidgetDefaultSizes } from '@/lib/utils';
 
 interface Props {
   text: string;
@@ -32,6 +33,7 @@ const SIZES = {
 
 export function LabelCard({ text, subtext, color, size = 'md', fontColor, bgColor, opacity }: Props) {
   const sz = SIZES[size];
+  const dims = getWidgetDefaultSizes('label-card', size);
   const displayText = text || 'Custom Label';
 
   const isTransparent = opacity === 0;
@@ -40,8 +42,10 @@ export function LabelCard({ text, subtext, color, size = 'md', fontColor, bgColo
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`${isTransparent ? '' : 'glass'} rounded-xl flex flex-col items-center justify-center shadow-lg border border-white/10 text-center`}
+      className={`${isTransparent ? '' : 'glass'} rounded-xl flex flex-col items-center justify-center shadow-lg border border-white/10 text-center overflow-hidden`}
       style={{
+        width: dims.width,
+        height: dims.height,
         padding: `${sz.py} ${sz.px}`,
         boxShadow: isTransparent ? 'none' : `0 4px 20px ${color}25`,
         borderColor: isTransparent ? 'transparent' : `${color}30`,
@@ -52,7 +56,7 @@ export function LabelCard({ text, subtext, color, size = 'md', fontColor, bgColo
       }}
     >
       <span
-        className="font-bold text-white leading-tight tracking-wide"
+        className="font-bold text-white leading-tight tracking-wide max-w-full truncate"
         style={{
           fontSize: sz.main,
           color: fontColor ?? color,
@@ -63,7 +67,7 @@ export function LabelCard({ text, subtext, color, size = 'md', fontColor, bgColo
       </span>
       {subtext && (
         <span
-          className="text-white/55 font-medium tracking-widest uppercase mt-0.5"
+          className="text-white/55 font-medium tracking-widest uppercase mt-0.5 max-w-full truncate"
           style={{ fontSize: sz.sub, color: fontColor ? `${fontColor}8c` : undefined }}
         >
           {subtext}

@@ -30,6 +30,7 @@ interface HUDState {
 
   /** Currently-selected widget in the editor (non-persisted). */
   selectedWidgetId: string | null;
+  selectionRevision: number;
 
   history: EditorSnapshot[];
   future: EditorSnapshot[];
@@ -179,6 +180,7 @@ export const useHUDStore = create<HUDState>()(
       marginFillMode: 'color',
 
       selectedWidgetId: null,
+      selectionRevision: 0,
 
       history: [],
       future: [],
@@ -222,6 +224,7 @@ export const useHUDStore = create<HUDState>()(
           return {
             widgets: [...s.widgets, clamped],
             selectedWidgetId: clamped.id,
+            selectionRevision: s.selectionRevision + 1,
             history: newHistory,
             future: [],
           };
@@ -233,6 +236,7 @@ export const useHUDStore = create<HUDState>()(
           return {
             widgets: s.widgets.filter((w) => w.id !== id),
             selectedWidgetId: s.selectedWidgetId === id ? null : s.selectedWidgetId,
+            selectionRevision: s.selectionRevision + 1,
             history: newHistory,
             future: [],
           };
@@ -298,7 +302,11 @@ export const useHUDStore = create<HUDState>()(
           return { widgets: newWidgets, history: newHistory, future: [] };
         }),
 
-      setSelectedWidgetId: (selectedWidgetId) => set({ selectedWidgetId }),
+      setSelectedWidgetId: (selectedWidgetId) =>
+        set((s) => ({
+          selectedWidgetId,
+          selectionRevision: s.selectionRevision + 1,
+        })),
 
       setPreset: (preset) => {
         const defs = PRESETS[preset] ?? [];
@@ -311,6 +319,7 @@ export const useHUDStore = create<HUDState>()(
           return {
             widgets: newWidgets,
             selectedWidgetId: null,
+            selectionRevision: s.selectionRevision + 1,
             history: newHistory,
             future: [],
           };
@@ -366,6 +375,7 @@ export const useHUDStore = create<HUDState>()(
         allowOutsideBounds: false,
         marginFillMode: 'color',
         selectedWidgetId: null,
+        selectionRevision: 0,
         history: [],
         future: [],
       }),

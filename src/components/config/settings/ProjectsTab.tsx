@@ -222,24 +222,24 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
   return (
     <div className="flex-1 min-h-0 flex overflow-hidden">
       {/* LEFT: Project List */}
-      <div className="w-72 shrink-0 border-r border-white/8 flex flex-col p-4 gap-3 bg-[#06050b]">
+      <div className="w-[350px] shrink-0 border-r border-[var(--t-border)] flex flex-col p-4 gap-3 bg-[var(--t-bg-alt)]">
         <div className="flex justify-between items-center shrink-0">
-          <h3 className="text-[10px] font-bold text-white/50 uppercase tracking-widest">Projects</h3>
-          <span className="text-[10px] text-white/30 font-mono">{projects.length} saved</span>
+          <h3 className="text-[10px] font-bold text-[var(--t-text-muted)] uppercase tracking-widest">Projects</h3>
+          <span className="text-[10px] text-[var(--t-text-muted)]/50 font-mono">{projects.length} saved</span>
         </div>
 
         <ScrollArea className="flex-1 -mx-1">
           <div className="px-1 font-sans">
             {loadingProjects ? (
-              <div className="flex flex-col items-center justify-center gap-2 text-white/40 py-16">
+              <div className="flex flex-col items-center justify-center gap-2 text-[var(--t-text-muted)]/60 py-16">
                 <Loader2 className="w-5 h-5 animate-spin text-[var(--t-primary)]" />
                 <span className="text-xxs">Scanning projects folder...</span>
               </div>
             ) : projects.length === 0 ? (
-              <div className="flex flex-col items-center justify-center text-center text-white/40 p-4 py-16">
-                <FileJson className="w-8 h-8 mb-2 text-white/15" />
-                <span className="text-xs font-semibold">No Projects Found</span>
-                <span className="text-xxs text-white/30 max-w-[200px] mt-1 text-center font-normal">
+              <div className="flex flex-col items-center justify-center text-center text-[var(--t-text-muted)]/60 p-4 py-16">
+                <FileJson className="w-8 h-8 mb-2 text-[var(--t-text-muted)]/20" />
+                <span className="text-xs font-semibold text-[var(--t-text)] opacity-85">No Projects Found</span>
+                <span className="text-xxs text-[var(--t-text-muted)]/50 max-w-[200px] mt-1 text-center font-normal">
                   Save a project first to see it listed here.
                 </span>
               </div>
@@ -252,25 +252,25 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                     className={cn(
                       'group flex flex-col p-3 rounded-xl border text-left transition-all cursor-pointer',
                       selectedProject?.id === proj.id 
-                        ? 'border-[var(--t-primary)]/40 bg-[var(--t-primary)]/8' 
-                        : 'border-white/5 hover:border-white/12 bg-white/3 hover:bg-white/6'
+                        ? 'border-[var(--t-primary)]/40 bg-[var(--t-primary)]/8 text-[var(--t-text)]' 
+                        : 'border-[var(--t-border)] hover:border-[var(--t-text-muted)]/20 bg-[var(--t-panel)] hover:bg-[var(--t-panel)]/80 text-[var(--t-text-muted)]'
                     )}
                   >
                     <div className="flex items-start gap-2">
                       <div className={cn(
                         'w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 transition-colors',
-                        selectedProject?.id === proj.id ? 'bg-[var(--t-primary)]' : 'bg-white/20 group-hover:bg-white/40'
+                        selectedProject?.id === proj.id ? 'bg-[var(--t-primary)]' : 'bg-[var(--t-text-muted)]/30 group-hover:bg-[var(--t-text-muted)]/60'
                       )} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1.5">
                           <span className={cn(
                             'text-xs font-semibold transition-colors block truncate flex-1',
-                            selectedProject?.id === proj.id ? 'text-[var(--t-primary)]' : 'text-white group-hover:text-white/90'
+                            selectedProject?.id === proj.id ? 'text-[var(--t-primary)]' : 'text-[var(--t-text)] group-hover:text-[var(--t-primary)]/70'
                           )}>{proj.name}</span>
-                          <span className="text-[9px] text-white/30 font-mono shrink-0">{proj.id}</span>
+                          <span className="text-[9px] text-[var(--t-text-muted)]/50 font-mono shrink-0">{proj.id}</span>
                         </div>
-                        <span className="text-[9px] text-white/35 mt-0.5 truncate block font-normal">{proj.filePath.split('/').pop()}</span>
-                        <span className="text-[9px] text-white/25 mt-0.5 block font-normal">{formatLastSaved(proj.updatedAt)}</span>
+                        <span className="text-[9px] text-[var(--t-text-muted)] mt-0.5 truncate block font-normal">{proj.filePath.split('/').pop()}</span>
+                        <span className="text-[9px] text-[var(--t-text-muted)]/80 mt-0.5 block font-normal">{formatLastSaved(proj.updatedAt)}</span>
                       </div>
                     </div>
                   </div>
@@ -284,7 +284,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
       {/* RIGHT: Project Inspector */}
       <div className="flex-1 flex flex-col min-h-0 overflow-hidden font-sans">
         {loadingPreview ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-2 text-white/40">
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 text-[var(--t-text-muted)]">
             <Loader2 className="w-7 h-7 animate-spin text-[var(--t-primary)]" />
             <span className="text-xs">Parsing telemetry data...</span>
           </div>
@@ -294,11 +294,11 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
             {/* Inspector Header */}
             <div className="flex justify-between items-start gap-4 shrink-0">
               <div className="space-y-0.5 text-left min-w-0 flex-1">
-                <span className="text-[10px] text-white/35 uppercase tracking-widest font-semibold">Project Inspector</span>
-                <h4 className="text-xl font-bold text-white truncate">{previewContent.name}</h4>
+                <span className="text-[10px] text-[var(--t-text-muted)] uppercase tracking-widest font-semibold">Project Inspector</span>
+                <h4 className="text-xl font-bold text-[var(--t-text)] truncate">{previewContent.name}</h4>
                 <div className="flex items-center gap-2 mt-0.5 min-w-0">
-                  <span className="text-[9px] text-white/35 font-mono bg-white/5 border border-white/10 px-1.5 py-0.5 rounded shrink-0">ID: {previewContent.id || selectedProject.id}</span>
-                  <p className="text-[10px] text-white/30 truncate font-mono flex-1" title={selectedProject.filePath}>{selectedProject.filePath}</p>
+                  <span className="text-[9px] text-[var(--t-text-muted)] font-mono bg-[var(--t-panel)] border border-[var(--t-border)] px-1.5 py-0.5 rounded shrink-0">ID: {previewContent.id || selectedProject.id}</span>
+                  <p className="text-[10px] text-[var(--t-text-muted)]/50 truncate font-mono flex-1" title={selectedProject.filePath}>{selectedProject.filePath}</p>
                 </div>
               </div>
               
@@ -328,15 +328,15 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                 <div className="flex gap-2.5">
                   <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <h5 className="text-xs font-bold text-white">Delete Project File?</h5>
-                    <p className="text-xxs text-white/70 leading-relaxed font-normal">
-                      Are you sure you want to delete <span className="font-semibold text-white">"{selectedProject.name}"</span>? 
-                      This only deletes the project configuration (.json). Your original POV video and raw CSV telemetry files will <span className="underline font-semibold text-white">NOT</span> be modified.
+                    <h5 className="text-xs font-bold text-[var(--t-text)]">Delete Project File?</h5>
+                    <p className="text-xxs text-[var(--t-text-muted)] leading-relaxed font-normal">
+                      Are you sure you want to delete <span className="font-semibold text-[var(--t-text)]">"{selectedProject.name}"</span>? 
+                      This only deletes the project configuration (.json). Your original POV video and raw CSV telemetry files will <span className="underline font-semibold text-[var(--t-text)]">NOT</span> be modified.
                     </p>
                   </div>
                 </div>
                 <div className="flex justify-end gap-2 shrink-0">
-                  <Button size="xs" variant="ghost" className="text-white/60 hover:text-white text-xxs h-7" onClick={() => setShowDeleteConfirm(false)} disabled={deleting}>
+                  <Button size="xs" variant="ghost" className="text-[var(--t-text-muted)] hover:text-[var(--t-text)] text-xxs h-7" onClick={() => setShowDeleteConfirm(false)} disabled={deleting}>
                     Cancel
                   </Button>
                   <Button size="xs" className="bg-red-600 hover:bg-red-500 text-white font-semibold text-xxs px-3 h-7" onClick={handleDeleteProject} disabled={deleting}>
@@ -346,249 +346,13 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
               </div>
             )}
 
-            {/* Metadata Stat Cards */}
-            <div className="grid grid-cols-3 gap-2.5 shrink-0">
-              <div className="bg-white/4 border border-white/6 rounded-xl p-3 flex flex-col text-left">
-                <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Duration</span>
-                <span className="text-lg font-bold font-mono text-white/95 mt-1 leading-none">
-                  {previewContent.telemetryData?.duration ? `${previewContent.telemetryData.duration.toFixed(1)}s` : '—'}
-                </span>
-              </div>
-              <div className="bg-white/4 border border-white/6 rounded-xl p-3 flex flex-col text-left">
-                <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Data Points</span>
-                <span className="text-lg font-bold font-mono text-white/95 mt-1 leading-none">
-                  {chartData.length ? chartData.length.toLocaleString() : '—'}
-                </span>
-              </div>
-              <div className="bg-white/4 border border-white/6 rounded-xl p-3 flex flex-col text-left">
-                <span className="text-[9px] text-white/35 uppercase tracking-wide font-semibold">Sensors Active</span>
-                <span className="text-lg font-bold font-mono text-white/95 mt-1 leading-none">
-                  {availableChartMetrics.length}
-                </span>
-              </div>
-            </div>
-
-            {/* Linked Video Card */}
-            {previewContent.videoFilePath && (
-              <div className="bg-white/3 border border-white/8 rounded-xl p-4 shrink-0">
-                <div className="flex items-center gap-2 mb-2">
-                  <Film className="w-3.5 h-3.5 text-[var(--t-secondary)]" />
-                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Linked Video</span>
-                </div>
-                <p className="text-sm font-bold text-white mb-0.5">{previewContent.videoFilePath.split('/').pop()}</p>
-                <p className="text-[10px] text-white/40 font-mono break-all leading-relaxed text-left font-normal">{previewContent.videoFilePath}</p>
-                {previewContent.videoMetadata && (
-                  <div className="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-white/6 text-left font-normal">
-                    {previewContent.videoMetadata.width && previewContent.videoMetadata.height && (
-                      <div>
-                        <p className="text-[9px] text-white/30 uppercase tracking-wide">Resolution</p>
-                        <p className="text-xs font-mono font-bold text-white/80">{previewContent.videoMetadata.width}×{previewContent.videoMetadata.height}</p>
-                      </div>
-                    )}
-                    {previewContent.videoMetadata.fps && (
-                      <div>
-                        <p className="text-[9px] text-white/30 uppercase tracking-wide">FPS</p>
-                        <p className="text-xs font-mono font-bold text-white/80">{previewContent.videoMetadata.fps}</p>
-                      </div>
-                    )}
-                    {previewContent.videoMetadata.codec && (
-                      <div>
-                        <p className="text-[9px] text-white/30 uppercase tracking-wide">Codec</p>
-                        <p className="text-xs font-mono font-bold text-white/80">{previewContent.videoMetadata.codec}</p>
-                      </div>
-                    )}
-                    {previewContent.videoMetadata.fileSizeBytes && (
-                      <div>
-                        <p className="text-[9px] text-white/30 uppercase tracking-wide">Size</p>
-                        <p className="text-xs font-mono font-bold text-white/80">
-                          {(previewContent.videoMetadata.fileSizeBytes / (1024 * 1024)).toFixed(0)} MB
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {previewContent.videoMetadata && (
-                  previewContent.videoMetadata.cameraModel || 
-                  previewContent.videoMetadata.cameraMake || 
-                  previewContent.videoMetadata.lensModel ||
-                  previewContent.videoMetadata.recordDate ||
-                  previewContent.videoMetadata.location
-                ) && (
-                  <div className="mt-2 pt-2 border-t border-white/5 space-y-1.5 text-left font-normal text-[10px]">
-                    {(previewContent.videoMetadata.cameraMake || previewContent.videoMetadata.cameraModel) && (
-                      <div className="flex items-center gap-1.5 text-white/50">
-                        <Cpu className="w-3.5 h-3.5 text-white/30" />
-                        <span>
-                          {[previewContent.videoMetadata.cameraMake, previewContent.videoMetadata.cameraModel].filter(Boolean).join(' ')}
-                        </span>
-                      </div>
-                    )}
-                    {previewContent.videoMetadata.recordDate && (
-                      <div className="flex items-start gap-1.5 text-white/50 pl-5">
-                        <span className="text-[9px] text-white/30 uppercase font-semibold mt-0.5">Recorded:</span>
-                        <div className="flex flex-col gap-0.5 text-[9.5px]">
-                          <span>
-                            {(() => {
-                              try {
-                                const d = new Date(previewContent.videoMetadata.recordDate);
-                                if (isNaN(d.getTime())) return previewContent.videoMetadata.recordDate;
-                                
-                                const displayTimezone = previewContent.displayTimezone || pStore.displayTimezone;
-                                
-                                const local = d.toLocaleString([], {
-                                  timeZone: displayTimezone,
-                                  year: 'numeric', month: 'short', day: 'numeric',
-                                  hour: '2-digit', minute: '2-digit'
-                                });
-                                let tz = '';
-                                try {
-                                  const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(d);
-                                  tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
-                                } catch {
-                                  // ignore
-                                }
-                                return `${local}${tz ? ` ${tz}` : ''}`;
-                              } catch {
-                                return previewContent.videoMetadata.recordDate;
-                              }
-                            })()}
-                          </span>
-                          <span className="text-white/30 text-[9px]">
-                            {(() => {
-                              try {
-                                const d = new Date(previewContent.videoMetadata.recordDate);
-                                if (isNaN(d.getTime())) return '';
-                                const utc = d.toLocaleString([], { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-                                return `${utc} UTC`;
-                              } catch {
-                                return '';
-                              }
-                            })()}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                    {previewContent.videoMetadata.lensModel && (
-                      <div className="flex items-center gap-1.5 text-white/50 pl-5">
-                        <span className="text-[9px] text-white/30 uppercase font-semibold">Lens:</span>
-                        <span>{previewContent.videoMetadata.lensModel}</span>
-                      </div>
-                    )}
-                    {previewContent.videoMetadata.location && (
-                      <div className="flex items-center gap-1.5 text-white/50 pl-5">
-                        <span className="text-[9px] text-white/30 uppercase font-semibold">Location:</span>
-                        <span className="font-mono">{previewContent.videoMetadata.location}</span>
-                      </div>
-                    )}
-                    
-                    {/* EXIF details */}
-                    {(previewContent.videoMetadata.exposureTime || 
-                      previewContent.videoMetadata.fNumber || 
-                      previewContent.videoMetadata.isoSpeed || 
-                      previewContent.videoMetadata.focalLength
-                    ) && (
-                      <div className="grid grid-cols-4 gap-2 pt-1.5 border-t border-white/5 mt-1.5 pl-5">
-                        {previewContent.videoMetadata.exposureTime && (
-                          <div>
-                            <p className="text-[8px] text-white/30 uppercase font-semibold">Shutter</p>
-                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.exposureTime}s</p>
-                          </div>
-                        )}
-                        {previewContent.videoMetadata.fNumber && (
-                          <div>
-                            <p className="text-[8px] text-white/30 uppercase font-semibold">Aperture</p>
-                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.fNumber}</p>
-                          </div>
-                        )}
-                        {previewContent.videoMetadata.isoSpeed && (
-                          <div>
-                            <p className="text-[8px] text-white/30 uppercase font-semibold">ISO</p>
-                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.isoSpeed}</p>
-                          </div>
-                        )}
-                        {previewContent.videoMetadata.focalLength && (
-                          <div>
-                            <p className="text-[8px] text-white/30 uppercase font-semibold">Focal</p>
-                            <p className="text-[10px] font-mono font-bold text-white/70">{previewContent.videoMetadata.focalLength}</p>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {electronAPI?.revealFile && (
-                  <button
-                    onClick={() => electronAPI.revealFile(previewContent.videoFilePath)}
-                    className="mt-3 flex items-center gap-1.5 text-[10px] text-white/35 hover:text-[var(--t-primary)] transition-colors group font-normal"
-                  >
-                    <FolderOpen className="w-3.5 h-3.5" />
-                    <span>Show in Finder</span>
-                    <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </button>
-                )}
-                {previewContent.videoMetadata?.allTags && previewContent.videoMetadata.allTags.length > 0 && (
-                  <details className="mt-3 pt-3 border-t border-white/5 group/details text-left font-normal">
-                    <summary className="cursor-pointer flex items-center gap-1.5 text-[10px] text-white/30 hover:text-white/60 transition-colors list-none">
-                      <span className="text-[10px]">▶</span>
-                      <span>All Metadata Tags ({previewContent.videoMetadata.allTags.length})</span>
-                    </summary>
-                    <div className="mt-2 space-y-0.5 max-h-40 overflow-y-auto pr-1">
-                      {previewContent.videoMetadata.allTags.map((t: { key: string; value: string }, i: number) => (
-                        <div key={i} className="flex gap-2 items-baseline">
-                          <span className="text-[9px] font-mono text-[var(--t-primary)]/60 shrink-0 w-44 truncate" title={t.key}>{t.key}</span>
-                          <span className="text-[9px] text-white/45 font-mono break-all">{t.value}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                )}
-              </div>
-            )}
-
-            {/* Raw Telemetry Files Card */}
-            {previewContent.detectedFilePaths && previewContent.detectedFilePaths.length > 0 && (
-              <div className="bg-white/3 border border-white/8 rounded-xl p-4 shrink-0">
-                <div className="flex items-center gap-2 mb-3">
-                  <Database className="w-3.5 h-3.5 text-[var(--t-tertiary)]" />
-                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Raw Telemetry Files</span>
-                  <span className="ml-auto text-[9px] text-white/25 font-mono font-normal">{previewContent.detectedFilePaths.length} file{previewContent.detectedFilePaths.length !== 1 ? 's' : ''}</span>
-                </div>
-                <div className="space-y-2 font-normal">
-                  {previewContent.detectedFilePaths.map((df: any, idx: number) => (
-                    <div key={idx} className="flex items-start justify-between gap-3 p-2.5 bg-white/3 border border-white/5 rounded-lg group text-left">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs font-bold text-white/80 truncate">{df.name}</p>
-                          {df.sensor && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--t-tertiary)]/10 text-[var(--t-tertiary)] border border-[var(--t-tertiary)]/20 shrink-0">
-                              {df.sensor}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[9px] text-white/35 font-mono break-all leading-relaxed mt-1">{df.path}</p>
-                      </div>
-                      {electronAPI?.revealFile && df.path && (
-                        <button
-                          onClick={() => electronAPI.revealFile(df.path)}
-                          className="shrink-0 text-white/20 hover:text-[var(--t-tertiary)] transition-colors mt-0.5"
-                          title="Show in Finder"
-                        >
-                          <FolderOpen className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {/* Telemetry Chart Preview */}
-            <div className="flex flex-col border border-white/8 rounded-xl bg-white/2 overflow-hidden hover:shadow-lg transition-shadow" style={{ height: '480px', minHeight: '420px' }}>
-              <div className="flex items-start justify-between gap-3 p-3.5 border-b border-white/6 shrink-0">
+            <div className="flex flex-col border border-[var(--t-border)] rounded-xl bg-[var(--t-panel)] overflow-hidden hover:shadow-lg transition-shadow shrink-0" style={metricGroupExpanded ? { height: '360px', minHeight: '320px' } : {}}>
+              <div className="flex items-start justify-between gap-3 p-3.5 border-b border-[var(--t-border)] shrink-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Telemetry Traces</span>
+                  <span className="text-[10px] font-bold text-[var(--t-text-muted)] uppercase tracking-widest">Telemetry Traces</span>
                   {availableChartMetrics.length > 0 && (
-                    <span className="text-[9px] text-white/25 font-mono font-normal">
+                    <span className="text-[9px] text-[var(--t-text-muted)]/50 font-mono font-normal">
                       {visiblePreviewMetrics.size}/{availableChartMetrics.length} visible
                     </span>
                   )}
@@ -596,15 +360,15 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                 <div className="flex items-center gap-2 shrink-0 font-normal">
                   <button
                     onClick={() => setMetricGroupExpanded(!metricGroupExpanded)}
-                    className="flex items-center gap-1 text-[10px] text-white/40 hover:text-white/70 transition-colors"
+                    className="flex items-center gap-1 text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] transition-colors"
                   >
                     {metricGroupExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                    {metricGroupExpanded ? 'Collapse' : 'Expand'} traces
+                    {metricGroupExpanded ? 'Collapse' : 'Expand'} chart
                   </button>
                   {availableChartMetrics.length > 0 && (
                     <button
                       onClick={toggleAllMetrics}
-                      className="flex items-center gap-1 px-2 py-1 rounded text-[10px] text-white/40 hover:text-white/70 hover:bg-white/5 transition-all border border-white/8 hover:border-white/15"
+                      className="flex items-center gap-1 px-2 py-1 rounded text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] hover:bg-[var(--t-panel)] transition-all border border-[var(--t-border)] hover:border-[var(--t-text-muted)]/30"
                     >
                       {visiblePreviewMetrics.size === availableChartMetrics.length ? (
                         <><EyeOff className="w-3 h-3" /> Reset</>
@@ -617,7 +381,8 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
               </div>
 
               {metricGroupExpanded && (
-                <div className="flex flex-wrap gap-1.5 px-3.5 py-2.5 border-b border-white/5 shrink-0 bg-white/1 justify-start font-normal">
+                <>
+                <div className="flex flex-wrap gap-1.5 px-3.5 py-2.5 border-b border-[var(--t-border)] shrink-0 bg-[var(--t-bg-alt)] justify-start font-normal">
                   {availableChartMetrics.map((key) => {
                     const def = METRICS[key];
                     const maxVal = maxValues[key];
@@ -630,15 +395,15 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                         className={cn(
                           'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-all',
                           active
-                            ? 'bg-white/10 text-white'
-                            : 'bg-transparent text-white/35 border-white/6 hover:border-white/15 hover:text-white/60'
+                            ? 'bg-[var(--t-primary)]/10 text-[var(--t-text)]'
+                            : 'bg-transparent text-[var(--t-text-muted)] border-[var(--t-border)] hover:border-[var(--t-text-muted)]/40 hover:text-[var(--t-text)]'
                         )}
                         style={active ? { borderColor: def.defaultColor, backgroundColor: `${def.defaultColor}18` } : {}}
                         title={maxVal !== undefined ? `Peak: ${maxVal.toFixed(2)} ${def.unit}` : undefined}
                       >
                         <span 
                           className="w-1.5 h-1.5 rounded-full shrink-0" 
-                          style={{ backgroundColor: active ? def.defaultColor : 'rgba(255,255,255,0.2)' }}
+                          style={{ backgroundColor: active ? def.defaultColor : 'rgba(150,150,150,0.3)' }}
                         />
                         {def.label}
                         {maxVal !== undefined && (
@@ -650,31 +415,27 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                     );
                   })}
                   {availableChartMetrics.length === 0 && chartData.length > 0 && (
-                    <span className="text-xxs text-white/30 px-2 font-normal">No chartable traces in this project.</span>
+                    <span className="text-xxs text-[var(--t-text-muted)] px-2 font-normal">No chartable traces in this project.</span>
                   )}
                 </div>
-              )}
 
               <div className="flex-1 min-h-0 cursor-crosshair p-2 font-normal">
                 {chartData.length > 0 && visiblePreviewMetrics.size > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart
                       data={chartData}
-                      margin={{ top: 8, right: 12, bottom: 4, left: -20 }}
+                      margin={{ top: 8, right: 12, bottom: 4, left: 4 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(150,150,150,0.05)" />
                       <XAxis
                         dataKey="t"
-                        tick={{ fill: 'rgba(255,255,255,0.22)', fontSize: 9 }}
+                        tick={{ fill: 'var(--t-text-muted)', fontSize: 9 }}
                         tickLine={false}
-                        axisLine={{ stroke: 'rgba(255,255,255,0.06)' }}
+                        axisLine={{ stroke: 'var(--t-border)' }}
                         tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
+                        minTickGap={80}
                       />
-                      <YAxis
-                        tick={{ fill: 'rgba(255,255,255,0.22)', fontSize: 9 }}
-                        tickLine={false}
-                        axisLine={false}
-                      />
+                      <YAxis hide />
                       <RechartsTooltip
                         content={<CustomPreviewTooltip />}
                         isAnimationActive={false}
@@ -698,23 +459,261 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                     </ComposedChart>
                   </ResponsiveContainer>
                 ) : chartData.length > 0 ? (
-                  <div className="h-full flex items-center justify-center text-white/25 text-xs">
+                  <div className="h-full flex items-center justify-center text-[var(--t-text-muted)] text-xs">
                     Enable one or more telemetry traces above to view the plot.
                   </div>
                 ) : (
-                  <div className="h-full flex items-center justify-center text-white/25 text-xs">
+                  <div className="h-full flex items-center justify-center text-[var(--t-text-muted)] text-xs">
                     No telemetry timeline data saved in this project file.
                   </div>
                 )}
               </div>
+              </>
+            )}
             </div>
+
+            {/* Metadata Stat Cards */}
+            <div className="grid grid-cols-3 gap-2.5 shrink-0">
+              <div className="bg-[var(--t-panel)] border border-[var(--t-border)] rounded-xl p-3 flex flex-col text-left">
+                <span className="text-[9px] text-[var(--t-text-muted)] uppercase tracking-wide font-semibold">Duration</span>
+                <span className="text-lg font-bold font-mono text-[var(--t-text)] mt-1 leading-none">
+                  {previewContent.telemetryData?.duration ? `${previewContent.telemetryData.duration.toFixed(1)}s` : '—'}
+                </span>
+              </div>
+              <div className="bg-[var(--t-panel)] border border-[var(--t-border)] rounded-xl p-3 flex flex-col text-left">
+                <span className="text-[9px] text-[var(--t-text-muted)] uppercase tracking-wide font-semibold">Data Points</span>
+                <span className="text-lg font-bold font-mono text-[var(--t-text)] mt-1 leading-none">
+                  {chartData.length ? chartData.length.toLocaleString() : '—'}
+                </span>
+              </div>
+              <div className="bg-[var(--t-panel)] border border-[var(--t-border)] rounded-xl p-3 flex flex-col text-left">
+                <span className="text-[9px] text-[var(--t-text-muted)] uppercase tracking-wide font-semibold">Sensors Active</span>
+                <span className="text-lg font-bold font-mono text-[var(--t-text)] mt-1 leading-none">
+                  {availableChartMetrics.length}
+                </span>
+              </div>
+            </div>
+
+            {/* Linked Video Card */}
+            {previewContent.videoFilePath && (
+              <div className="bg-[var(--t-panel)] border border-[var(--t-border)] rounded-xl p-4 shrink-0">
+                <div className="flex items-center gap-2 mb-2">
+                  <Film className="w-3.5 h-3.5 text-[var(--t-secondary)]" />
+                  <span className="text-[10px] font-bold text-[var(--t-text-muted)] uppercase tracking-widest">Linked Video</span>
+                </div>
+                <p className="text-sm font-bold text-[var(--t-text)] mb-0.5">{previewContent.videoFilePath.split('/').pop()}</p>
+                <p className="text-[10px] text-[var(--t-text-muted)] font-mono break-all leading-relaxed text-left font-normal">{previewContent.videoFilePath}</p>
+                {previewContent.videoMetadata && (
+                  <div className="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-[var(--t-border)] text-left font-normal">
+                    {previewContent.videoMetadata.width && previewContent.videoMetadata.height && (
+                      <div>
+                        <p className="text-[9px] text-[var(--t-text-muted)] uppercase tracking-wide">Resolution</p>
+                        <p className="text-xs font-mono font-bold text-[var(--t-text)] opacity-90">{previewContent.videoMetadata.width}×{previewContent.videoMetadata.height}</p>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.fps && (
+                      <div>
+                        <p className="text-[9px] text-[var(--t-text-muted)] uppercase tracking-wide">FPS</p>
+                        <p className="text-xs font-mono font-bold text-[var(--t-text)] opacity-90">{previewContent.videoMetadata.fps}</p>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.codec && (
+                      <div>
+                        <p className="text-[9px] text-[var(--t-text-muted)] uppercase tracking-wide">Codec</p>
+                        <p className="text-xs font-mono font-bold text-[var(--t-text)] opacity-90">{previewContent.videoMetadata.codec}</p>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.fileSizeBytes && (
+                      <div>
+                        <p className="text-[9px] text-[var(--t-text-muted)] uppercase tracking-wide">Size</p>
+                        <p className="text-xs font-mono font-bold text-[var(--t-text)] opacity-90">
+                          {(previewContent.videoMetadata.fileSizeBytes / (1024 * 1024)).toFixed(0)} MB
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {previewContent.videoMetadata && (
+                  previewContent.videoMetadata.cameraModel || 
+                  previewContent.videoMetadata.cameraMake || 
+                  previewContent.videoMetadata.lensModel ||
+                  previewContent.videoMetadata.recordDate ||
+                  previewContent.videoMetadata.location
+                ) && (
+                  <div className="mt-2 pt-2 border-t border-[var(--t-border)] space-y-1.5 text-left font-normal text-[10px]">
+                    {(previewContent.videoMetadata.cameraMake || previewContent.videoMetadata.cameraModel) && (
+                      <div className="flex items-center gap-1.5 text-[var(--t-text-muted)]">
+                        <Cpu className="w-3.5 h-3.5 text-[var(--t-text-muted)]/50" />
+                        <span>
+                          {[previewContent.videoMetadata.cameraMake, previewContent.videoMetadata.cameraModel].filter(Boolean).join(' ')}
+                        </span>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.recordDate && (
+                      <div className="flex items-start gap-1.5 text-[var(--t-text-muted)] pl-5">
+                        <span className="text-[9px] text-[var(--t-text-muted)]/60 uppercase font-semibold mt-0.5">Recorded:</span>
+                        <div className="flex flex-col gap-0.5 text-[9.5px]">
+                          <span>
+                            {(() => {
+                              try {
+                                const d = new Date(previewContent.videoMetadata.recordDate);
+                                if (isNaN(d.getTime())) return previewContent.videoMetadata.recordDate;
+                                
+                                const displayTimezone = previewContent.displayTimezone || pStore.displayTimezone;
+                                
+                                const local = d.toLocaleString([], {
+                                  timeZone: displayTimezone,
+                                  year: 'numeric', month: 'short', day: 'numeric',
+                                  hour: '2-digit', minute: '2-digit'
+                                });
+                                let tz = '';
+                                try {
+                                  const parts = new Intl.DateTimeFormat('en-US', { timeZone: displayTimezone, timeZoneName: 'short' }).formatToParts(d);
+                                  tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
+                                } catch {
+                                  // ignore
+                                }
+                                return `${local}${tz ? ` ${tz}` : ''}`;
+                              } catch {
+                                  return previewContent.videoMetadata.recordDate;
+                              }
+                            })()}
+                          </span>
+                          <span className="text-[var(--t-text-muted)]/40 text-[9px]">
+                            {(() => {
+                              try {
+                                const d = new Date(previewContent.videoMetadata.recordDate);
+                                if (isNaN(d.getTime())) return '';
+                                const utc = d.toLocaleString([], { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                return `${utc} UTC`;
+                              } catch {
+                                return '';
+                              }
+                            })()}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.lensModel && (
+                      <div className="flex items-center gap-1.5 text-[var(--t-text-muted)] pl-5">
+                        <span className="text-[9px] text-[var(--t-text-muted)]/60 uppercase font-semibold">Lens:</span>
+                        <span>{previewContent.videoMetadata.lensModel}</span>
+                      </div>
+                    )}
+                    {previewContent.videoMetadata.location && (
+                      <div className="flex items-center gap-1.5 text-[var(--t-text-muted)] pl-5">
+                        <span className="text-[9px] text-[var(--t-text-muted)]/60 uppercase font-semibold">Location:</span>
+                        <span className="font-mono">{previewContent.videoMetadata.location}</span>
+                      </div>
+                    )}
+                    
+                    {/* EXIF details */}
+                    {(previewContent.videoMetadata.exposureTime || 
+                      previewContent.videoMetadata.fNumber || 
+                      previewContent.videoMetadata.isoSpeed || 
+                      previewContent.videoMetadata.focalLength
+                    ) && (
+                      <div className="grid grid-cols-4 gap-2 pt-1.5 border-t border-[var(--t-border)] mt-1.5 pl-5">
+                        {previewContent.videoMetadata.exposureTime && (
+                          <div>
+                            <p className="text-[8px] text-[var(--t-text-muted)]/60 uppercase font-semibold">Shutter</p>
+                            <p className="text-[10px] font-mono font-bold text-[var(--t-text-muted)]">{previewContent.videoMetadata.exposureTime}s</p>
+                          </div>
+                        )}
+                        {previewContent.videoMetadata.fNumber && (
+                          <div>
+                            <p className="text-[8px] text-[var(--t-text-muted)]/60 uppercase font-semibold">Aperture</p>
+                            <p className="text-[10px] font-mono font-bold text-[var(--t-text-muted)]">{previewContent.videoMetadata.fNumber}</p>
+                          </div>
+                        )}
+                        {previewContent.videoMetadata.isoSpeed && (
+                          <div>
+                            <p className="text-[8px] text-[var(--t-text-muted)]/60 uppercase font-semibold">ISO</p>
+                            <p className="text-[10px] font-mono font-bold text-[var(--t-text-muted)]">{previewContent.videoMetadata.isoSpeed}</p>
+                          </div>
+                        )}
+                        {previewContent.videoMetadata.focalLength && (
+                          <div>
+                            <p className="text-[8px] text-[var(--t-text-muted)]/60 uppercase font-semibold">Focal</p>
+                            <p className="text-[10px] font-mono font-bold text-[var(--t-text-muted)]">{previewContent.videoMetadata.focalLength}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {electronAPI?.revealFile && (
+                  <button
+                    onClick={() => electronAPI.revealFile(previewContent.videoFilePath)}
+                    className="mt-3 flex items-center gap-1.5 text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-primary)] transition-colors group font-normal"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Show in Finder</span>
+                    <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </button>
+                )}
+                {previewContent.videoMetadata?.allTags && previewContent.videoMetadata.allTags.length > 0 && (
+                  <details className="mt-3 pt-3 border-t border-[var(--t-border)] group/details text-left font-normal">
+                    <summary className="cursor-pointer flex items-center gap-1.5 text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] transition-colors list-none">
+                      <span className="text-[10px]">▶</span>
+                      <span>All Metadata Tags ({previewContent.videoMetadata.allTags.length})</span>
+                    </summary>
+                    <div className="mt-2 space-y-0.5 max-h-40 overflow-y-auto pr-1">
+                      {previewContent.videoMetadata.allTags.map((t: { key: string; value: string }, i: number) => (
+                        <div key={i} className="flex gap-2 items-baseline">
+                          <span className="text-[9px] font-mono text-[var(--t-primary)]/60 shrink-0 w-44 truncate" title={t.key}>{t.key}</span>
+                          <span className="text-[9px] text-[var(--t-text-muted)] font-mono break-all">{t.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
+
+            {/* Raw Telemetry Files Card */}
+            {previewContent.detectedFilePaths && previewContent.detectedFilePaths.length > 0 && (
+              <div className="bg-[var(--t-panel)] border border-[var(--t-border)] rounded-xl p-4 shrink-0">
+                <div className="flex items-center gap-2 mb-3">
+                  <Database className="w-3.5 h-3.5 text-[var(--t-tertiary)]" />
+                  <span className="text-[10px] font-bold text-[var(--t-text-muted)] uppercase tracking-widest">Raw Telemetry Files</span>
+                  <span className="ml-auto text-[9px] text-[var(--t-text-muted)]/50 font-mono font-normal">{previewContent.detectedFilePaths.length} file{previewContent.detectedFilePaths.length !== 1 ? 's' : ''}</span>
+                </div>
+                <div className="space-y-2 font-normal">
+                  {previewContent.detectedFilePaths.map((df: any, idx: number) => (
+                    <div key={idx} className="flex items-start justify-between gap-3 p-2.5 bg-[var(--t-bg-alt)] border border-[var(--t-border)] rounded-lg group text-left">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs font-bold text-[var(--t-text)] truncate">{df.name}</p>
+                          {df.sensor && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--t-tertiary)]/10 text-[var(--t-tertiary)] border border-[var(--t-tertiary)]/20 shrink-0">
+                              {df.sensor}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[9px] text-[var(--t-text-muted)] font-mono break-all leading-relaxed mt-1">{df.path}</p>
+                      </div>
+                      {electronAPI?.revealFile && df.path && (
+                        <button
+                          onClick={() => electronAPI.revealFile(df.path)}
+                          className="shrink-0 text-[var(--t-text-muted)]/40 hover:text-[var(--t-tertiary)] transition-colors mt-0.5"
+                          title="Show in Finder"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center text-white/25 p-6">
-            <div className="w-14 h-14 rounded-2xl bg-white/3 border border-white/6 flex items-center justify-center mb-4">
-              <FileJson className="w-7 h-7 text-white/15" />
+          <div className="flex-1 flex flex-col items-center justify-center text-center text-[var(--t-text-muted)] p-6">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--t-panel)] border border-[var(--t-border)] flex items-center justify-center mb-4">
+              <FileJson className="w-7 h-7 text-[var(--t-text-muted)]/20" />
             </div>
-            <span className="text-sm font-semibold text-white/50">Select a Project to Inspect</span>
+            <span className="text-sm font-semibold text-[var(--t-text)] opacity-70">Select a Project to Inspect</span>
             <span className="text-xxs mt-2 max-w-[260px] leading-relaxed font-normal">
               Click any project from the list on the left to peek at its telemetry traces, metadata, and linked video.
             </span>

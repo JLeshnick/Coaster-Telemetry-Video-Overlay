@@ -25,7 +25,7 @@ export function SyncPanel({ videoRef }: Props) {
         <AccelerationPreview />
 
         {/* Sync Status Card */}
-        <div className="glass-panel p-3.5 rounded-xl border border-white/10 flex flex-col gap-2 text-left bg-white/3">
+        <div className="p-3.5 rounded-xl border flex flex-col gap-2 text-left bg-[var(--t-card)]" style={{ borderColor: 'var(--t-border)' }}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <div
@@ -35,22 +35,22 @@ export function SyncPanel({ videoRef }: Props) {
                   boxShadow: `0 0 8px ${syncOffset !== 0 ? 'var(--t-success)' : 'var(--t-warn)'}`,
                 }}
               />
-              <span className="text-xs font-bold text-white uppercase tracking-wider">Sync Alignment</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--t-text)]">Sync Alignment</span>
             </div>
-            <span className="text-[10px] text-white/50 font-mono bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
+            <span className="text-[10px] font-mono bg-[var(--t-bg-alt)] text-[var(--t-text-muted)] px-2 py-0.5 rounded border" style={{ borderColor: 'var(--t-border)' }}>
               Offset: {syncOffset > 0 ? `+${syncOffset.toFixed(2)}` : syncOffset.toFixed(2)}s
             </span>
           </div>
 
-          <div className="text-xxs text-white/70 leading-relaxed font-normal flex items-start gap-2">
+          <div className="text-xs text-[var(--t-text-muted)] leading-relaxed font-normal flex items-start gap-2">
             <Link className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: syncOffset !== 0 ? 'var(--t-success)' : 'var(--t-warn)' }} />
             <div className="min-w-0 flex-1">
               {syncOffset !== 0 ? (
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-white">
+                  <p className="font-semibold text-[var(--t-text)]">
                     Timelines Aligned {syncPoint?.method ? `via ${syncPoint.method}` : ''}
                   </p>
-                  <p className="text-white/50 text-[10px]">
+                  <p className="text-[var(--t-text-muted)] text-[10.5px]">
                     {syncPoint?.label || (
                       syncPoint?.source === 'manual' 
                         ? `Offset tuned manually to ${syncOffset.toFixed(2)}s.`
@@ -61,7 +61,7 @@ export function SyncPanel({ videoRef }: Props) {
               ) : (
                 <div className="space-y-0.5">
                   <p className="font-semibold" style={{ color: 'var(--t-warn)' }}>Unsynced (Default 0.0s)</p>
-                  <p className="text-white/50 text-[10px]">
+                  <p className="text-[var(--t-text-muted)] text-[10.5px]">
                     Timelines match raw start points. Use the tools below to match video playhead to telemetry peaks.
                   </p>
                 </div>
@@ -70,13 +70,12 @@ export function SyncPanel({ videoRef }: Props) {
           </div>
         </div>
 
-        {/* Confirm alignment — makes a correct 0.0s offset a valid "done" state
-            and advances to Design. */}
+        {/* Confirm alignment */}
         <div className="flex gap-2">
           <Button
             variant={syncConfirmed ? 'outline' : 'primary'}
             size="sm"
-            className={cn('flex-1 gap-1.5', syncConfirmed && 'border-white/15 text-white/70')}
+            className={cn('flex-1 gap-1.5 cursor-pointer font-semibold', syncConfirmed && 'border-[var(--t-border)] text-[var(--t-text-muted)]')}
             onClick={() => { setSyncConfirmed(true); setStep('design'); }}
           >
             <Check className="w-3.5 h-3.5" />
@@ -85,7 +84,7 @@ export function SyncPanel({ videoRef }: Props) {
         </div>
 
         <Tabs value={syncPanelTab} onValueChange={(v) => setSyncPanelTab(v as typeof syncPanelTab)}>
-          <TabsList className="w-full bg-white/5 p-1 rounded-lg border border-white/5">
+          <TabsList className="w-full bg-[var(--t-bg-alt)] p-1 rounded-lg border" style={{ borderColor: 'var(--t-border)' }}>
             <TabsTrigger 
               value="offset" 
               className="flex-1 text-xs data-[state=active]:!bg-[var(--t-primary)]/15 data-[state=active]:!text-[var(--t-primary)] data-[state=active]:!border-[var(--t-primary)]/25 border border-transparent font-semibold cursor-pointer"
@@ -120,17 +119,17 @@ export function SyncPanel({ videoRef }: Props) {
         </Tabs>
       </div>
 
-      <div className="pt-4 border-t border-white/10">
-        <div className="glass-panel p-4 rounded-xl flex items-center justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-white/80">
-              <Scissors className="w-4 h-4 text-amber-400" />
-              <span className="text-sm font-medium">Visual Video Trimming</span>
+      <div className="pt-4 border-t" style={{ borderColor: 'var(--t-border)' }}>
+        <div className="p-4 rounded-xl flex items-center justify-between border bg-[var(--t-card)]" style={{ borderColor: 'var(--t-border)' }}>
+          <div className="space-y-1 text-left">
+            <div className="flex items-center gap-2 text-[var(--t-text)]">
+              <Scissors className="w-4 h-4 text-amber-500" />
+              <span className="text-xs font-semibold">Visual Video Trimming</span>
             </div>
-            <p className="text-xs text-white/40 max-w-[200px]">
+            <p className="text-[10.5px] text-[var(--t-text-muted)] max-w-[200px]">
               {trimStart > 0 || (trimEnd && trimEnd < duration)
                 ? `Video trimmed to ${formatTime(trimStart)} - ${formatTime(trimEnd || duration)}`
-                : "Isolate the telemetry action by trimming start/end points."}
+                : "Isolate the action by setting custom video start/end boundaries."}
             </p>
           </div>
           <Button
@@ -138,8 +137,8 @@ export function SyncPanel({ videoRef }: Props) {
             size="sm"
             onClick={() => toggleTrimMode(videoRef.current)}
             className={cn(
-              "text-xs gap-1.5 border-white/15",
-              isTrimming ? "bg-amber-500/20 text-amber-400 border-amber-500/30 font-medium" : "bg-white/5 text-white/70 hover:text-white"
+              "text-xs gap-1.5 cursor-pointer",
+              isTrimming ? "bg-amber-500/20 text-amber-500 border-amber-500/30 font-semibold" : "bg-[var(--t-bg-alt)] border-[var(--t-border)] text-[var(--t-text)] hover:bg-[var(--t-panel)]"
             )}
           >
             <Scissors className="w-3.5 h-3.5" />

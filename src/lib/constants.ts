@@ -1,5 +1,83 @@
 import type { MetricDef, MetricKey, WidgetAnchor } from './types';
 
+export const getAppThemeColors = (isDark: boolean) => ({
+  bgBody:           isDark ? '#09090b' : '#f0ede8',
+  bgHeader:         isDark ? '#111113' : '#ffffff',
+  bgSidebar:        isDark ? '#111113' : '#ffffff',
+  bgCanvas:         isDark ? '#1a1a1e' : '#e8e3dc',
+  bgInput:          isDark ? '#09090b' : '#f8f8f8',
+  bgCard:           isDark ? '#18181c' : '#ffffff',
+  border:           isDark ? '#27272a' : '#e4e0da',
+  borderFocus:      isDark ? '#52525b' : '#b0a898',
+  textMain:         isDark ? '#e4e4e7' : '#1c1917',
+  textHead:         isDark ? '#fafafa' : '#0c0a09',
+  textMuted:        isDark ? '#71717a' : '#78716c',
+  btnPrimary:       isDark ? '#fafafa' : '#1c1917',
+  btnPrimaryText:   isDark ? '#09090b' : '#fafafa',
+  btnSecondary:     isDark ? '#27272a' : '#e4e0da',
+  btnSecondaryText: isDark ? '#e4e4e7' : '#1c1917',
+  accent:           isDark ? '#6366f1' : '#4f46e5',
+});
+
+export const HUD_PRESET_THEMES = [
+  {
+    id: 'cyberpunk',
+    name: 'Cyberpunk Neon',
+    description: 'Electric cyan & vivid magenta',
+    category: 'Vibrant Themes',
+    swatch: ['#080810', '#22d3ee', '#f43f5e'],
+    accent: '#22d3ee',
+  },
+  {
+    id: 'night-game',
+    name: 'Night POV (Stadium)',
+    description: 'Deep navy & vivid team primaries',
+    category: 'Vibrant Themes',
+    swatch: ['#111622', '#3a80cc', '#f04a5a'],
+    accent: '#3a80cc',
+  },
+  {
+    id: 'modern-indigo',
+    name: 'Modern Studio Indigo',
+    description: 'Minimalist slate & electric indigo',
+    category: 'Studio Themes',
+    swatch: ['#09090b', '#6366f1', '#10b981'],
+    accent: '#6366f1',
+  },
+  {
+    id: 'racing-amber',
+    name: 'Telemetry Racing Amber',
+    description: 'High contrast carbon & speed amber',
+    category: 'Studio Themes',
+    swatch: ['#0c0d12', '#f59e0b', '#ef4444'],
+    accent: '#f59e0b',
+  },
+  {
+    id: 'blueprint',
+    name: 'Blueprints & CAD',
+    description: 'Cyan drafting blueprint & white grid',
+    category: 'Specialty Themes',
+    swatch: ['#0b2240', '#00e5ff', '#ffffff'],
+    accent: '#00e5ff',
+  },
+  {
+    id: 'monochrome',
+    name: 'Monochrome Stealth',
+    description: 'Pure matte black & crisp white readouts',
+    category: 'Specialty Themes',
+    swatch: ['#111111', '#ffffff', '#555555'],
+    accent: '#ffffff',
+  },
+  {
+    id: 'emerald-flow',
+    name: 'Emerald Precision',
+    description: 'Deep forest & bright emerald glow',
+    category: 'Specialty Themes',
+    swatch: ['#061a14', '#10b981', '#34d399'],
+    accent: '#10b981',
+  },
+];
+
 export const METRICS: Record<MetricKey, MetricDef> = {
   speed: {
     key: 'speed',
@@ -15,7 +93,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     unit: 'G',
     defaultMax: 5,
     defaultColor: '#22d3ee',
-    defaultWidgetType: 'gauge',
+    defaultWidgetType: 'friction-circle',
   },
   altitude: {
     key: 'altitude',
@@ -23,7 +101,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     unit: 'FT',
     defaultMax: 300,
     defaultColor: '#c084fc',
-    defaultWidgetType: 'readout',
+    defaultWidgetType: 'sparkline',
   },
   heartRate: {
     key: 'heartRate',
@@ -47,7 +125,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     unit: '°',
     defaultMax: 90,
     defaultColor: '#facc15',
-    defaultWidgetType: 'readout',
+    defaultWidgetType: 'orientation',
   },
   yaw: {
     key: 'yaw',
@@ -87,7 +165,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     unit: '°',
     defaultMax: 360,
     defaultColor: '#60a5fa',
-    defaultWidgetType: 'readout',
+    defaultWidgetType: 'compass-rose',
   },
   lateralG: {
     key: 'lateralG',

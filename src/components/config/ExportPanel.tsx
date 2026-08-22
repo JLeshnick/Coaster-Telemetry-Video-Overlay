@@ -97,55 +97,57 @@ export function ExportPanel({ videoRef }: Props) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 text-left">
       <div className="space-y-4">
-        <h3 className="text-sm font-medium text-white/80">Export Settings</h3>
+        <label className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+          Render & Output Settings
+        </label>
         
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label className="text-xs text-white/60">Target Framerate</Label>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-semibold text-[var(--t-text-muted)]">Target Framerate</Label>
             <Select value={fps} onValueChange={setFps} disabled={status === 'exporting'}>
-              <SelectTrigger className="w-full h-8 bg-black/40 border-white/10 text-white">
+              <SelectTrigger className="w-full h-8 bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)] text-xs">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-theme-card border-theme-card text-theme">
+              <SelectContent className="bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)]">
                 <SelectItem value="30">30 FPS</SelectItem>
                 <SelectItem value="60">60 FPS</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          <div className="space-y-2">
-            <Label className="text-xs text-white/60">Format</Label>
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-semibold text-[var(--t-text-muted)]">Container Format</Label>
             <Select value={format} onValueChange={(v: ExportFormat) => setFormat(v)} disabled={status === 'exporting'}>
-              <SelectTrigger className="w-full h-8 bg-black/40 border-white/10 text-white">
+              <SelectTrigger className="w-full h-8 bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)] text-xs">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-theme-card border-theme-card text-theme">
-                <SelectItem value="mp4">MP4 (H.264)</SelectItem>
-                <SelectItem value="webm">WebM (Fast)</SelectItem>
+              <SelectContent className="bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)]">
+                <SelectItem value="mp4">MP4 (H.264 Audio/Video)</SelectItem>
+                <SelectItem value="webm">WebM (VP9 Fast)</SelectItem>
               </SelectContent>
             </Select>
           </div>
           
-          <div className="space-y-2 col-span-2">
-            <Label className="text-xs text-white/60">Quality</Label>
+          <div className="space-y-1.5 col-span-2">
+            <Label className="text-[11px] font-semibold text-[var(--t-text-muted)]">Encoding Quality</Label>
             <Select value={quality} onValueChange={setQuality} disabled={status === 'exporting'}>
-              <SelectTrigger className="w-full h-8 bg-black/40 border-white/10 text-white">
+              <SelectTrigger className="w-full h-8 bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)] text-xs">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-theme-card border-theme-card text-theme">
+              <SelectContent className="bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)]">
                 {format === 'mp4' ? (
                   <>
-                    <SelectItem value="18">High Quality (CRF 18)</SelectItem>
-                    <SelectItem value="23">Standard (CRF 23)</SelectItem>
-                    <SelectItem value="28">Low Size (CRF 28)</SelectItem>
+                    <SelectItem value="18">Ultra High Quality (CRF 18)</SelectItem>
+                    <SelectItem value="23">Standard Quality (CRF 23)</SelectItem>
+                    <SelectItem value="28">Compact Size (CRF 28)</SelectItem>
                   </>
                 ) : (
                   <>
-                    <SelectItem value="24">24 Mbps (High)</SelectItem>
+                    <SelectItem value="24">24 Mbps (Ultra High)</SelectItem>
                     <SelectItem value="12">12 Mbps (Standard)</SelectItem>
-                    <SelectItem value="6">6 Mbps (Low)</SelectItem>
+                    <SelectItem value="6">6 Mbps (Compact)</SelectItem>
                   </>
                 )}
               </SelectContent>
@@ -155,44 +157,44 @@ export function ExportPanel({ videoRef }: Props) {
       </div>
 
       {/* Estimation Card */}
-      <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 space-y-2.5 text-left">
-        <h4 className="text-xs font-bold text-white uppercase tracking-wider">Estimated Resource Usage</h4>
+      <div className="p-3.5 rounded-xl border space-y-2.5 text-left bg-[var(--t-card)]" style={{ borderColor: 'var(--t-border)' }}>
+        <h4 className="text-[11px] font-bold text-[var(--t-text)] uppercase tracking-wider">Estimated Resource Usage</h4>
         <div className="grid grid-cols-2 gap-4 text-xs">
           <div className="space-y-0.5">
-            <span className="text-white/40 block">Output File Size</span>
-            <span className="text-sm font-semibold text-white font-mono">
+            <span className="text-[var(--t-text-muted)] text-[10.5px] block">Output File Size</span>
+            <span className="text-sm font-semibold text-[var(--t-text)] font-mono">
               ~{estimatedSizeMB > 1000 ? `${(estimatedSizeMB / 1024).toFixed(1)} GB` : `${estimatedSizeMB} MB`}
             </span>
           </div>
           <div className="space-y-0.5">
-            <span className="text-white/40 block">Render Duration</span>
-            <span className="text-sm font-semibold text-white font-mono">
+            <span className="text-[var(--t-text-muted)] text-[10.5px] block">Render Duration</span>
+            <span className="text-sm font-semibold text-[var(--t-text)] font-mono">
               ~{estimatedTimeStr}
             </span>
           </div>
         </div>
-        <p className="text-[10px] text-white/30 italic">
+        <p className="text-[10px] text-[var(--t-text-muted)] italic">
           * Estimates are approximations. Render speed varies with device performance.
         </p>
       </div>
 
-      <div className="bg-black/20 border border-white/5 rounded-lg p-3">
-        <h4 className="text-xs font-medium text-white/80 mb-2">Export Info</h4>
-        <ul className="text-[11px] text-white/50 space-y-1.5 list-disc pl-4">
+      <div className="p-3 rounded-lg border bg-[var(--t-bg-alt)]" style={{ borderColor: 'var(--t-border)' }}>
+        <h4 className="text-xs font-semibold text-[var(--t-text)] mb-2">Export Info</h4>
+        <ul className="text-[11px] text-[var(--t-text-muted)] space-y-1.5 list-disc pl-4">
           {format === 'mp4' ? (
             <>
-              <li>Exports as MP4 (H.264) via ffmpeg</li>
-              <li>Includes original audio track</li>
+              <li>Exports as MP4 (H.264) via client-side ffmpeg engine</li>
+              <li>Includes original audio track from source video</li>
               <li>Frame-accurate offline rendering</li>
             </>
           ) : (
             <>
               <li>Exports as WebM format (VP9 codec)</li>
-              <li>Real-time screen capture (fastest)</li>
-              <li>No audio track included</li>
+              <li>Real-time canvas stream capture</li>
+              <li>Lightweight in-browser encoding</li>
             </>
           )}
-          <li>Resolution matches your video</li>
+          <li>Output dimensions match configured aspect ratio</li>
         </ul>
       </div>
 

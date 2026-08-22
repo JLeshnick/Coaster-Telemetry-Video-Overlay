@@ -83,7 +83,7 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md', val
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.3 }}
-      className={`${isTransparent ? '' : 'glass'} rounded-2xl flex flex-col items-center justify-center select-none`}
+      className={`${isTransparent ? '' : 'glass'} rounded-2xl flex flex-col items-center justify-center select-none overflow-hidden`}
       style={{ 
         width: outer, 
         height: outer, 
@@ -109,30 +109,30 @@ export function CircularGauge({ value, label, unit, max, color, size = 'md', val
           />
         )}
       </svg>
-      <div className="relative flex flex-col items-center gap-0.5">
+      <div className="relative flex flex-col items-center gap-0.5 unskew max-w-full min-w-0 px-1">
         {isBouncy ? (
           <motion.span 
             key={displayVal}
             initial={{ opacity: 0.5, y: -2 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
-            className="font-bold font-mono leading-none text-white drop-shadow-md"
+            className="font-bold font-mono leading-none text-white drop-shadow-md max-w-full truncate"
             style={{ fontSize, color: fontColor, textShadow: fontColor ? undefined : `0 0 10px ${color}80` }}
           >
             {displayVal}
           </motion.span>
         ) : (
           <span 
-            className="font-bold font-mono leading-none text-white drop-shadow-md"
+            className="font-bold font-mono leading-none text-white drop-shadow-md max-w-full truncate"
             style={{ fontSize, color: fontColor, textShadow: fontColor ? undefined : `0 0 10px ${color}80` }}
           >
             {displayVal}
           </span>
         )}
-        <span className="text-white/80 font-mono" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}cc` : undefined }}>
+        <span className="text-white/80 font-mono max-w-full truncate" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}cc` : undefined }}>
           {unit}
         </span>
-        <span className="text-white/40 uppercase tracking-wider font-semibold" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}66` : undefined }}>
+        <span className="text-white/40 uppercase tracking-wider font-semibold max-w-full truncate" style={{ fontSize: labelSize, color: fontColor ? `${fontColor}66` : undefined }}>
           {label}
         </span>
       </div>

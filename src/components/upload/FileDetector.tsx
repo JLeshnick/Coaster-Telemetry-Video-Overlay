@@ -32,7 +32,12 @@ function SensorRow({ sensor, fileItem, required }: { sensor: SensorType; fileIte
   const [lines, setLines] = useState<number | null>(null);
 
   useEffect(() => {
-    if (fileItem?.file) {
+    if (!fileItem) return;
+    if (fileItem.rowCount !== undefined && fileItem.rowCount > 0) {
+      setLines(fileItem.rowCount);
+      return;
+    }
+    if (fileItem.file) {
       // Async line counting so we don't freeze the UI
       fileItem.file.text().then(text => {
         // Quick line count

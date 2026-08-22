@@ -77,6 +77,8 @@ export interface HUDWidget {
   fontColor?: string;         // custom text/font color
   bgColor?: string;           // custom background color
   opacity?: number;           // custom transparency (0 = fully transparent, 1 = solid background)
+  sparklineWindowS?: number;  // custom history window size in seconds for sparkline traces
+  sparklineCentered?: boolean; // when true, the current time is shown in the center of the sparkline with equal history and future on each side
 }
 
 // Raw parsed row from a CSV file (before processing)
@@ -116,8 +118,11 @@ export interface ChartPoint {
   heartRate: number | null;
   roll: number | null;
   pitch: number | null;
+  yaw: number | null;
   leanAngle: number | null;
   dbfs: number | null;
+  angularVelocity: number | null;
+  heading: number | null;
   lateralG: number | null;
   longitudinalG: number | null;
   verticalG: number | null;
