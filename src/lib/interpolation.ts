@@ -376,7 +376,7 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
 }
 
 /** 3D Catmull-Rom spline interpolation generating dense, continuous curvilinear 3D track points. */
-function catmullRomSpline3D(points: TrackPoint[], subdivisions = 4): TrackPoint[] {
+export function catmullRomSpline3D(points: TrackPoint[], subdivisions = 4): TrackPoint[] {
   if (points.length < 4) return points;
   const result: TrackPoint[] = [];
 
