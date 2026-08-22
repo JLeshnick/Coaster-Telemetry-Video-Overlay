@@ -93,10 +93,61 @@ describe('Coaster Logger Real Data Verification Benchmark', () => {
     },
   ];
 
-  for (const ds of testDatasets) {
-    if (!fs.existsSync(ds.rawDir) || !fs.existsSync(ds.procDir)) continue;
+  it('verifies metric processing and correlation computation with synthetic telemetry', () => {
+    // Synthetic accelerometer signal with gravity + sine wave
+    const sampleRate = 50; // 50 Hz
+    const duration = 5; // 5 seconds
+    const totalSamples = sampleRate * duration;
+    const rawAccel: RawRow[] = [];
 
-    it(`should match Coaster Logger processed telemetry for ${ds.name}`, () => {
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      // Gx = 0, Gy = 0, Gz = 9.81 + sin(2 * pi * t)
+      rawAccel.push({
+        seconds_elapsed: t,
+        x: 0,
+        y: 0,
+        z: 9.81 + 5 * Math.sin(2 * Math.PI * t),
+      });
+    }
+
+    const accelPoints = processAccelerometer(rawAccel);
+    expect(accelPoints.length).toBeGreaterThan(0);
+    expect(accelPoints[0].gForce).toBeDefined();
+
+    // Verify self-correlation is 1.0
+    const vals = accelPoints.map((p) => p.gForce);
+    const corr = computeCorrelation(vals, vals);
+    expect(corr).toBeCloseTo(1.0, 4);
+
+    // Verify jerk computation
+    const jerkPoints = processJerk(rawAccel);
+    expect(jerkPoints.length).toBeGreaterThan(0);
+    expect(jerkPoints[0].jerk).toBeDefined();
+
+    // Verify synthetic barometer computation
+    const rawBaro: RawRow[] = [];
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      rawBaro.push({
+        seconds_elapsed: t,
+        relativeAltitude: 20 * Math.sin(t),
+        pressure: 101.325,
+      });
+    }
+    const baroPoints = processBarometer(rawBaro);
+    expect(baroPoints.length).toBeGreaterThan(0);
+    expect(baroPoints[0].altitude).toBeDefined();
+  });
+
+  for (const ds of testDatasets) {
+    const hasData = fs.existsSync(ds.rawDir) && fs.existsSync(ds.procDir);
+
+    const testFn = hasData ? it : it.skip;
+
+    testFn(`should match Coaster Logger processed telemetry for ${ds.name}`, () => {
+      if (!hasData) return;
+
       // 1. Accelerometer / G-force magnitude correlation
       const rawAccel = parseRawCSV(path.join(ds.rawDir, 'Accelerometer.csv'));
       const procG = parseProcessedCSV(path.join(ds.procDir, 'G_force_processed_data.csv'));
