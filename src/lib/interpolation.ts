@@ -369,5 +369,43 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
     }
   }
 
-  return { timeline, chartData, trackPoints, duration };
+  // Resample through a 3D Catmull-Rom spline for continuous, silk-smooth curves without discrete steps
+  const denseTrack = catmullRomSpline3D(trackPoints, 4);
+
+  return { timeline, chartData, trackPoints: denseTrack, duration };
+}
+
+/** 3D Catmull-Rom spline interpolation generating dense, continuous curvilinear 3D track points. */
+function catmullRomSpline3D(points: TrackPoint[], subdivisions = 4): TrackPoint[] {
+  if (points.length < 4) return points;
+  const result: TrackPoint[] = [];
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = i > 0 ? points[i - 1] : points[0];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = i < points.length - 2 ? points[i + 2] : p2;
+
+    for (let s = 0; s < subdivisions; s++) {
+      const t = s / subdivisions;
+      const t2 = t * t;
+      const t3 = t2 * t;
+
+      const b0 = -0.5 * t3 + t2 - 0.5 * t;
+      const b1 =  1.5 * t3 - 2.5 * t2 + 1.0;
+      const b2 = -1.5 * t3 + 2.0 * t2 + 0.5 * t;
+      const b3 =  0.5 * t3 - 0.5 * t2;
+
+      const x = b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x;
+      const y = b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y;
+      const z = b0 * p0.z + b1 * p1.z + b2 * p2.z + b3 * p3.z;
+      const time = p1.t + (p2.t - p1.t) * t;
+      const speed = p1.speed !== null && p2.speed !== null ? p1.speed + (p2.speed - p1.speed) * t : p1.speed;
+      const gForce = p1.gForce !== null && p2.gForce !== null ? p1.gForce + (p2.gForce - p1.gForce) * t : p1.gForce;
+
+      result.push({ x, y, z, t: time, speed, gForce });
+    }
+  }
+  result.push(points[points.length - 1]);
+  return result;
 }
