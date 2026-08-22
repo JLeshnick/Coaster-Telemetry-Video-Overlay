@@ -44,6 +44,17 @@ function movingAvg(arr: number[], window: number): number[] {
 export function processAccelerometer(rows: RawRow[]): AccelPoint[] {
   if (!rows.length) return [];
 
+  // Check if data is already scalar G-force (e.g. G_force_processed_data.csv)
+  const first = rows[0];
+  const directG = getRowNumber(first, 'gForce', getRowNumber(first, 'accelerationg', NaN));
+  if (!isNaN(directG) || first['g_force'] !== undefined || (first['x'] === undefined && Object.keys(first).length <= 3)) {
+    return rows.map((r, i) => {
+      const g = getRowNumber(r, 'gForce', getRowNumber(r, 'accelerationg', getRowNumber(r, 'acceleration', 1.0)));
+      const t = getRowNumber(r, 'seconds_elapsed', i * 0.1);
+      return { t, gForce: g, accelMps2: g * G };
+    });
+  }
+
   const magnitudes = rows.map((r) => {
     const x = getRowNumber(r, 'x');
     const y = getRowNumber(r, 'y');
@@ -76,6 +87,16 @@ export function processAccelerometer(rows: RawRow[]): AccelPoint[] {
 export function processJerk(rows: RawRow[], accelPoints?: AccelPoint[]): JerkPoint[] {
   if (!rows.length) return [];
 
+  // Check if data is already processed jerk (e.g. Jerk_processed_data.csv)
+  const first = rows[0];
+  const directJerk = getRowNumber(first, 'jerk', getRowNumber(first, 'jerkg', NaN));
+  if (!isNaN(directJerk)) {
+    return rows.map((r, i) => ({
+      t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+      jerk: getRowNumber(r, 'jerk', getRowNumber(r, 'jerkg', 0)),
+    }));
+  }
+
   const accels = accelPoints && accelPoints.length === rows.length
     ? accelPoints.map((p) => p.accelMps2 ?? (p.gForce * G))
     : processAccelerometer(rows).map((p) => p.accelMps2 ?? (p.gForce * G));
@@ -103,6 +124,16 @@ export function processJerk(rows: RawRow[], accelPoints?: AccelPoint[]): JerkPoi
 
 export function processBankAngle(rows: RawRow[]): BankAnglePoint[] {
   if (!rows.length) return [];
+
+  // Check if data is already processed bank angle (e.g. Inversions_processed_data.csv)
+  const first = rows[0];
+  const directBank = getRowNumber(first, 'bankAngle', getRowNumber(first, 'inversionbankdeg', getRowNumber(first, 'inversionsdeg', NaN)));
+  if (!isNaN(directBank)) {
+    return rows.map((r, i) => ({
+      t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+      bankAngle: getRowNumber(r, 'bankAngle', getRowNumber(r, 'inversionbankdeg', getRowNumber(r, 'inversionsdeg', 0))),
+    }));
+  }
 
   // Find initial station orientation quaternion
   const sampleCount = Math.min(30, rows.length);
@@ -153,6 +184,25 @@ export function processBankAngle(rows: RawRow[]): BankAnglePoint[] {
 
 export function processLocation(rows: RawRow[]): LocationPoint[] {
   if (!rows.length) return [];
+  const first = rows[0];
+
+  // If already X (ft), Y (ft) (e.g. Track_length_processed_data.csv)
+  if (first['xft'] !== undefined || (first['x'] !== undefined && first['latitude'] === undefined)) {
+    return rows.map((r, i) => {
+      const t = getRowNumber(r, 'seconds_elapsed', i * 0.3);
+      const x = getRowNumber(r, 'x', getRowNumber(r, 'xft', 0));
+      const y = getRowNumber(r, 'y', getRowNumber(r, 'yft', 0));
+      return {
+        t,
+        speed: 0,
+        altitude: 0,
+        lat: 0, lon: 0, bearing: 0,
+        trackX: x / METERS_TO_FEET, // trackX in meters internally
+        trackY: y / METERS_TO_FEET,
+      };
+    });
+  }
+
   const originLat = getRowNumber(rows[0], 'latitude');
   const originLon = getRowNumber(rows[0], 'longitude');
   const baseAlt = getRowNumber(rows[0], 'altitude');
@@ -176,9 +226,32 @@ export function processLocation(rows: RawRow[]): LocationPoint[] {
 
 export function processBarometer(rows: RawRow[]): BaroPoint[] {
   if (!rows.length) return [];
-  return rows.map((r) => ({
-    t: r.seconds_elapsed,
-    altitude: (getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude')) * METERS_TO_FEET, // meters → feet
+  const first = rows[0];
+  const isDirectFeet = first['verticaldisplacementft'] !== undefined || first['relativeheightft'] !== undefined || first['heightft'] !== undefined || first['altitudeft'] !== undefined;
+
+  return rows.map((r, i) => {
+    const rawAlt = getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude') || getRowNumber(r, 'altitude', 0);
+    return {
+      t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+      altitude: isDirectFeet ? rawAlt : rawAlt * METERS_TO_FEET, // ensure altitude is always in feet
+    };
+  });
+}
+
+export function processSpeed(rows: RawRow[]): Array<{ t: number; speed: number }> {
+  if (!rows.length) return [];
+  return rows.map((r, i) => ({
+    t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+    speed: getRowNumber(r, 'speed', getRowNumber(r, 'speedmph', 0)),
+  }));
+}
+
+export function processEnergy(rows: RawRow[]): Array<{ t: number; kineticEnergy: number; potentialEnergy: number }> {
+  if (!rows.length) return [];
+  return rows.map((r, i) => ({
+    t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+    kineticEnergy: getRowNumber(r, 'kineticEnergy', getRowNumber(r, 'kineticenergyj', 0)),
+    potentialEnergy: getRowNumber(r, 'potentialEnergy', getRowNumber(r, 'potentialenergyj', 0)),
   }));
 }
 
