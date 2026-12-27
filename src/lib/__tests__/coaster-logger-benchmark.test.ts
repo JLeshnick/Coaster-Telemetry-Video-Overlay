@@ -74,24 +74,29 @@ function interpArray(tGrid: number[], tSource: number[], valSource: number[]): n
   return result;
 }
 
+function datasetRoot(): string | null {
+  return process.env.COASTER_LOGGER_DATA_DIR || null;
+}
+
 describe('Coaster Logger Real Data Verification Benchmark', () => {
-  const testDatasets = [
+  const root = datasetRoot();
+  const testDatasets = root ? [
     {
       name: 'Banshee (Kings Island)',
-      rawDir: '/Users/jleshnick/Downloads/2026-08-15_13-08-55_Banshee_RAW',
-      procDir: '/Users/jleshnick/Downloads/Coaster Logger Processed Data',
+      rawDir: path.join(root, '2026-08-15_13-08-55_Banshee_RAW'),
+      procDir: path.join(root, 'Coaster Logger Processed Data'),
     },
     {
       name: 'The Voyage (Holiday World)',
-      rawDir: '/Users/jleshnick/Downloads/NewCoastersToAnalyze/2026-06-20_22-13-13_The_Voyage_RAW',
-      procDir: '/Users/jleshnick/Downloads/NewCoastersToAnalyze/2026-06-20_22-13-13_The_Voyage_PROCESSED',
+      rawDir: path.join(root, 'NewCoastersToAnalyze/2026-06-20_22-13-13_The_Voyage_RAW'),
+      procDir: path.join(root, 'NewCoastersToAnalyze/2026-06-20_22-13-13_The_Voyage_PROCESSED'),
     },
     {
       name: 'ArieForce One (Fun Spot Atlanta)',
-      rawDir: '/Users/jleshnick/Downloads/NewCoastersToAnalyze/2026-08-02_13-03-34_ArieForce_One_RAW',
-      procDir: '/Users/jleshnick/Downloads/NewCoastersToAnalyze/2026-08-02_13-03-34_ArieForce_One_PROCESSED',
+      rawDir: path.join(root, 'NewCoastersToAnalyze/2026-08-02_13-03-34_ArieForce_One_RAW'),
+      procDir: path.join(root, 'NewCoastersToAnalyze/2026-08-02_13-03-34_ArieForce_One_PROCESSED'),
     },
-  ];
+  ] : [];
 
   it('verifies metric processing and correlation computation with synthetic telemetry', () => {
     // Synthetic accelerometer signal with gravity + sine wave

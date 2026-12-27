@@ -36,4 +36,14 @@ describe('metrics', () => {
     expect(points[0].altitude).toBeCloseTo(10 * 3.28084);
     expect(points[1].altitude).toBeCloseTo(20 * 3.28084);
   });
+
+  it('does not double-convert foot-denominated processed height CSVs', () => {
+    const rows = [
+      { seconds_elapsed: 0.0, relative_altitude: 10 },
+      { seconds_elapsed: 1.0, relative_altitude: 20 },
+    ] as any[];
+    const points = processBarometer(rows, { relative_altitude: 'ft' });
+    expect(points[0].altitude).toBeCloseTo(10);
+    expect(points[1].altitude).toBeCloseTo(20);
+  });
 });
