@@ -168,6 +168,7 @@ export interface FusionDiagnostics {
 
 export interface ProcessedTelemetry {
   timeline: TelemetryFrame[];
+  smoothedTimeline?: TelemetryFrame[];
   chartData: ChartPoint[];
   trackPoints: TrackPoint[];
   duration: number;

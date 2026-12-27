@@ -3,6 +3,7 @@ import { getRowNumber } from './row-utils';
 import { latLonToXY, METERS_TO_FEET, MPS_TO_MPH } from './geo-utils';
 import { quatNormalize, quatMultiply, quatConjugate, quatToEuler } from './quaternion';
 import type { Quat } from './quaternion';
+import type { DetectedUnit } from './csv-parser';
 
 const G = 9.81;
 
@@ -138,13 +139,19 @@ export function processBankAngle(rows: RawRow[]): BankAnglePoint[] {
   // Find initial station orientation quaternion
   const sampleCount = Math.min(30, rows.length);
   let sumW = 0, sumX = 0, sumY = 0, sumZ = 0, count = 0;
+  let qRef: Quat | null = null;
   for (let i = 0; i < sampleCount; i++) {
     const r = rows[i];
     if (typeof r.qw === 'number' && typeof r.qx === 'number' && typeof r.qy === 'number' && typeof r.qz === 'number') {
-      sumW += r.qw;
-      sumX += r.qx;
-      sumY += r.qy;
-      sumZ += r.qz;
+      let q: Quat = { w: r.qw, x: r.qx, y: r.qy, z: r.qz };
+      if (!qRef) qRef = q;
+      else if (q.w * qRef.w + q.x * qRef.x + q.y * qRef.y + q.z * qRef.z < 0) {
+        q = { w: -q.w, x: -q.x, y: -q.y, z: -q.z };
+      }
+      sumW += q.w;
+      sumX += q.x;
+      sumY += q.y;
+      sumZ += q.z;
       count++;
     }
   }
@@ -182,9 +189,10 @@ export function processBankAngle(rows: RawRow[]): BankAnglePoint[] {
   });
 }
 
-export function processLocation(rows: RawRow[]): LocationPoint[] {
+export function processLocation(rows: RawRow[], units?: Record<string, DetectedUnit>): LocationPoint[] {
   if (!rows.length) return [];
   const first = rows[0];
+  const speedUnit = units?.speed;
 
   // If already X (ft), Y (ft) (e.g. Track_length_processed_data.csv)
   if (first['xft'] !== undefined || (first['x'] !== undefined && first['latitude'] === undefined)) {
@@ -215,7 +223,7 @@ export function processLocation(rows: RawRow[]): LocationPoint[] {
       const [trackX, trackY] = latLonToXY(lat, lon, originLat, originLon);
       return {
         t: r.seconds_elapsed,
-        speed: getRowNumber(r, 'speed') * MPS_TO_MPH,  // m/s → mph
+        speed: speedUnit === 'mph' ? getRowNumber(r, 'speed') : getRowNumber(r, 'speed') * MPS_TO_MPH,
         altitude: (getRowNumber(r, 'altitude') - baseAlt) * METERS_TO_FEET,
         lat, lon,
         bearing: getRowNumber(r, 'bearing'),
@@ -224,10 +232,14 @@ export function processLocation(rows: RawRow[]): LocationPoint[] {
     });
 }
 
-export function processBarometer(rows: RawRow[]): BaroPoint[] {
+export function processBarometer(rows: RawRow[], units?: Record<string, DetectedUnit>): BaroPoint[] {
   if (!rows.length) return [];
   const first = rows[0];
-  const isDirectFeet = first['verticaldisplacementft'] !== undefined || first['relativeheightft'] !== undefined || first['heightft'] !== undefined || first['altitudeft'] !== undefined;
+  const isDirectFeet = units?.relative_altitude === 'ft'
+    || first['verticaldisplacementft'] !== undefined
+    || first['relativeheightft'] !== undefined
+    || first['heightft'] !== undefined
+    || first['altitudeft'] !== undefined;
   const initialPressure = getRowNumber(rows[0], 'pressure', 1013.25);
 
   return rows.map((r, i) => {
@@ -239,7 +251,11 @@ export function processBarometer(rows: RawRow[]): BaroPoint[] {
     } else if (r['pressure'] !== undefined) {
       // Hypsometric formula from barometric pressure: h = 44330 * (1 - (P / P0)^(1/5.255))
       const p = getRowNumber(r, 'pressure', initialPressure);
-      rawAlt = 44330 * (1 - Math.pow(p / initialPressure, 0.190284)); // in meters
+      if (initialPressure > 0 && p > 0) {
+        rawAlt = 44330 * (1 - Math.pow(p / initialPressure, 0.190284)); // in meters
+      } else {
+        rawAlt = 0;
+      }
     } else {
       rawAlt = 0;
     }
@@ -251,12 +267,16 @@ export function processBarometer(rows: RawRow[]): BaroPoint[] {
   });
 }
 
-export function processSpeed(rows: RawRow[]): Array<{ t: number; speed: number }> {
+export function processSpeed(rows: RawRow[], units?: Record<string, DetectedUnit>): Array<{ t: number; speed: number }> {
   if (!rows.length) return [];
-  return rows.map((r, i) => ({
-    t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
-    speed: getRowNumber(r, 'speed', getRowNumber(r, 'speedmph', 0)),
-  }));
+  const speedUnit = units?.speed;
+  return rows.map((r, i) => {
+    const raw = getRowNumber(r, 'speed', getRowNumber(r, 'speedmph', 0));
+    return {
+      t: getRowNumber(r, 'seconds_elapsed', i * 0.1),
+      speed: speedUnit === 'm/s' ? raw * MPS_TO_MPH : raw,
+    };
+  });
 }
 
 export function processEnergy(rows: RawRow[]): Array<{ t: number; kineticEnergy: number; potentialEnergy: number }> {
@@ -304,11 +324,22 @@ function findMountingQuaternion(rows: RawRow[]): Quat | null {
      let j = i;
      let sumW = 0, sumX = 0, sumY = 0, sumZ = 0;
      let count = 0;
+     let qRef: Quat | null = null;
      while (j < rows.length && rows[j].seconds_elapsed - tStart < windowTime) {
-       sumW += rows[j].qw as number;
-       sumX += rows[j].qx as number;
-       sumY += rows[j].qy as number;
-       sumZ += rows[j].qz as number;
+       let q: Quat = {
+         w: rows[j].qw as number,
+         x: rows[j].qx as number,
+         y: rows[j].qy as number,
+         z: rows[j].qz as number,
+       };
+       if (!qRef) qRef = q;
+       else if (q.w * qRef.w + q.x * qRef.x + q.y * qRef.y + q.z * qRef.z < 0) {
+         q = { w: -q.w, x: -q.x, y: -q.y, z: -q.z };
+       }
+       sumW += q.w;
+       sumX += q.x;
+       sumY += q.y;
+       sumZ += q.z;
        j++;
        count++;
      }

@@ -27,6 +27,12 @@ const OPTIONAL_SENSORS: SensorType[] = [
 
 export { REQUIRED_SENSORS, OPTIONAL_SENSORS };
 
+/** Sensor types the telemetry worker should attempt to parse. */
+export const PIPELINE_SENSORS: SensorType[] = [
+  ...REQUIRED_SENSORS,
+  ...OPTIONAL_SENSORS,
+];
+
 export function detectFiles(files: File[]): DetectedFile[] {
   const candidates = new Map<SensorType, Array<{ file: File; priority: number }>>();
 

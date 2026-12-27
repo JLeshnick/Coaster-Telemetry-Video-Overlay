@@ -30,7 +30,7 @@ const ALIASES: Record<string, string> = {
   yaw: 'yaw', roll: 'roll', pitch: 'pitch',
   inversionbankdeg: 'bankAngle', inversionsdeg: 'bankAngle', inversions: 'bankAngle',
   bankangledeg: 'bankAngle', bankangle: 'bankAngle',
-  jerkg: 'jerk', 'jerkm/s3': 'jerk', 'jerkm/s^3': 'jerk', 'jerkg/s': 'jerk', jerk: 'jerk',
+  jerkg: 'jerk', jerkms3: 'jerk', jerkgs: 'jerk', jerk: 'jerk',
   kineticenergyj: 'kineticEnergy', kineticenergy: 'kineticEnergy',
   potentialenergyj: 'potentialEnergy', potentialenergy: 'potentialEnergy',
   qw: 'qw', qx: 'qx', qy: 'qy', qz: 'qz',
@@ -62,6 +62,8 @@ export function detectTimestampUnit(val: number): 's' | 'ms' | 'us' | 'ns' {
   return 's';
 }
 
+export type DetectedUnit = 'ft' | 'm' | 'mph' | 'm/s';
+
 export interface ParsedCSV {
   rows: RawRow[];
   headers: string[];
@@ -72,6 +74,31 @@ export interface ParsedCSV {
   warnings: string[];
   /** Errors that prevented full or valid parsing. */
   errors: string[];
+  /** Original header units preserved after canonical renaming (e.g. altitudeft → relative_altitude: ft). */
+  detectedUnits: Record<string, DetectedUnit>;
+}
+
+const UNIT_BY_NORMALIZED_HEADER: Record<string, DetectedUnit> = {
+  altitudeft: 'ft',
+  verticaldisplacementft: 'ft',
+  relativeheightft: 'ft',
+  heightft: 'ft',
+  xft: 'ft',
+  yft: 'ft',
+  zft: 'ft',
+  speedmph: 'mph',
+  speedms: 'm/s',
+};
+
+function emptyParsed(partial: Partial<ParsedCSV> & Pick<ParsedCSV, 'warnings' | 'errors'>): ParsedCSV {
+  return {
+    rows: [],
+    headers: [],
+    rowCount: 0,
+    epochSeconds: null,
+    detectedUnits: {},
+    ...partial,
+  };
 }
 
 function parseFiniteNumber(val: unknown): number | null {
@@ -112,16 +139,20 @@ export function parseCSV(file: File): Promise<ParsedCSV> {
         }
 
         if (!results.data || !results.data.length) {
-          resolve({ rows: [], headers: [], rowCount: 0, epochSeconds: null, warnings, errors: ['File is empty'] });
+          resolve(emptyParsed({ warnings, errors: ['File is empty'] }));
           return;
         }
 
         // Build header normalization map
         const rawHeaders = results.meta.fields ?? [];
         const headerMap: Record<string, string> = {};
+        const detectedUnits: Record<string, DetectedUnit> = {};
         for (const h of rawHeaders) {
           const norm = normalizeKey(h);
-          headerMap[h] = ALIASES[norm] ?? norm;
+          const canonical = ALIASES[norm] ?? norm;
+          headerMap[h] = canonical;
+          const unit = UNIT_BY_NORMALIZED_HEADER[norm];
+          if (unit) detectedUnits[canonical] = unit;
         }
 
         const canonicalHeaders = Object.values(headerMap);
@@ -208,6 +239,7 @@ export function parseCSV(file: File): Promise<ParsedCSV> {
             epochSeconds: null,
             warnings,
             errors: errors.length > 0 ? errors : ['No valid data rows could be parsed.'],
+            detectedUnits,
           });
           return;
         }
@@ -236,6 +268,7 @@ export function parseCSV(file: File): Promise<ParsedCSV> {
           epochSeconds,
           warnings,
           errors,
+          detectedUnits,
         });
       },
       error: (err) => reject(new Error(err.message)),

@@ -1,5 +1,6 @@
-import type { DetectedFile, ProcessedTelemetry, SensorType } from './types';
+import type { DetectedFile, ProcessedTelemetry } from './types';
 import { getCurrentSessionId, isSessionActive } from './session';
+import { PIPELINE_SENSORS } from './file-detection';
 
 type ProgressCallback = (progress: number, message: string) => void;
 
@@ -62,7 +63,7 @@ export async function runPipeline(
 
     worker.onerror = (err) => {
       cleanup();
-      reject(err);
+      reject(new Error(err.message || 'Telemetry worker failed'));
     };
 
     const files: Record<string, File> = {};
@@ -70,11 +71,6 @@ export async function runPipeline(
       files[f.sensor] = f.file;
     }
 
-    const sensors: SensorType[] = [
-      'accelerometer', 'location', 'locationPhone', 'barometer', 'heartRate',
-      'gyroscope', 'orientation', 'gravity', 'microphone', 'magnetometer',
-    ];
-
-    worker.postMessage({ files, videoDuration, sensors, sessionId });
+    worker.postMessage({ files, videoDuration, sensors: PIPELINE_SENSORS, sessionId });
   });
 }

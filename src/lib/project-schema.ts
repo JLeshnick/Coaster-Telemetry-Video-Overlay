@@ -3,7 +3,7 @@ import type { VideoMetadata } from '@/stores/useProjectStore';
 import type { ProcessedTelemetry } from './types';
 
 export const CURRENT_SCHEMA_VERSION = 1;
-export const CURRENT_PIPELINE_VERSION = '2.1';
+export const CURRENT_PIPELINE_VERSION = '2.2';
 
 export interface PersistedDetectedFile {
   sensor: string;
@@ -17,6 +17,8 @@ export interface VersionedTelemetryData extends ProcessedTelemetry {
   schemaVersion?: number;
   pipelineVersion?: string;
   timelineHz?: number;
+  /** True when trackPoints were already Catmull-Rom densified by the pipeline. */
+  trackSmoothed?: boolean;
 }
 
 export interface ProjectDTO {

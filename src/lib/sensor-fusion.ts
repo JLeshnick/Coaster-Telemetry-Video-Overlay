@@ -4,6 +4,7 @@ import type { RawRow } from './types';
 import { getRowNumber } from './row-utils';
 import { interp } from './interpolation';
 import { latLonToXY, MPS_TO_MPH } from './geo-utils';
+import { maxFinite } from './array-stats';
 
 export interface FusedPoint {
   t: number;
@@ -122,7 +123,7 @@ function computeEnergyCeiling(sortedBaro: RawRow[]): { peakAlt: number; altAtTim
     t: r.seconds_elapsed,
     alt: getRowNumber(r, 'relative_altitude') || getRowNumber(r, 'relativeAltitude'),
   }));
-  const peakAlt = Math.max(...baroData.map(d => d.alt));
+  const peakAlt = maxFinite(baroData.map(d => d.alt));
 
   return {
     peakAlt,
@@ -339,13 +340,14 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
     }
     orientIdx = quatResult.idx;
 
-    // Body-to-world rotation with bias correction
+    // Rotate into the world frame first, then subtract the world-frame bias.
     const aBody = extractAccel(row);
-    const aWorldRaw = rotateVec3(quatResult.quat, {
-      x: aBody.x - runningBiasX,
-      y: aBody.y - runningBiasY,
-      z: aBody.z - runningBiasZ,
-    });
+    const aWorldRotated = rotateVec3(quatResult.quat, aBody);
+    const aWorldRaw = {
+      x: aWorldRotated.x - runningBiasX,
+      y: aWorldRotated.y - runningBiasY,
+      z: aWorldRotated.z - runningBiasZ,
+    };
 
     // Low-pass filter (removes high-frequency vibration)
     filtAx += CONFIG.LP_ALPHA * (aWorldRaw.x - filtAx);
@@ -440,89 +442,76 @@ export function fuseSensors(input: FusionInput): FusedPoint[] | null {
       // GPS lag prevention (descending coaster cannot drop speed rapidly)
       const prevFix = gpsIdx > 0 ? prep.gpsFixes[gpsIdx - 1] : null;
       const gpsSpeedDropped = prevFix && currentFix.speed < prevFix.speed * 0.8;
-      let altitudeDropping = false;
-      if (prep.sortedBaro.length >= 2) {
-        const recentBaro = prep.sortedBaro.filter(
-          (b) => b.seconds_elapsed > t - 3 && b.seconds_elapsed <= t,
-        );
-        if (recentBaro.length >= 2) {
-          const altStart = getRowNumber(recentBaro[0], 'relative_altitude') ||
-            getRowNumber(recentBaro[0], 'relativeAltitude');
-          const altEnd = getRowNumber(recentBaro[recentBaro.length - 1], 'relative_altitude') ||
-            getRowNumber(recentBaro[recentBaro.length - 1], 'relativeAltitude');
-          altitudeDropping = altEnd < altStart - 0.5;
-        }
-      }
+      const altitudeDropping = prep.sortedBaro.length >= 2
+        && prep.altAtTime(t) < prep.altAtTime(t - 3) - 0.5;
 
-      if (gpsSpeedDropped && altitudeDropping && currentFix.speed > 3) {
+      const skipLaggedGps = Boolean(gpsSpeedDropped && altitudeDropping && currentFix.speed > 3);
+      if (skipLaggedGps) {
         lastCorrectionT = currentFix.t;
-        prevAWorld = aWorld;
-        prevT = t;
-        continue;
-      }
+      } else {
+        lastCorrectionT = currentFix.t;
 
-      lastCorrectionT = currentFix.t;
+        const integratedSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        const gpsSpeed = currentFix.speed;
+        let alpha = getAdaptiveAlpha(gpsSpeed, currentFix.accuracy);
 
-      const integratedSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
-      const gpsSpeed = currentFix.speed;
-      let alpha = getAdaptiveAlpha(gpsSpeed, currentFix.accuracy);
+        const currentVz = interp(prep.baroVz, t, (p) => (p as any).vz);
+        if (currentVz !== null && currentVz < -2) {
+          alpha *= 0.3; // trust IMU more during rapid descents
+        }
 
-      const currentVz = interp(prep.baroVz, t, (p) => (p as any).vz);
-      if (currentVz !== null && currentVz < -2) {
-        alpha *= 0.3; // trust IMU more during rapid descents
-      }
-
-      // Running bias update based on GPS error rate
-      if (timeSinceCorrection > 0.5 && integratedSpeed > 0.1) {
-        const speedError = integratedSpeed - gpsSpeed;
-        const impliedBiasRate = speedError / timeSinceCorrection;
-        if (Math.abs(impliedBiasRate) < CONFIG.MAX_BIAS_RATE) {
-          const horizSpeed = Math.sqrt(vx * vx + vy * vy);
-          if (horizSpeed > 0.1) {
-            runningBiasX += CONFIG.BIAS_LEARN_RATE * impliedBiasRate * (vx / horizSpeed);
-            runningBiasY += CONFIG.BIAS_LEARN_RATE * impliedBiasRate * (vy / horizSpeed);
+        // Running bias update based on GPS error rate
+        if (timeSinceCorrection > 0.5 && integratedSpeed > 0.1) {
+          const speedError = integratedSpeed - gpsSpeed;
+          const impliedBiasRate = speedError / timeSinceCorrection;
+          if (Math.abs(impliedBiasRate) < CONFIG.MAX_BIAS_RATE) {
+            const horizSpeed = Math.sqrt(vx * vx + vy * vy);
+            if (horizSpeed > 0.1) {
+              runningBiasX += CONFIG.BIAS_LEARN_RATE * impliedBiasRate * (vx / horizSpeed);
+              runningBiasY += CONFIG.BIAS_LEARN_RATE * impliedBiasRate * (vy / horizSpeed);
+            }
           }
         }
-      }
 
-      // Speed correction via complementary filter
-      if (integratedSpeed > 0.1) {
-        const targetSpeed = integratedSpeed + alpha * (gpsSpeed - integratedSpeed);
-        const scale = targetSpeed / integratedSpeed;
-        vx *= scale;
-        vy *= scale;
-      } else if (gpsSpeed < 0.5) {
-        vx *= (1 - alpha);
-        vy *= (1 - alpha);
-      }
-
-      // Direction/Bearing correction
-      if (currentFix.bearing > 0 && gpsSpeed > 2) {
-        const bearingRad = currentFix.bearing * (Math.PI / 180);
-        const horizSpeed = Math.sqrt(vx * vx + vy * vy);
-        if (horizSpeed > 0.1) {
-          const dirAlpha = alpha * CONFIG.COMP_FILTER_BEARING_ALPHA;
-          const currentDir = Math.atan2(vx, vy);
-          const targetDir = bearingRad;
-          let dAngle = targetDir - currentDir;
-          while (dAngle > Math.PI) dAngle -= 2 * Math.PI;
-          while (dAngle < -Math.PI) dAngle += 2 * Math.PI;
-          const blendedDir = currentDir + dirAlpha * dAngle;
-          vx = horizSpeed * Math.sin(blendedDir);
-          vy = horizSpeed * Math.cos(blendedDir);
+        // Speed correction via complementary filter
+        if (integratedSpeed > 0.1) {
+          const targetSpeed = integratedSpeed + alpha * (gpsSpeed - integratedSpeed);
+          const scale = targetSpeed / integratedSpeed;
+          vx *= scale;
+          vy *= scale;
+        } else if (gpsSpeed < 0.5) {
+          vx *= (1 - alpha);
+          vy *= (1 - alpha);
         }
-      }
 
-      const correctedSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
-      if (correctedSpeed > peakCorrectedSpeed) {
-        peakCorrectedSpeed = correctedSpeed;
-        peakCorrectedTime = t;
-      }
+        // Direction/Bearing correction
+        if (currentFix.bearing > 0 && gpsSpeed > 2) {
+          const bearingRad = currentFix.bearing * (Math.PI / 180);
+          const horizSpeed = Math.sqrt(vx * vx + vy * vy);
+          if (horizSpeed > 0.1) {
+            const dirAlpha = alpha * CONFIG.COMP_FILTER_BEARING_ALPHA;
+            const currentDir = Math.atan2(vx, vy);
+            const targetDir = bearingRad;
+            let dAngle = targetDir - currentDir;
+            while (dAngle > Math.PI) dAngle -= 2 * Math.PI;
+            while (dAngle < -Math.PI) dAngle += 2 * Math.PI;
+            const blendedDir = currentDir + dirAlpha * dAngle;
+            vx = horizSpeed * Math.sin(blendedDir);
+            vy = horizSpeed * Math.cos(blendedDir);
+          }
+        }
 
-      // Position anchor update (smooth guidance, no discrete teleport jumps)
-      if (currentFix.localX !== undefined && currentFix.localY !== undefined) {
-        targetGpsX = currentFix.localX;
-        targetGpsY = currentFix.localY;
+        const correctedSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (correctedSpeed > peakCorrectedSpeed) {
+          peakCorrectedSpeed = correctedSpeed;
+          peakCorrectedTime = t;
+        }
+
+        // Position anchor update (smooth guidance, no discrete teleport jumps)
+        if (currentFix.localX !== undefined && currentFix.localY !== undefined) {
+          targetGpsX = currentFix.localX;
+          targetGpsY = currentFix.localY;
+        }
       }
     }
 

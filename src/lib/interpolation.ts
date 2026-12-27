@@ -1,5 +1,6 @@
 import type { TelemetryFrame, ChartPoint, TrackPoint } from './types';
 import { TIMELINE_HZ, MAX_DURATION_S, CHART_MAX_POINTS } from './constants';
+import { METERS_TO_FEET, MPS_TO_MPH } from './geo-utils';
 import type {
   AccelPoint, JerkPoint, BankAnglePoint, LocationPoint, BaroPoint, HRPoint,
   GyroPoint, OrientPoint, GravityPoint, MicPoint, MagPoint,
@@ -32,11 +33,23 @@ export function interp(
   return va + (vb - va) * frac;
 }
 
-// Angular interpolation between two sorted arrays at a given time t (shortest path, 0-360)
+export type AngleWrap = 'heading' | 'signed';
+
+export function wrapHeading(deg: number): number {
+  return ((deg % 360) + 360) % 360;
+}
+
+export function wrapSignedAngle(deg: number): number {
+  return ((deg + 180) % 360 + 360) % 360 - 180;
+}
+
+// Angular interpolation between two sorted arrays at a given time t (shortest path).
+// Compass heading/bearing wrap to [0, 360). Signed attitude angles stay in [-180, 180].
 export function interpAngle(
   arr: Array<{ t: number }>,
   t: number,
   getValue: (p: { t: number }) => number | null,
+  wrap: AngleWrap = 'signed',
 ): number | null {
   if (!arr.length) return null;
   if (t <= arr[0].t) return getValue(arr[0]);
@@ -57,12 +70,13 @@ export function interpAngle(
 
   let diff = vb - va;
   // Normalize difference to [-180, 180] to find shortest path
-  diff = ((diff + 180) % 360 + 360) % 360 - 180;
-  return (va + diff * frac + 360) % 360;
+  diff = wrapSignedAngle(diff);
+  const interpolated = va + diff * frac;
+  return wrap === 'heading' ? wrapHeading(interpolated) : wrapSignedAngle(interpolated);
 }
 
-/** Remove GPS track points where the implied ground speed to the next point exceeds maxMps. */
-function rejectGPSOutliers(points: TrackPoint[], maxMps = 100): TrackPoint[] {
+/** Remove GPS track points where the implied ground speed to the next point exceeds maxFps. Default ~100 m/s. */
+export function rejectGPSOutliers(points: TrackPoint[], maxFps = 100 * METERS_TO_FEET): TrackPoint[] {
   if (points.length < 2) return points;
   const result: TrackPoint[] = [points[0]];
   for (let i = 1; i < points.length; i++) {
@@ -73,7 +87,7 @@ function rejectGPSOutliers(points: TrackPoint[], maxMps = 100): TrackPoint[] {
     const dz = curr.z - prev.z;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const dt = curr.t - prev.t;
-    if (dt > 0 && dist / dt < maxMps) {
+    if (dt > 0 && dist / dt < maxFps) {
       result.push(curr);
     }
   }
@@ -217,8 +231,10 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
     // Energy: prefer explicit processed energy, then physics calculation
     const explicitKinetic = inputs.energyData ? interp(inputs.energyData, t, (p) => (p as { t: number; kineticEnergy: number }).kineticEnergy) : null;
     const explicitPotential = inputs.energyData ? interp(inputs.energyData, t, (p) => (p as { t: number; potentialEnergy: number }).potentialEnergy) : null;
-    const kineticEnergy = explicitKinetic ?? (speed !== null ? 0.5 * speed * speed : null);
-    const potentialEnergy = explicitPotential ?? (altitude !== null ? 9.81 * Math.max(0, altitude - minAltitude) : null);
+    const speedMps = speed !== null ? speed / MPS_TO_MPH : null;
+    const heightM = altitude !== null ? Math.max(0, altitude - minAltitude) / METERS_TO_FEET : null;
+    const kineticEnergy = explicitKinetic ?? (speedMps !== null ? 0.5 * speedMps * speedMps : null);
+    const potentialEnergy = explicitPotential ?? (heightM !== null ? 9.81 * heightM : null);
 
     timeline[i] = {
       t,
@@ -226,13 +242,13 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       gForce: interp(inputs.accel, t, (p) => (p as AccelPoint).gForce),
       altitude,
       heartRate: interp(inputs.hr, t, (p) => (p as HRPoint).bpm),
-      roll: interpAngle(inputs.orient, t, (p) => (p as OrientPoint).roll),
-      pitch: interpAngle(inputs.orient, t, (p) => (p as OrientPoint).pitch),
-      yaw: interpAngle(inputs.orient, t, (p) => (p as OrientPoint).yaw),
-      leanAngle: interpAngle(inputs.gravity, t, (p) => (p as GravityPoint).leanAngle),
+      roll: interpAngle(inputs.orient, t, (p) => (p as OrientPoint).roll, 'signed'),
+      pitch: interpAngle(inputs.orient, t, (p) => (p as OrientPoint).pitch, 'signed'),
+      yaw: interpAngle(inputs.orient, t, (p) => (p as OrientPoint).yaw, 'signed'),
+      leanAngle: interp(inputs.gravity, t, (p) => (p as GravityPoint).leanAngle),
       dbfs: interp(inputs.mic, t, (p) => (p as MicPoint).dbfs),
       angularVelocity: interp(inputs.gyro, t, (p) => (p as GyroPoint).angularVelocity),
-      heading: interpAngle(inputs.mag, t, (p) => (p as MagPoint).heading),
+      heading: interpAngle(inputs.mag, t, (p) => (p as MagPoint).heading, 'heading'),
       trackX: fusedTrackX ?? interp(inputs.location, t, (p) => (p as LocationPoint).trackX),
       trackY: fusedTrackY ?? interp(inputs.location, t, (p) => (p as LocationPoint).trackY),
       trackZ: fusedTrackZ != null ? (fusedTrackZ * 3.28084) : altitude,
@@ -280,13 +296,16 @@ export function buildTimeline(inputs: MergeInputs, _videoDuration?: number): {
       let px = fp.posX;
       let py = fp.posY;
 
-      // Lock stationary station jitter (< 1.5 mph)
+      // Lock stationary station jitter (< 1.5 mph) only near the recorded station origin.
+      // Mid-ride brake runs far from the station must not be pulled back toward the start.
+      const STATION_LOCK_RADIUS_M = 10;
       if (fp.speed < 1.5) {
         if (stationOriginX === null) {
           stationOriginX = px;
           stationOriginY = py;
-        } else {
-          // Soft pull toward station anchor
+        } else if (
+          Math.hypot(px - stationOriginX, py - (stationOriginY ?? 0)) < STATION_LOCK_RADIUS_M
+        ) {
           px = stationOriginX * 0.8 + px * 0.2;
           py = (stationOriginY ?? 0) * 0.8 + py * 0.2;
         }
