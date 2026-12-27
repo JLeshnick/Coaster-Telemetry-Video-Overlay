@@ -5,9 +5,9 @@ export function PresetBar() {
 
   return (
     <div>
-      <label className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+      <p className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
         HUD Layout Presets
-      </label>
+      </p>
       <div className="grid grid-cols-4 gap-1.5">
         {(['minimal', 'full', 'racing', 'clear'] as const).map((p) => (
           <button

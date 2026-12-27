@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { X, Save, FolderOpen, Trash2, AlertCircle, Loader2, Search, FileText, Calendar, HardDrive } from 'lucide-react';
+import { X, Save, FolderOpen, Trash2, AlertCircle, Loader2, Search, FileText, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { saveProject, loadProjects, deleteProject } from '@/lib/db';
 import { CURRENT_SCHEMA_VERSION, CURRENT_PIPELINE_VERSION } from '@/lib/project-schema';
@@ -17,41 +17,25 @@ interface Props {
   mode: 'save' | 'load';
 }
 
-interface AppSettings {
-  projectsDir: string;
-  defaultOpenDir: string;
-  defaultExportDir: string;
-}
-
 export function ProjectModal({ isOpen, onClose, mode }: Props) {
   const [projects, setProjects] = useState<any[]>([]);
   const [saveName, setSaveName] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [loadErrorMsg, setLoadErrorMsg] = useState<string | null>(null);
   const [deleteConfirmProject, setDeleteConfirmProject] = useState<any | null>(null);
-  const [settings, setSettings] = useState<AppSettings | null>(null);
   const [loading, setLoading] = useState(false);
-
-  const electronAPI = (window as any).electronAPI;
 
   const loadProjectsList = useCallback(async () => {
     setLoading(true);
     try {
-      if (electronAPI) {
-        const activeSettings = await electronAPI.getSettings();
-        setSettings(activeSettings);
-        const list = await electronAPI.listProjects();
-        setProjects(list || []);
-      } else {
-        const list = await loadProjects();
-        setProjects(list);
-      }
+      const list = await loadProjects();
+      setProjects(list);
     } catch (e) {
       console.error('Failed to load projects list:', e);
     } finally {
       setLoading(false);
     }
-  }, [electronAPI]);
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -61,26 +45,6 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       setDeleteConfirmProject(null);
     }
   }, [isOpen, loadProjectsList]);
-
-  const handleChangeProjectsDir = async () => {
-    if (!electronAPI || !settings) return;
-    try {
-      const selected = await electronAPI.selectDirectory('Select Projects Saving Directory');
-      if (selected) {
-        const updated = { ...settings, projectsDir: selected };
-        const saved = await electronAPI.setSettings(updated);
-        setSettings(saved);
-        // Reload projects list from new dir
-        setLoading(true);
-        const list = await electronAPI.listProjects();
-        setProjects(list || []);
-      }
-    } catch (err) {
-      console.error('Failed to change projects directory:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleSave = async () => {
     if (!saveName.trim()) return;
@@ -126,15 +90,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
       dataDirHandle: pStore.dataDirHandle
     };
 
-    if (electronAPI && electronAPI.saveProjectFile) {
-      const result = await electronAPI.saveProjectFile(saveName.trim(), projectData, null, true);
-      if (result.success && result.filePath) {
-        pStore.setProjectFilePath(result.filePath);
-        pStore.setProjectName(result.name);
-      }
-    } else {
-      await saveProject(projectData as any);
-    }
+    await saveProject(projectData as any);
     
     pStore.setProjectId(id);
     pStore.setProjectName(saveName.trim());
@@ -144,7 +100,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
   };
 
   const handleLoad = async (p: any) => {
-    const result = await rehydrateProject(p, { electronAPI, filePath: p.filePath });
+    const result = await rehydrateProject(p, { alreadyResolved: true, filePath: p.filePath });
     if (!result.ok && result.error) {
       setLoadErrorMsg(result.error);
     }
@@ -159,11 +115,7 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
 
   const triggerDelete = async () => {
     if (deleteConfirmProject) {
-      if (electronAPI && deleteConfirmProject.filePath) {
-        await electronAPI.deleteProjectFile(deleteConfirmProject.filePath);
-      } else {
-        await deleteProject(deleteConfirmProject.id);
-      }
+      await deleteProject(deleteConfirmProject.id);
       loadProjectsList();
       setDeleteConfirmProject(null);
     }
@@ -210,7 +162,6 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
               value={saveName}
               onChange={(e) => setSaveName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSave()}
-              autoFocus
             />
             <Button onClick={handleSave} disabled={!saveName.trim()} className="bg-purple-600 hover:bg-purple-500 text-white font-bold px-5 cursor-pointer">
               Save
@@ -220,28 +171,6 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
 
         {/* Directory Bar & Search Controls */}
         <div className="flex flex-col gap-2 shrink-0">
-          {mode === 'load' && settings && (
-            <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
-              <div className="min-w-0 flex-1 text-left flex items-center gap-2">
-                <HardDrive className="w-3.5 h-3.5 text-white/40 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <span className="text-[9px] text-white/40 uppercase tracking-wider block font-bold leading-none mb-0.5">Projects Directory</span>
-                  <span className="text-xxs text-white/70 font-mono block truncate" title={settings.projectsDir}>
-                    {settings.projectsDir}
-                  </span>
-                </div>
-              </div>
-              <Button 
-                size="xs" 
-                variant="outline" 
-                className="h-6 text-[10px] border-white/15 hover:bg-white/10 text-white shrink-0 cursor-pointer"
-                onClick={handleChangeProjectsDir}
-              >
-                Change
-              </Button>
-            </div>
-          )}
-
           <div className="relative flex items-center">
             <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 pointer-events-none" />
             <input 
@@ -283,8 +212,16 @@ export function ProjectModal({ isOpen, onClose, mode }: Props) {
               filteredProjects.map(p => (
                 <div 
                   key={p.id} 
+                  role="button"
+                  tabIndex={0}
                   className="group flex items-center justify-between p-3 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent hover:border-white/10 transition-all cursor-pointer"
                   onClick={() => mode === 'load' ? handleLoad(p) : setSaveName(p.name)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      if (mode === 'load') handleLoad(p); else setSaveName(p.name);
+                    }
+                  }}
                 >
                   <div className="min-w-0 flex-1 text-left flex items-start gap-2.5">
                     <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400 mt-0.5 shrink-0 group-hover:bg-blue-500/20 transition-colors">

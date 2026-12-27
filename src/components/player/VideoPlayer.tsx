@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useHUDStore } from '@/stores/useHUDStore';
@@ -18,20 +18,31 @@ interface Props {
 
 export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hudMode = 'design' }: Props) {
   const videoUrl = useProjectStore((s) => s.videoUrl);
-  const { setCurrentTime, setDuration, setPlaying, setVideoAspectRatio } = usePlaybackStore();
+  const setCurrentTime = usePlaybackStore((s) => s.setCurrentTime);
+  const setDuration = usePlaybackStore((s) => s.setDuration);
+  const setPlaying = usePlaybackStore((s) => s.setPlaying);
+  const setVideoAspectRatio = usePlaybackStore((s) => s.setVideoAspectRatio);
   const videoAspectRatio = usePlaybackStore((s) => s.videoAspectRatio);
-  const { canvasWidth, canvasHeight, canvasBgColor, allowOutsideBounds, marginFillMode, splitScreen } = useHUDStore();
+  const canvasWidth = useHUDStore((s) => s.canvasWidth);
+  const canvasHeight = useHUDStore((s) => s.canvasHeight);
+  const canvasBgColor = useHUDStore((s) => s.canvasBgColor);
+  const allowOutsideBounds = useHUDStore((s) => s.allowOutsideBounds);
+  const marginFillMode = useHUDStore((s) => s.marginFillMode);
+  const splitScreen = useHUDStore((s) => s.splitScreen);
   const previewRenderer = useUIStore((s) => s.previewRenderer);
+  const bgVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const forceCanvasLayout = allowOutsideBounds || splitScreen !== 'none';
 
   useEffect(() => {
     const mainVideo = videoRef.current;
-    const bgVideo = document.getElementById('preview-bg-video') as HTMLVideoElement | null;
+    const bgVideo = bgVideoRef.current;
     if (!mainVideo || !bgVideo) return;
 
     const syncTime = () => {
-      bgVideo.currentTime = mainVideo.currentTime;
+      if (Math.abs(bgVideo.currentTime - mainVideo.currentTime) > 0.15) {
+        bgVideo.currentTime = mainVideo.currentTime;
+      }
     };
     const onPlay = () => {
       bgVideo.play().catch(() => {});
@@ -139,12 +150,14 @@ export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hud
       >
         {forceCanvasLayout && marginFillMode === 'blur' && (
           <video
-            id="preview-bg-video"
+            ref={bgVideoRef}
             src={videoUrl}
             className="absolute inset-0 w-full h-full object-cover blur-2xl saturate-[130%] opacity-40 pointer-events-none"
             muted
             playsInline
-          />
+          >
+            <track kind="captions" />
+          </video>
         )}
         <video
           ref={videoRef}
@@ -153,7 +166,9 @@ export function VideoPlayer({ videoRef, showHUD = true, interactive = false, hud
           style={videoStyle}
           preload="metadata"
           playsInline
-        />
+        >
+          <track kind="captions" />
+        </video>
 
         {/* Design/export: full HUD via the selected renderer. */}
         {showHUD && hudMode !== 'sync' && (previewRenderer === 'canvas'

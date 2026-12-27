@@ -2,7 +2,7 @@
 
 Phased plan from the full app evaluation (July 2026). Each phase is independently
 shippable. Check items off as they land. Full rationale lives in each phase's
-intro; see `.claude/context/` for how the app works.
+intro; see `docs/context/` for how the app works.
 
 **Status legend:** `[x]` done · `[ ]` todo
 

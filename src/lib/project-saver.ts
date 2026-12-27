@@ -6,7 +6,7 @@ import { TIMELINE_HZ } from './constants';
 
 export async function saveActiveProject(): Promise<boolean> {
   const pStore = useProjectStore.getState();
-  const { projectName, projectId, projectFilePath } = pStore;
+  const { projectName, projectId } = pStore;
   if (!projectName) return false;
 
   const hudState = localStorage.getItem('hud-storage') || '{}';
@@ -30,27 +30,15 @@ export async function saveActiveProject(): Promise<boolean> {
     trackPoints: telemetryStore.trackPoints,
     duration: telemetryStore.duration || 0,
     sensorCoverage: telemetryStore.sensorCoverage || {},
+    fusionStats: telemetryStore.fusionStats ?? undefined,
+    smoothedTimeline: telemetryStore.smoothedTimeline,
+    trackSmoothed: true,
   } : null;
 
   const saveTime = Date.now();
   const id = projectId || generateId();
 
-  // Probe video metadata if we have a video path and no metadata yet
-  let videoMetadata = pStore.videoMetadata;
-  if (!videoMetadata && pStore.videoFilePath) {
-    const electronAPI = (window as any).electronAPI;
-    if (electronAPI?.probeVideo) {
-      try {
-        const probeResult = await electronAPI.probeVideo(pStore.videoFilePath);
-        if (probeResult.success) {
-          videoMetadata = probeResult.metadata;
-          pStore.setVideoMetadata(videoMetadata);
-        }
-      } catch (e) {
-        console.error('Failed to probe video metadata during auto-save', e);
-      }
-    }
-  }
+  const videoMetadata = pStore.videoMetadata;
 
   const projectData: ProjectDTO = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -69,29 +57,15 @@ export async function saveActiveProject(): Promise<boolean> {
   };
 
   try {
-    const electronAPI = (window as any).electronAPI;
-    if (electronAPI && electronAPI.saveProjectFile) {
-      const result = await electronAPI.saveProjectFile(projectName, projectData, projectFilePath);
-      if (result.success) {
-        if (!projectId) pStore.setProjectId(id);
-        pStore.setLastSaved(saveTime);
-        if (result.filePath) {
-          pStore.setProjectFilePath(result.filePath);
-          pStore.setProjectName(result.name);
-        }
-        return true;
-      }
-    } else {
-      const { saveProject } = await import('./db');
-      await saveProject({
-        ...projectData,
-        videoHandle: pStore.videoHandle,
-        dataDirHandle: pStore.dataDirHandle,
-      });
-      if (!projectId) pStore.setProjectId(id);
-      pStore.setLastSaved(saveTime);
-      return true;
-    }
+    const { saveProject } = await import('./db');
+    await saveProject({
+      ...projectData,
+      videoHandle: pStore.videoHandle,
+      dataDirHandle: pStore.dataDirHandle,
+    });
+    if (!projectId) pStore.setProjectId(id);
+    pStore.setLastSaved(saveTime);
+    return true;
   } catch (err) {
     console.error('Project save failed', err);
   }

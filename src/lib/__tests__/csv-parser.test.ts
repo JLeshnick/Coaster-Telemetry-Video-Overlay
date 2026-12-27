@@ -63,6 +63,20 @@ describe('csv-parser', () => {
     expect(validateSensorCSV('location', locParsed).valid).toBe(true);
   });
 
+  it('matches normalized jerk headers after stripping punctuation', async () => {
+    const csvContent = 'seconds_elapsed,Jerk (m/s^3)\n0.0,1.5\n0.1,1.7';
+    const result = await parseCSV(new File([csvContent], 'jerk.csv', { type: 'text/csv' }));
+    expect(result.headers).toContain('jerk');
+    expect(result.rows[0].jerk).toBe(1.5);
+  });
+
+  it('preserves foot and mph units from original headers', async () => {
+    const height = await parseCSV(new File(['seconds_elapsed,Height (ft)\n0,10\n1,20'], 'Height_processed_data.csv'));
+    expect(height.detectedUnits.relative_altitude).toBe('ft');
+    const speed = await parseCSV(new File(['seconds_elapsed,Speed (mph)\n0,30\n1,40'], 'Speed_processed_data.csv'));
+    expect(speed.detectedUnits.speed).toBe('mph');
+  });
+
   it('should deduplicate rows within 1ms tolerance', async () => {
     const csvContent = 'LoggingTime,X\n1.0,0.1\n1.0005,0.2\n1.002,0.3';
     const file = new File([csvContent], 'test.csv', { type: 'text/csv' });

@@ -57,4 +57,27 @@ describe('sensor-fusion', () => {
       expect(isNaN(mid.posZ)).toBe(false);
     }
   });
+
+  it('emits a fused sample for every accelerometer row even when a GPS fix is skipped', () => {
+    const accelRows = Array.from({ length: 40 }, (_, i) => ({
+      seconds_elapsed: i * 0.05,
+      x: 0, y: 0.2, z: 9.81,
+    }));
+    const orientRows = Array.from({ length: 40 }, (_, i) => ({
+      seconds_elapsed: i * 0.05,
+      qw: 1, qx: 0, qy: 0, qz: 0,
+    }));
+    const locationRows = [
+      { seconds_elapsed: 0.0, latitude: 40, longitude: -74, altitude: 10, speed: 12, bearing: 90, h_accuracy: 5 },
+      { seconds_elapsed: 0.5, latitude: 40.0001, longitude: -74, altitude: 8, speed: 6, bearing: 90, h_accuracy: 5 },
+      { seconds_elapsed: 1.0, latitude: 40.0002, longitude: -74, altitude: 4, speed: 14, bearing: 90, h_accuracy: 5 },
+    ];
+    const baroRows = Array.from({ length: 20 }, (_, i) => ({
+      seconds_elapsed: i * 0.1,
+      relative_altitude: 20 - i,
+    }));
+    const result = fuseSensors({ accelRows, orientRows, locationRows, baroRows });
+    expect(result).not.toBeNull();
+    expect(result!.length).toBe(accelRows.length);
+  });
 });

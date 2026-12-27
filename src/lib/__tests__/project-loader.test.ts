@@ -38,6 +38,38 @@ describe('project-loader rehydrate isolation & transactional staging', () => {
     expect(useTelemetryStore.getState().duration).toBe(85);
   });
 
+  it('does not re-spline cached track points on reload', async () => {
+    const trackPoints = Array.from({ length: 8 }, (_, i) => ({
+      x: i, y: i, z: 0, t: i, speed: 10, gForce: 1,
+    }));
+    const payload = {
+      schemaVersion: 1,
+      pipelineVersion: '2.2',
+      timelineHz: 60,
+      id: 'ride-roundtrip',
+      name: 'Round Trip',
+      updatedAt: 1700000000000,
+      hudState: '{}',
+      playbackState: '{}',
+      telemetryData: {
+        timeline: [{ t: 0, speed: 10, gForce: 1, altitude: 0, heartRate: null, roll: -12, pitch: null, yaw: null, leanAngle: null, dbfs: null, angularVelocity: null, heading: null, trackX: null, trackY: null, trackZ: null, lateralG: null, longitudinalG: null, verticalG: null }],
+        chartData: [],
+        trackPoints,
+        duration: 8,
+        sensorCoverage: {},
+        trackSmoothed: true,
+      },
+    };
+
+    const first = await rehydrateProject(payload, { alreadyResolved: true });
+    expect(first.ok).toBe(true);
+    expect(useTelemetryStore.getState().trackPoints).toHaveLength(8);
+
+    const second = await rehydrateProject(payload, { alreadyResolved: true });
+    expect(second.ok).toBe(true);
+    expect(useTelemetryStore.getState().trackPoints).toHaveLength(8);
+  });
+
   it('cleans up and resets session when payload is invalid', async () => {
     // Set up prior dirty store state
     useProjectStore.getState().setProjectName('Old Project');

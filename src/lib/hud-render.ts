@@ -54,6 +54,42 @@ function withAlpha(color: string | undefined, fallback: string, alpha: number): 
   return fallback;
 }
 
+let glassBlurCanvas: HTMLCanvasElement | null = null;
+let glassBaseTransform: DOMMatrix | null = null;
+let glassFrameW = 0;
+let glassFrameH = 0;
+
+/** Pre-blur the video/canvas background once per HUD frame. */
+function prepareGlassBackground(
+  ctx: CanvasRenderingContext2D,
+  backgroundSource: HTMLVideoElement | HTMLCanvasElement | undefined,
+  canvasW: number,
+  canvasH: number,
+) {
+  glassBaseTransform = ctx.getTransform();
+  glassFrameW = canvasW;
+  glassFrameH = canvasH;
+  if (!backgroundSource) {
+    glassBlurCanvas = null;
+    return;
+  }
+  const scale = 0.25;
+  const w = Math.max(1, Math.round(canvasW * scale));
+  const h = Math.max(1, Math.round(canvasH * scale));
+  if (!glassBlurCanvas) glassBlurCanvas = document.createElement('canvas');
+  if (glassBlurCanvas.width !== w || glassBlurCanvas.height !== h) {
+    glassBlurCanvas.width = w;
+    glassBlurCanvas.height = h;
+  }
+  const bctx = glassBlurCanvas.getContext('2d');
+  if (!bctx) return;
+  bctx.setTransform(1, 0, 0, 1, 0, 0);
+  bctx.clearRect(0, 0, w, h);
+  bctx.filter = 'blur(4px) saturate(180%)';
+  bctx.drawImage(backgroundSource, 0, 0, w, h);
+  bctx.filter = 'none';
+}
+
 function drawCard(
   ctx: CanvasRenderingContext2D,
   x: number, y: number, w: number, h: number,
@@ -69,14 +105,18 @@ function drawCard(
 
   ctx.save();
 
-  // Glassmorphism blur & saturation
-  if (backgroundSource && canvasW && canvasH) {
+  // Glassmorphism: draw the pre-blurred full-frame background in canvas space
+  // so widget-local transforms cannot shift the sampled video region.
+  if ((glassBlurCanvas || backgroundSource) && (canvasW || glassFrameW) && (canvasH || glassFrameH)) {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, radius);
     ctx.clip();
-    ctx.filter = 'blur(16px) saturate(180%)';
-    ctx.drawImage(backgroundSource, 0, 0, canvasW, canvasH);
+    const current = ctx.getTransform();
+    if (glassBaseTransform) ctx.setTransform(glassBaseTransform);
+    const src = glassBlurCanvas ?? backgroundSource!;
+    ctx.drawImage(src, 0, 0, canvasW ?? glassFrameW, canvasH ?? glassFrameH);
+    ctx.setTransform(current);
     ctx.restore();
   }
 
@@ -758,28 +798,38 @@ function drawPlotOverlay(
 
 // ─── TrackMapOverlay ─────────────────────────────────────────────────────────
 
-function drawTrackMapOverlay(
-  ctx: CanvasRenderingContext2D,
-  trackPoints: TrackPoint[],
-  telemetryTime: number,
-  MX: number, MY: number, MS: number,
-  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
-  canvasW?: number,
-  canvasH?: number,
-  fontColor?: string,
-  bgColor?: string,
-  opacity?: number
-) {
-  if (trackPoints.length === 0) return;
+interface TrackMapCache {
+  key: string;
+  canvas: HTMLCanvasElement;
+  gXY: (x: number, y: number) => { cx: number; cy: number };
+}
 
-  drawCard(ctx, MX, MY, MS, MS, 12, 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
+let trackMapCache: TrackMapCache | null = null;
 
-  const captionColor = withAlpha(fontColor, 'rgba(255,255,255,0.7)', 0.8);
+function findClosestTrackIndex(trackPoints: TrackPoint[], telemetryTime: number): number {
+  if (!trackPoints.length) return 0;
+  let lo = 0;
+  let hi = trackPoints.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (trackPoints[mid].t < telemetryTime) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo > 0 && Math.abs(trackPoints[lo - 1].t - telemetryTime) < Math.abs(trackPoints[lo].t - telemetryTime)) {
+    return lo - 1;
+  }
+  return lo;
+}
+
+function getTrackMapCache(trackPoints: TrackPoint[], MX: number, MY: number, MS: number): TrackMapCache {
+  const first = trackPoints[0];
+  const last = trackPoints[trackPoints.length - 1];
+  const key = `${trackPoints.length}:${first?.t}:${last?.t}:${first?.x}:${last?.x}:${MS}:${MX}:${MY}`;
+  if (trackMapCache && trackMapCache.key === key) return trackMapCache;
 
   let minX = Infinity, maxX = -Infinity;
   let minY = Infinity, maxY = -Infinity;
   let maxSpeed = 0;
-
   for (const p of trackPoints) {
     if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
     if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
@@ -808,23 +858,51 @@ function drawTrackMapOverlay(
     return `rgb(${~~(74+(249-74)*t)},${~~(222+(115-222)*t)},${~~(128+(22-128)*t)})`;
   };
 
-  ctx.save();
-  ctx.lineWidth   = 3.5;
-  ctx.lineCap     = 'round';
-  ctx.lineJoin    = 'round';
-
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(MS));
+  canvas.height = Math.max(1, Math.round(MS));
+  const cctx = canvas.getContext('2d')!;
+  cctx.lineWidth = 3.5;
+  cctx.lineCap = 'round';
+  cctx.lineJoin = 'round';
   for (let i = 0; i < trackPoints.length - 1; i++) {
     const c1 = gXY(trackPoints[i].x, trackPoints[i].y);
-    const c2 = gXY(trackPoints[i+1].x, trackPoints[i+1].y);
-    ctx.strokeStyle = speedColor(trackPoints[i].speed ?? 0);
-    ctx.beginPath(); ctx.moveTo(c1.cx, c1.cy); ctx.lineTo(c2.cx, c2.cy); ctx.stroke();
+    const c2 = gXY(trackPoints[i + 1].x, trackPoints[i + 1].y);
+    cctx.strokeStyle = speedColor(trackPoints[i].speed ?? 0);
+    cctx.beginPath();
+    cctx.moveTo(c1.cx - MX, c1.cy - MY);
+    cctx.lineTo(c2.cx - MX, c2.cy - MY);
+    cctx.stroke();
   }
 
-  let closestIdx = 0, minDiff = Infinity;
-  for (let i = 0; i < trackPoints.length; i++) {
-    const d = Math.abs(trackPoints[i].t - telemetryTime);
-    if (d < minDiff) { minDiff = d; closestIdx = i; }
-  }
+  trackMapCache = { key, canvas, gXY };
+  return trackMapCache;
+}
+
+function drawTrackMapOverlay(
+  ctx: CanvasRenderingContext2D,
+  trackPoints: TrackPoint[],
+  telemetryTime: number,
+  MX: number, MY: number, MS: number,
+  backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
+  canvasW?: number,
+  canvasH?: number,
+  fontColor?: string,
+  bgColor?: string,
+  opacity?: number
+) {
+  if (trackPoints.length === 0) return;
+
+  drawCard(ctx, MX, MY, MS, MS, 12, 'transparent', backgroundSource, canvasW, canvasH, bgColor, opacity);
+
+  const captionColor = withAlpha(fontColor, 'rgba(255,255,255,0.7)', 0.8);
+  const cache = getTrackMapCache(trackPoints, MX, MY, MS);
+
+  ctx.save();
+  ctx.drawImage(cache.canvas, MX, MY, MS, MS);
+
+  const closestIdx = findClosestTrackIndex(trackPoints, telemetryTime);
+  const gXY = cache.gXY;
   const curr = trackPoints[closestIdx];
   if (curr) {
     const cc = gXY(curr.x, curr.y);
@@ -1343,6 +1421,8 @@ export function drawHUD(
   backgroundSource?: HTMLVideoElement | HTMLCanvasElement,
 ) {
   if (!frame) return;
+
+  prepareGlassBackground(ctx, backgroundSource, canvasW, canvasH);
 
   const editorCanvasW = useHUDStore.getState().canvasWidth || 1920;
   const editorCanvasH = useHUDStore.getState().canvasHeight || 1080;

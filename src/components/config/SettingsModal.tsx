@@ -31,38 +31,24 @@ export function SettingsModal({ isOpen, onClose }: Props) {
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateResult, setUpdateResult] = useState<string | null>(null);
 
-  const electronAPI = (window as any).electronAPI;
-
   const loadAllProjects = useCallback(async () => {
     setLoadingProjects(true);
-    if (electronAPI?.listProjects) {
-      try {
-        const projectList = await electronAPI.listProjects();
-        setProjects(projectList || []);
-      } catch (err) {
-        console.error('Failed to load electron projects:', err);
-      } finally {
-        setLoadingProjects(false);
-      }
-    } else {
-      // Pure Web Mode: Read from IndexedDB
-      try {
-        const dbProjects: ProjectData[] = await loadIndexedDBProjects();
-        setProjects(
-          dbProjects.map((p) => ({
-            id: p.id,
-            name: p.name,
-            filePath: `browser://${p.id}`,
-            updatedAt: p.updatedAt,
-          }))
-        );
-      } catch (err) {
-        console.warn('Failed to read browser projects:', err);
-      } finally {
-        setLoadingProjects(false);
-      }
+    try {
+      const dbProjects: ProjectData[] = await loadIndexedDBProjects();
+      setProjects(
+        dbProjects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          filePath: `browser://${p.id}`,
+          updatedAt: p.updatedAt,
+        }))
+      );
+    } catch (err) {
+      console.warn('Failed to read browser projects:', err);
+    } finally {
+      setLoadingProjects(false);
     }
-  }, [electronAPI]);
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -71,24 +57,9 @@ export function SettingsModal({ isOpen, onClose }: Props) {
   }, [isOpen, loadAllProjects]);
 
   const handleCheckForUpdates = async () => {
-    if (electronAPI?.checkForUpdates) {
-      setUpdateChecking(true);
-      setUpdateResult(null);
-      try {
-        const res = await electronAPI.checkForUpdates();
-        if (res.success) {
-          setUpdateResult(res.updateInfo ? `New version available: ${res.updateInfo.version}` : 'Up to date');
-        } else {
-          setUpdateResult('Failed to check for updates');
-        }
-      } catch {
-        setUpdateResult('Update check failed');
-      } finally {
-        setUpdateChecking(false);
-      }
-    } else {
-      setUpdateResult('Running latest web version on GitHub Pages');
-    }
+    setUpdateChecking(true);
+    setUpdateResult('Running latest web version on GitHub Pages');
+    setUpdateChecking(false);
   };
 
   const handleResetLocalStorage = () => {

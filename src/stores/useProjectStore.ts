@@ -96,6 +96,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   setVideoHandle: (handle: any) => set({ videoHandle: handle }),
   setVideoFilePath: (path: string) => {
+    const prev = get().videoUrl;
+    if (prev && prev.startsWith('blob:')) {
+      try { URL.revokeObjectURL(prev); } catch {
+        // Ignored
+      }
+    }
     const cleanPath = path.replace(/\\/g, '/');
     const url = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
     set({ videoFilePath: path, videoUrl: url });

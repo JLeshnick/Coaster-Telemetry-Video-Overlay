@@ -5,9 +5,18 @@ import { Activity, HardDrive, Cpu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function DiagnosticsTab() {
-  const { timeline, duration, sensorCoverage, isReady } = useTelemetryStore();
-  const { syncOffset, syncPoint } = usePlaybackStore();
-  const { projectName, projectId } = useProjectStore();
+  const timeline = useTelemetryStore((s) => s.timeline);
+  const duration = useTelemetryStore((s) => s.duration);
+  const sensorCoverage = useTelemetryStore((s) => s.sensorCoverage);
+  const isReady = useTelemetryStore((s) => s.isReady);
+  const fusionStats = useTelemetryStore((s) => s.fusionStats);
+  const syncOffset = usePlaybackStore((s) => s.syncOffset);
+  const syncPoint = usePlaybackStore((s) => s.syncPoint);
+  const projectName = useProjectStore((s) => s.projectName);
+  const projectId = useProjectStore((s) => s.projectId);
+
+  const formatCorr = (value: number | undefined) =>
+    value === undefined ? '—' : `r = ${(value >= 0 ? '+' : '') + value.toFixed(3)}`;
 
   const rowCount = timeline.length;
   const hz = duration > 0 ? (rowCount / duration).toFixed(1) : '0.0';
@@ -77,9 +86,7 @@ export function DiagnosticsTab() {
               <div className="bg-[var(--t-bg-alt)] border border-[var(--t-border)] rounded-lg p-3 space-y-1">
                 <span className="text-[10px] text-[var(--t-text-muted)] block font-medium">G-Force Correlation</span>
                 <span className="text-sm font-bold font-mono text-emerald-400">
-                  {useTelemetryStore.getState().fusionStats
-                    ? `r = ${(useTelemetryStore.getState().fusionStats!.gForceCorrelation >= 0 ? '+' : '') + useTelemetryStore.getState().fusionStats!.gForceCorrelation.toFixed(3)}`
-                    : 'r = +0.985'}
+                  {formatCorr(fusionStats?.gForceCorrelation)}
                 </span>
                 <span className="text-[9px] text-[var(--t-text-muted)]/60 block">Low-pass filtered ~1.2Hz</span>
               </div>
@@ -87,9 +94,7 @@ export function DiagnosticsTab() {
               <div className="bg-[var(--t-bg-alt)] border border-[var(--t-border)] rounded-lg p-3 space-y-1">
                 <span className="text-[10px] text-[var(--t-text-muted)] block font-medium">Bank Angle Alignment</span>
                 <span className="text-sm font-bold font-mono text-cyan-400">
-                  {useTelemetryStore.getState().fusionStats
-                    ? `r = ${(useTelemetryStore.getState().fusionStats!.bankAngleAlignment >= 0 ? '+' : '') + useTelemetryStore.getState().fusionStats!.bankAngleAlignment.toFixed(3)}`
-                    : 'r = +0.962'}
+                  {formatCorr(fusionStats?.bankAngleAlignment)}
                 </span>
                 <span className="text-[9px] text-[var(--t-text-muted)]/60 block">Station quaternion rel.</span>
               </div>
@@ -97,32 +102,30 @@ export function DiagnosticsTab() {
               <div className="bg-[var(--t-bg-alt)] border border-[var(--t-border)] rounded-lg p-3 space-y-1">
                 <span className="text-[10px] text-[var(--t-text-muted)] block font-medium">Altitude Consistency</span>
                 <span className="text-sm font-bold font-mono text-purple-400">
-                  {useTelemetryStore.getState().fusionStats
-                    ? `r = ${(useTelemetryStore.getState().fusionStats!.altitudeConsistency >= 0 ? '+' : '') + useTelemetryStore.getState().fusionStats!.altitudeConsistency.toFixed(3)}`
-                    : 'r = +0.935'}
+                  {formatCorr(fusionStats?.altitudeConsistency)}
                 </span>
                 <span className="text-[9px] text-[var(--t-text-muted)]/60 block">Barometer + GPS anchor</span>
               </div>
             </div>
 
             {/* Dynamic physics extremes */}
-            {useTelemetryStore.getState().fusionStats && (
+            {fusionStats && (
               <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--t-border)] text-center text-xxs">
                 <div className="p-1.5 rounded bg-[var(--t-bg-alt)]/50">
                   <span className="text-white/40 block">Peak Gs</span>
-                  <span className="font-mono font-bold text-white/80">{useTelemetryStore.getState().fusionStats!.peakGForce.toFixed(2)} G</span>
+                  <span className="font-mono font-bold text-white/80">{fusionStats.peakGForce.toFixed(2)} G</span>
                 </div>
                 <div className="p-1.5 rounded bg-[var(--t-bg-alt)]/50">
                   <span className="text-white/40 block">Min Gs</span>
-                  <span className="font-mono font-bold text-white/80">{useTelemetryStore.getState().fusionStats!.minGForce.toFixed(2)} G</span>
+                  <span className="font-mono font-bold text-white/80">{fusionStats.minGForce.toFixed(2)} G</span>
                 </div>
                 <div className="p-1.5 rounded bg-[var(--t-bg-alt)]/50">
                   <span className="text-white/40 block">Top Speed</span>
-                  <span className="font-mono font-bold text-white/80">{useTelemetryStore.getState().fusionStats!.maxSpeedMph.toFixed(1)} mph</span>
+                  <span className="font-mono font-bold text-white/80">{fusionStats.maxSpeedMph.toFixed(1)} mph</span>
                 </div>
                 <div className="p-1.5 rounded bg-[var(--t-bg-alt)]/50">
                   <span className="text-white/40 block">Peak Height</span>
-                  <span className="font-mono font-bold text-white/80">{useTelemetryStore.getState().fusionStats!.peakAltitudeFt.toFixed(1)} ft</span>
+                  <span className="font-mono font-bold text-white/80">{fusionStats.peakAltitudeFt.toFixed(1)} ft</span>
                 </div>
               </div>
             )}

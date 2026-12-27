@@ -104,23 +104,28 @@ function formatResult(metric: string, stats: { corr: number; rmse: number; mae: 
 }
 
 export function runBenchmark() {
-  const defaultDatasets: DatasetPair[] = [
+  const dataRoot = process.env.COASTER_LOGGER_DATA_DIR || process.argv[2];
+  const defaultDatasets: DatasetPair[] = dataRoot ? [
     {
       name: 'Banshee (Kings Island - B&M Invert)',
-      rawDir: '/Users/jleshnick/Downloads/2026-08-15_13-08-55_Banshee_RAW',
-      procDir: '/Users/jleshnick/Downloads/Coaster Logger Processed Data',
+      rawDir: path.join(dataRoot, '2026-08-15_13-08-55_Banshee_RAW'),
+      procDir: path.join(dataRoot, 'Coaster Logger Processed Data'),
     },
     {
       name: 'The Voyage (Holiday World - Wooden Coaster)',
-      rawDir: '/Users/jleshnick/Downloads/NewCoastersToAnalyze/2026-06-20_22-13-13_The_Voyage_RAW',
-      procDir: '/Users/jleshnick/Downloads/NewCoastersToAnalyze/2026-06-20_22-13-13_The_Voyage_PROCESSED',
+      rawDir: path.join(dataRoot, 'NewCoastersToAnalyze/2026-06-20_22-13-13_The_Voyage_RAW'),
+      procDir: path.join(dataRoot, 'NewCoastersToAnalyze/2026-06-20_22-13-13_The_Voyage_PROCESSED'),
     },
     {
       name: 'ArieForce One (Fun Spot Atlanta - RMC Hybrid)',
-      rawDir: '/Users/jleshnick/Downloads/NewCoastersToAnalyze/2026-08-02_13-03-34_ArieForce_One_RAW',
-      procDir: '/Users/jleshnick/Downloads/NewCoastersToAnalyze/2026-08-02_13-03-34_ArieForce_One_PROCESSED',
+      rawDir: path.join(dataRoot, 'NewCoastersToAnalyze/2026-08-02_13-03-34_ArieForce_One_RAW'),
+      procDir: path.join(dataRoot, 'NewCoastersToAnalyze/2026-08-02_13-03-34_ArieForce_One_PROCESSED'),
     },
-  ];
+  ] : [];
+
+  if (!dataRoot) {
+    console.log('Set COASTER_LOGGER_DATA_DIR or pass a dataset root directory to run ride benchmarks.');
+  }
 
   console.log('\n\x1b[1;36m=================================================================================\x1b[0m');
   console.log('\x1b[1;36m  COASTER LOGGER BENCHMARK & SENSOR FUSION VERIFICATION REPORT                   \x1b[0m');

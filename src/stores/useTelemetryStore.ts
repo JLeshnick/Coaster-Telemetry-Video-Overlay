@@ -3,6 +3,8 @@ import type { ChartPoint, ProcessedTelemetry, TelemetryFrame, TrackPoint, Fusion
 import type { SensorType } from '@/lib/types';
 import { TIMELINE_HZ } from '@/lib/constants';
 import { useUIStore } from '@/stores/useUIStore';
+import { generateSmoothedTimeline } from '@/lib/timeline-smooth';
+import { wrapHeading } from '@/lib/interpolation';
 
 interface TelemetryState {
   timeline: TelemetryFrame[];
@@ -25,79 +27,17 @@ function interpolateValue(v1: number | null | undefined, v2: number | null | und
   return v1 + (v2 - v1) * factor;
 }
 
-function interpolateAngle(a1: number | null | undefined, a2: number | null | undefined, factor: number): number | null {
+function interpolateAngle(
+  a1: number | null | undefined,
+  a2: number | null | undefined,
+  factor: number,
+  wrap: 'heading' | 'signed' = 'signed',
+): number | null {
   if (a1 === null || a1 === undefined || a2 === null || a2 === undefined) return (a1 ?? a2) ?? null;
   let diff = a2 - a1;
-  // Normalize angular difference to [-180, 180] to find shortest path
   diff = ((diff + 180) % 360 + 360) % 360 - 180;
-  return a1 + diff * factor;
-}
-
-function generateSmoothedTimeline(timeline: TelemetryFrame[]): TelemetryFrame[] {
-  if (!timeline.length) return [];
-  const N = timeline.length;
-  const windowSize = 21; // 0.35s window at 60Hz
-  const halfWin = Math.floor(windowSize / 2);
-  const smoothed: TelemetryFrame[] = new Array(N);
-
-  const angleKeys = new Set(['roll', 'pitch', 'yaw', 'leanAngle', 'heading', 'bankAngle']);
-  const scalarKeys = new Set([
-    'speed', 'gForce', 'altitude', 'heartRate', 'dbfs', 
-    'angularVelocity', 'lateralG', 'longitudinalG', 'verticalG',
-    'jerk', 'kineticEnergy', 'potentialEnergy'
-  ]);
-
-  for (let i = 0; i < N; i++) {
-    const frame = timeline[i];
-    const start = Math.max(0, i - halfWin);
-    const end = Math.min(N - 1, i + halfWin);
-
-    const nextFrame = { ...frame };
-
-    // Smooth scalars
-    for (const key of scalarKeys) {
-      let sum = 0;
-      let validCount = 0;
-      for (let j = start; j <= end; j++) {
-        const val = timeline[j][key as keyof TelemetryFrame];
-        if (val !== null && typeof val === 'number' && !isNaN(val)) {
-          sum += val;
-          validCount++;
-        }
-      }
-      if (validCount > 0) {
-        nextFrame[key as keyof TelemetryFrame] = sum / validCount;
-      }
-    }
-
-    // Smooth angles using unit circle coordinates (prevents coordinate wrap glitches)
-    for (const key of angleKeys) {
-      let sumCos = 0;
-      let sumSin = 0;
-      let validCount = 0;
-      for (let j = start; j <= end; j++) {
-        const val = timeline[j][key as keyof TelemetryFrame];
-        if (val !== null && typeof val === 'number' && !isNaN(val)) {
-          const rad = (val * Math.PI) / 180;
-          sumCos += Math.cos(rad);
-          sumSin += Math.sin(rad);
-          validCount++;
-        }
-      }
-      if (validCount > 0) {
-        const avgCos = sumCos / validCount;
-        const avgSin = sumSin / validCount;
-        const avgRad = Math.atan2(avgSin, avgCos);
-        let avgDeg = (avgRad * 180) / Math.PI;
-        avgDeg = (avgDeg + 360) % 360;
-        nextFrame[key as keyof TelemetryFrame] = avgDeg;
-      }
-    }
-
-    smoothed[i] = nextFrame;
-  }
-
-  return smoothed;
+  const interpolated = a1 + diff * factor;
+  return wrap === 'heading' ? wrapHeading(interpolated) : interpolated;
 }
 
 export const useTelemetryStore = create<TelemetryState>((set, get) => ({
@@ -111,7 +51,9 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
   isReady: false,
 
   setData: (data) => {
-    const smoothedTimeline = generateSmoothedTimeline(data.timeline);
+    const smoothedTimeline = data.smoothedTimeline?.length
+      ? data.smoothedTimeline
+      : generateSmoothedTimeline(data.timeline);
     set({
       timeline: data.timeline,
       smoothedTimeline,
@@ -175,7 +117,7 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
       leanAngle: interpolateAngle(f1.leanAngle, f2.leanAngle, factor),
       dbfs: interpolateValue(f1.dbfs, f2.dbfs, factor),
       angularVelocity: interpolateValue(f1.angularVelocity, f2.angularVelocity, factor),
-      heading: interpolateAngle(f1.heading, f2.heading, factor),
+      heading: interpolateAngle(f1.heading, f2.heading, factor, 'heading'),
       trackX: interpolateValue(f1.trackX, f2.trackX, factor),
       trackY: interpolateValue(f1.trackY, f2.trackY, factor),
       trackZ: interpolateValue(f1.trackZ, f2.trackZ, factor),

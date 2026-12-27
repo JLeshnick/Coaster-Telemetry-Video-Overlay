@@ -8,17 +8,17 @@ Before making changes, read the relevant context file:
 
 | Context File | Read When... |
 |---|---|
-| [.claude/context/architecture.md](.claude/context/architecture.md) | Starting any new work — understand the full structure |
-| [.claude/context/data-pipeline.md](.claude/context/data-pipeline.md) | Changing how sensor data is parsed, processed, or merged |
-| [.claude/context/stores.md](.claude/context/stores.md) | Touching state management or adding new state |
-| [.claude/context/components.md](.claude/context/components.md) | Adding or modifying UI components |
-| [.claude/context/theming.md](.claude/context/theming.md) | Changing colors, themes, or visual styling |
-| [.claude/context/workflow.md](.claude/context/workflow.md) | Touching the wizard flow (5 steps), layout modes, or project save/load |
-| [.claude/context/video-export.md](.claude/context/video-export.md) | Changing how the HUD is burned into the exported video |
+| [docs/context/architecture.md](docs/context/architecture.md) | Starting any new work — understand the full structure |
+| [docs/context/data-pipeline.md](docs/context/data-pipeline.md) | Changing how sensor data is parsed, processed, or merged |
+| [docs/context/stores.md](docs/context/stores.md) | Touching state management or adding new state |
+| [docs/context/components.md](docs/context/components.md) | Adding or modifying UI components |
+| [docs/context/theming.md](docs/context/theming.md) | Changing colors, themes, or visual styling |
+| [docs/context/workflow.md](docs/context/workflow.md) | Touching the wizard flow (5 steps), layout modes, or project save/load |
+| [docs/context/video-export.md](docs/context/video-export.md) | Changing how the HUD is burned into the exported video |
 
-> **Improvement roadmap:** see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) at the repo root for the phased plan (Phase 1 done; Phases 2–5 pending) with checkboxes.
+> **Improvement roadmap:** see [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for the phased plan (Phase 1 done; Phases 2–5 pending) with checkboxes.
 >
-> **⚠️ Some facts below have drifted from the code.** Where this file and the `.claude/context/*` files disagree, trust the context files and the actual source. Known stale spots are flagged inline with **[STALE]**.
+> **⚠️ Some facts below have drifted from the code.** Where this file and the `docs/context/*` files disagree, trust the context files and the actual source. Known stale spots are flagged inline with **[STALE]**.
 
 ## Essential Facts
 
@@ -55,7 +55,7 @@ Before making changes, read the relevant context file:
 ## Workflow Steps
 
 The app has **five** linear workflow steps controlled by `useUIStore.step` (see
-[.claude/context/workflow.md](.claude/context/workflow.md) for the authoritative version):
+[docs/context/workflow.md](docs/context/workflow.md) for the authoritative version):
 1. `'start'` — landing screen (New / Load project)
 2. `'upload'` — user selects video + data folder, names the project, triggers processing
 3. `'sync'` — user aligns telemetry timing with video

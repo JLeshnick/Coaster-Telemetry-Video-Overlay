@@ -158,7 +158,7 @@ export function Header() {
 
             {showExportMenu && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowExportMenu(false)} />
+                <button type="button" aria-label="Close export menu" className="fixed inset-0 z-40" onClick={() => setShowExportMenu(false)} />
                 <div
                   className="absolute right-0 mt-1.5 w-52 rounded-lg border p-1.5 shadow-2xl z-50 animate-in fade-in slide-in-from-top-1 duration-100"
                   style={{
@@ -214,7 +214,7 @@ export function Header() {
 
             {showProjectMenu && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowProjectMenu(false)} />
+                <button type="button" aria-label="Close project menu" className="fixed inset-0 z-40" onClick={() => setShowProjectMenu(false)} />
                 <div
                   className="absolute right-0 mt-1.5 w-44 rounded-lg border p-1.5 shadow-2xl z-50 animate-in fade-in slide-in-from-top-1 duration-100"
                   style={{

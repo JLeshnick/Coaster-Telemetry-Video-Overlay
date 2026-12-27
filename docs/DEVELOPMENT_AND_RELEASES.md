@@ -1,5 +1,7 @@
 # Coaster HUD Studio — Development & Releases Guide
 
+> **Current architecture:** Coaster HUD Studio is a Vite web app deployed to GitHub Pages. Desktop/Electron packaging described in older sections of this guide is historical; see `docs/archive/BUILD_STANDALONE.md`. Use `npm run dev`, `npm run test`, `npm run lint`, `npm run typecheck`, and `npm run build`.
+
 This guide explains how to test the application locally on your computer, how to save changes to GitHub without releasing them, and how the automated release pipeline works.
 
 ---

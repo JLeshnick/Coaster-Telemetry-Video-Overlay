@@ -31,7 +31,7 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    host: '0.0.0.0',
+    host: 'localhost',
     open: true,
     headers: {
       // Required for SharedArrayBuffer, which ffmpeg.wasm needs for multi-threaded mode

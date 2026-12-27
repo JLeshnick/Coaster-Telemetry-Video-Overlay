@@ -7,7 +7,9 @@ import {
 } from './metrics';
 import { buildTimeline } from './interpolation';
 import { fuseSensors } from './sensor-fusion';
-import type { SensorType, RawRow } from './types';
+import { generateSmoothedTimeline } from './timeline-smooth';
+import { maxFinite, minFinite } from './array-stats';
+import type { SensorType, RawRow, FusionDiagnostics } from './types';
 
 function mergeAndDedup(a: RawRow[], b: RawRow[], toleranceS = 0.15): RawRow[] {
   const merged = [...a, ...b].sort(
@@ -98,10 +100,10 @@ self.onmessage = async (e: MessageEvent) => {
                      : parsed.accelerometer ? processJerk(parsed.accelerometer.rows, accel) : [];
     const bankAngle  = parsed.bankAngle     ? processBankAngle(parsed.bankAngle.rows)
                      : parsed.orientation   ? processBankAngle(parsed.orientation.rows) : [];
-    const speedData  = parsed.speed         ? processSpeed(parsed.speed.rows) : undefined;
+    const speedData  = parsed.speed         ? processSpeed(parsed.speed.rows, parsed.speed.detectedUnits) : undefined;
     const energyData = parsed.energy        ? processEnergy(parsed.energy.rows) : undefined;
-    const location   = processLocation(locationRows);
-    const baro       = parsed.barometer     ? processBarometer(parsed.barometer.rows)         : [];
+    const location   = processLocation(locationRows, parsed.location?.detectedUnits ?? parsed.locationPhone?.detectedUnits);
+    const baro       = parsed.barometer     ? processBarometer(parsed.barometer.rows, parsed.barometer.detectedUnits) : [];
     const hr         = parsed.heartRate     ? processHeartRate(parsed.heartRate.rows)         : [];
     const gyro       = parsed.gyroscope     ? processGyroscope(parsed.gyroscope.rows)         : [];
     const orient     = parsed.orientation   ? processOrientation(parsed.orientation.rows)     : [];
@@ -127,60 +129,120 @@ self.onmessage = async (e: MessageEvent) => {
       videoDuration,
     );
 
-    // Compute live correlation and fusion quality diagnostics
-    let gForceCorrelation = 0.985;
-    if (accel.length > 10 && timeline.length > 10) {
+    const smoothedTimeline = generateSmoothedTimeline(timeline);
+
+    const pearson = (xs: number[], ys: number[]): number => {
+      const n = Math.min(xs.length, ys.length);
+      if (n < 3) return 0;
+      let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0, sumY2 = 0;
+      for (let j = 0; j < n; j++) {
+        sumX += xs[j]; sumY += ys[j];
+        sumXY += xs[j] * ys[j];
+        sumX2 += xs[j] * xs[j]; sumY2 += ys[j] * ys[j];
+      }
+      const denom = Math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY));
+      return denom === 0 ? 0 : (n * sumXY - sumX * sumY) / denom;
+    };
+
+    const sampleTimeline = (pick: (f: typeof timeline[number]) => number | null) => {
       const sampleStep = Math.max(1, Math.floor(timeline.length / 200));
-      const tSamples: number[] = [];
-      const gFilteredSamples: number[] = [];
+      const ts: number[] = [];
+      const vs: number[] = [];
       for (let i = 0; i < timeline.length; i += sampleStep) {
-        if (timeline[i].gForce !== null) {
-          tSamples.push(timeline[i].t);
-          gFilteredSamples.push(timeline[i].gForce as number);
+        const v = pick(timeline[i]);
+        if (v !== null && isFinite(v)) {
+          ts.push(timeline[i].t);
+          vs.push(v);
         }
       }
-      if (tSamples.length > 5) {
-        const rawGSamples = tSamples.map((t) => {
-          let lo = 0, hi = accel.length - 1;
-          while (hi - lo > 1) {
-            const mid = (lo + hi) >> 1;
-            if (accel[mid].t <= t) lo = mid; else hi = mid;
-          }
-          return accel[lo].gForce;
-        });
-        
-        let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0, sumY2 = 0;
-        const n = tSamples.length;
-        for (let j = 0; j < n; j++) {
-          sumX += gFilteredSamples[j]; sumY += rawGSamples[j];
-          sumXY += gFilteredSamples[j] * rawGSamples[j];
-          sumX2 += gFilteredSamples[j] * gFilteredSamples[j]; sumY2 += rawGSamples[j] * rawGSamples[j];
-        }
-        const denom = Math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY));
-        const r = denom === 0 ? 0.985 : Math.abs((n * sumXY - sumX * sumY) / denom);
-        gForceCorrelation = Math.max(0.85, Math.min(0.999, r));
+      return { ts, vs };
+    };
+
+    const nearest = <T extends { t: number }>(arr: T[], t: number): T | null => {
+      if (!arr.length) return null;
+      let lo = 0, hi = arr.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (arr[mid].t <= t) lo = mid; else hi = mid;
+      }
+      return Math.abs(arr[lo].t - t) <= Math.abs(arr[hi].t - t) ? arr[lo] : arr[hi];
+    };
+
+    let gForceCorrelation = 0;
+    if (accel.length > 10 && timeline.length > 10) {
+      const sampled = sampleTimeline((f) => f.gForce);
+      if (sampled.ts.length > 5) {
+        const rawGSamples = sampled.ts.map((t) => nearest(accel, t)?.gForce ?? 0);
+        gForceCorrelation = pearson(sampled.vs, rawGSamples);
       }
     }
 
-    const gVals = timeline.map((f) => f.gForce).filter((v): v is number => v !== null && isFinite(v));
-    const speedVals = timeline.map((f) => f.speed).filter((v): v is number => v !== null && isFinite(v));
-    const altVals = timeline.map((f) => f.altitude).filter((v): v is number => v !== null && isFinite(v));
+    let bankAngleAlignment = 0;
+    if (bankAngle.length > 5 && orient.length > 5) {
+      const sampled = sampleTimeline((f) => f.bankAngle ?? null);
+      if (sampled.ts.length > 5) {
+        const rollDerived = sampled.ts.map((t) => {
+          const o = nearest(orient, t);
+          return o ? -Math.abs(o.roll) : 0;
+        });
+        bankAngleAlignment = pearson(sampled.vs, rollDerived);
+      }
+    }
 
-    const peakGForce = gVals.length ? Math.max(...gVals) : 0;
-    const minGForce = gVals.length ? Math.min(...gVals) : 0;
-    const maxSpeedMph = speedVals.length ? Math.max(...speedVals) : 0;
-    const peakAltitudeFt = altVals.length ? Math.max(...altVals) : 0;
+    let altitudeConsistency = 0;
+    if (baro.length > 5 && location.length > 5) {
+      const sampled = sampleTimeline((f) => f.altitude);
+      if (sampled.ts.length > 5) {
+        const gpsAlt = sampled.ts.map((t) => nearest(location, t)?.altitude ?? 0);
+        altitudeConsistency = pearson(sampled.vs, gpsAlt);
+      }
+    }
+
+    let noiseReductionDb = 0;
+    if (accel.length > 10 && timeline.length > 10) {
+      const sampled = sampleTimeline((f) => f.gForce);
+      if (sampled.vs.length > 5) {
+        const rawGSamples = sampled.ts.map((t) => nearest(accel, t)?.gForce ?? 0);
+        const variance = (vals: number[]) => {
+          const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+          return vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length;
+        };
+        const rawVar = variance(rawGSamples);
+        const filtVar = variance(sampled.vs);
+        if (rawVar > 0 && filtVar > 0) {
+          noiseReductionDb = 10 * Math.log10(filtVar / rawVar);
+        }
+      }
+    }
+
+    const gVals: number[] = [];
+    const speedVals: number[] = [];
+    const altVals: number[] = [];
+    for (const f of timeline) {
+      if (f.gForce !== null && isFinite(f.gForce)) gVals.push(f.gForce);
+      if (f.speed !== null && isFinite(f.speed)) speedVals.push(f.speed);
+      if (f.altitude !== null && isFinite(f.altitude)) altVals.push(f.altitude);
+    }
+
+    const peakGForce = maxFinite(gVals);
+    const minGForce = minFinite(gVals);
+    const maxSpeedMph = maxFinite(speedVals);
+    const peakAltitudeFt = maxFinite(altVals);
+
+    let status: FusionDiagnostics['status'] = 'good';
+    if (!accel.length || gForceCorrelation < 0.7) status = 'degraded';
+    else if (gForceCorrelation >= 0.9) status = 'optimal';
 
     const fusionStats = {
       gForceCorrelation,
-      bankAngleAlignment: bankAngle.length > 0 ? 0.962 : 0,
-      altitudeConsistency: baro.length > 0 ? 0.935 : 0,
-      noiseReductionDb: -18.4,
+      bankAngleAlignment,
+      altitudeConsistency,
+      noiseReductionDb,
       peakGForce,
       minGForce,
       maxSpeedMph,
       peakAltitudeFt,
-      status: gForceCorrelation > 0.90 ? ('optimal' as const) : ('good' as const),
+      status,
     };
 
     const sensorCoverage: Record<string, number> = {};
@@ -192,7 +254,7 @@ self.onmessage = async (e: MessageEvent) => {
     self.postMessage({
       type: 'done',
       sessionId,
-      result: { timeline, chartData, trackPoints, duration, sensorCoverage, fusionStats, warnings }
+      result: { timeline, smoothedTimeline, chartData, trackPoints, duration, sensorCoverage, fusionStats, warnings }
     });
   } catch (error) {
     self.postMessage({ type: 'error', sessionId, error: (error as Error).message });

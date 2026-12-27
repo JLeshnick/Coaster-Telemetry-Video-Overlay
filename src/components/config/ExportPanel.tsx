@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, AlertCircle, Video, X, FolderOpen } from 'lucide-react';
+import { Download, AlertCircle, Video, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -19,7 +19,7 @@ export function ExportPanel({ videoRef }: Props) {
   const [format, setFormat] = useState<ExportFormat>('mp4');
   const [quality, setQuality] = useState('18'); // CRF 18 or 12 Mbps
   const syncOffset = usePlaybackStore((s) => s.syncOffset);
-  const { status, progress, downloadUrl, startExport, cancelExport, errorMessage, exportedFilePath, resetExport } = useVideoExport({ videoRef, syncOffset });
+  const { status, progress, downloadUrl, startExport, cancelExport, errorMessage, resetExport } = useVideoExport({ videoRef, syncOffset });
   const setExportCompleted = useUIStore((s) => s.setExportCompleted);
 
   // Time and Stats tracking
@@ -49,19 +49,12 @@ export function ExportPanel({ videoRef }: Props) {
   }, [status, startTime]);
 
   useEffect(() => {
-    if (status === 'done' && exportedFilePath && (window as any).electronAPI) {
-      (window as any).electronAPI.statFile(exportedFilePath).then((res: any) => {
-        if (res.success && res.size) {
-          const sizeMB = Math.round((res.size / (1024 * 1024)) * 10) / 10;
-          setFinalSizeStr(sizeMB > 1024 ? `${(sizeMB / 1024).toFixed(1)} GB` : `${sizeMB} MB`);
-        }
-      });
-    } else {
-      setFinalSizeStr('');
-    }
-  }, [status, exportedFilePath]);
+    setFinalSizeStr('');
+  }, [status]);
 
-  const { trimStart, trimEnd, duration: videoDuration } = usePlaybackStore();
+  const trimStart = usePlaybackStore((s) => s.trimStart);
+  const trimEnd = usePlaybackStore((s) => s.trimEnd);
+  const videoDuration = usePlaybackStore((s) => s.duration);
   const exportDuration = (trimEnd || videoDuration) - trimStart;
 
   // File size calculation:
@@ -99,9 +92,9 @@ export function ExportPanel({ videoRef }: Props) {
   return (
     <div className="space-y-5 text-left">
       <div className="space-y-4">
-        <label className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+        <p className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
           Render & Output Settings
-        </label>
+        </p>
         
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
@@ -119,7 +112,10 @@ export function ExportPanel({ videoRef }: Props) {
 
           <div className="space-y-1.5">
             <Label className="text-[11px] font-semibold text-[var(--t-text-muted)]">Container Format</Label>
-            <Select value={format} onValueChange={(v: ExportFormat) => setFormat(v)} disabled={status === 'exporting'}>
+            <Select value={format} onValueChange={(v: ExportFormat) => {
+              setFormat(v);
+              setQuality(v === 'mp4' ? '18' : '12');
+            }} disabled={status === 'exporting'}>
               <SelectTrigger className="w-full h-8 bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)] text-xs">
                 <SelectValue />
               </SelectTrigger>
@@ -310,27 +306,7 @@ export function ExportPanel({ videoRef }: Props) {
 
               {status === 'done' && (
                 <>
-                  {exportedFilePath && (
-                    <div className="grid grid-cols-2 gap-3">
-                      <Button 
-                        variant="primary" 
-                        onClick={() => (window as any).electronAPI.playFile(exportedFilePath)}
-                        className="w-full gap-2 font-semibold cursor-pointer"
-                      >
-                        <Video className="w-4 h-4" />
-                        Play Video
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        onClick={() => (window as any).electronAPI.revealFile(exportedFilePath)}
-                        className="w-full gap-2 font-semibold border-white/20 hover:bg-white/5 text-white cursor-pointer"
-                      >
-                        <FolderOpen className="w-4 h-4" />
-                        Open Folder
-                      </Button>
-                    </div>
-                  )}
-                  {!exportedFilePath && downloadUrl && (
+                  {downloadUrl && (
                     <a href={downloadUrl} download={`coaster-overlay.${format}`} className="block w-full">
                       <Button variant="primary" className="w-full gap-2 font-semibold cursor-pointer">
                         <Download className="w-4 h-4" />

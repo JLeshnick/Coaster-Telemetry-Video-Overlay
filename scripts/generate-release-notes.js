@@ -1,4 +1,4 @@
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
@@ -84,7 +84,7 @@ function getCommitLogs(prevTag) {
   try {
     const range = prevTag ? `${prevTag}..HEAD` : 'HEAD~10..HEAD'; // Fallback to last 10 commits if no previous tag
     console.log(`[Release Notes] Fetching commit logs for range: ${range}`);
-    const logOutput = execSync(`git log ${range} --pretty=format:"%s%n%b%n---COMMIT---"`, { encoding: 'utf8' });
+    const logOutput = execFileSync('git', ['log', range, '--pretty=format:%s%n%b%n---COMMIT---'], { encoding: 'utf8' });
     
     const rawCommits = logOutput
       .split('---COMMIT---')

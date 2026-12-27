@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, X, Film, Calendar, FileJson, FolderOpen, Layers, ExternalLink, ChevronDown, ChevronUp, Tag } from 'lucide-react';
+import { Info, X, Film, Calendar, FileJson, Layers, ChevronDown, ChevronUp, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useTelemetryStore } from '@/stores/useTelemetryStore';
@@ -75,7 +75,6 @@ export function ProjectInfoPopover() {
   const { projectName, projectId, lastSaved, videoFilePath, videoMetadata, detectedFiles, projectFilePath } = useProjectStore();
   const duration = useTelemetryStore((s) => s.duration);
   const sensorCoverage = useTelemetryStore((s) => s.sensorCoverage);
-  const electronAPI = (window as any).electronAPI;
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [coords, setCoords] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
@@ -99,10 +98,6 @@ export function ProjectInfoPopover() {
   }, [open]);
 
   const hasProject = !!projectName;
-
-  const handleReveal = async (path: string) => {
-    if (electronAPI?.revealFile) await electronAPI.revealFile(path);
-  };
 
   if (!hasProject) return null;
 
@@ -137,7 +132,7 @@ export function ProjectInfoPopover() {
       {open && createPortal(
         <>
           {/* Backdrop */}
-          <div className="fixed inset-0 z-[9999]" onClick={() => setOpen(false)} />
+          <button type="button" aria-label="Close project info" className="fixed inset-0 z-[9999]" onClick={() => setOpen(false)} />
 
           {/* Popover panel */}
           <div 
@@ -173,13 +168,6 @@ export function ProjectInfoPopover() {
                   <p className="text-[9px] text-white/30 uppercase tracking-widest font-semibold">Project File</p>
                   <div className="bg-white/3 border border-white/6 rounded-xl p-3 flex items-start justify-between gap-2">
                     <p className="text-[10px] text-white/60 font-mono break-all leading-relaxed flex-1">{projectFilePath}</p>
-                    <button
-                      onClick={() => handleReveal(projectFilePath)}
-                      className="shrink-0 text-white/30 hover:text-[var(--t-primary)] transition-colors mt-0.5"
-                      title="Reveal in Finder"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
                   </div>
                 </div>
               )}
@@ -198,27 +186,6 @@ export function ProjectInfoPopover() {
                       value={`${detectedFiles.length} file${detectedFiles.length > 1 ? 's' : ''}`}
                     />
                   )}
-                  {/* Folder reveal for CSV files */}
-                  {detectedFiles.length > 0 && (() => {
-                    const firstPath = (detectedFiles[0].file as any).path as string | undefined;
-                    if (!firstPath) return null;
-                    // Get the directory
-                    const dirPath = firstPath.includes('/') 
-                      ? firstPath.substring(0, firstPath.lastIndexOf('/')) 
-                      : firstPath.substring(0, firstPath.lastIndexOf('\\'));
-                    return (
-                      <div className="pt-1.5 border-t border-white/5 mt-1">
-                        <button
-                          onClick={() => electronAPI?.revealFile?.(firstPath)}
-                          className="flex items-center gap-1.5 text-[10px] text-white/35 hover:text-[var(--t-tertiary)] transition-colors group"
-                        >
-                          <FolderOpen className="w-3.5 h-3.5" />
-                          <span className="truncate max-w-[200px]" title={dirPath}>{dirPath.split('/').pop() || dirPath}</span>
-                          <ExternalLink className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </button>
-                      </div>
-                    );
-                  })()}
                 </div>
               </div>
 
@@ -231,13 +198,6 @@ export function ProjectInfoPopover() {
                   <div className="bg-white/3 border border-white/6 rounded-xl p-3 space-y-0">
                     <div className="flex items-start justify-between gap-2 mb-2 pb-2 border-b border-white/5">
                       <p className="text-[10px] text-white/70 font-mono break-all leading-relaxed flex-1">{videoFilePath}</p>
-                      <button
-                        onClick={() => handleReveal(videoFilePath)}
-                        className="shrink-0 text-white/30 hover:text-[var(--t-primary)] transition-colors mt-0.5"
-                        title="Reveal in Finder"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </button>
                     </div>
                     <InfoRow label="Size" value={fileSizeLabel} mono />
                     <InfoRow label="Resolution" value={resolution} mono />
