@@ -103,39 +103,46 @@ export function WidgetRow({ widget: w, layoutMode, index, total, onGripMouseDown
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       className={cn(
         'glass-panel rounded-lg p-2 space-y-2 border transition-colors cursor-pointer',
         selected ? 'border-[var(--t-primary)]/60 bg-[var(--t-btn-bg)]' : 'border-transparent'
       )}
       onClick={() => setSelectedWidgetId(w.id)}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedWidgetId(w.id); } }}
     >
       {/* ── Header row ── */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <div
+            role="button"
+            tabIndex={0}
+            aria-label="Drag to reorder"
             className="cursor-grab active:cursor-grabbing text-white/25 hover:text-white/60 transition-colors shrink-0 p-0.5 -ml-0.5 rounded"
             title="Drag to reorder"
             onMouseDown={(e) => { e.stopPropagation(); onGripMouseDown(); }}
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
           >
             <GripVertical className="w-3.5 h-3.5" aria-hidden />
           </div>
-          <label
+          <span
             className="relative w-3.5 h-3.5 rounded-full border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm hover:scale-105 transition-transform"
             style={{ background: w.color }}
             title="Change Color"
-            onClick={(e) => e.stopPropagation()}
           >
             <input
               type="color"
+              aria-label="Change widget color"
               value={w.color}
               onChange={(e) => updateWidget(w.id, { color: e.target.value })}
               className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
             />
-          </label>
+          </span>
           <span className="text-sm text-white font-medium truncate">{def.label}</span>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+        <div role="toolbar" aria-label="Widget actions" className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <button onClick={() => reorderWidget(w.id, 'up')} disabled={index === 0} className="text-white/40 hover:text-white transition-colors disabled:opacity-20 disabled:cursor-not-allowed" title="Bring forward">
             <ChevronUp className="w-3.5 h-3.5" />
           </button>
@@ -240,7 +247,7 @@ export function WidgetRow({ widget: w, layoutMode, index, total, onGripMouseDown
 
       {/* ── Animated expand panel ── */}
       <ExpandPanel open={selected}>
-        <div className="pt-3.5 border-t border-white/10 space-y-3 text-left font-sans" onClick={(e) => e.stopPropagation()}>
+        <div className="pt-3.5 border-t border-white/10 space-y-3 text-left font-sans">
           <div className="flex items-center justify-between">
             <span className="text-[10px] text-white/45 uppercase tracking-wider font-bold">Widget Theme Tuning</span>
             <button
@@ -257,7 +264,7 @@ export function WidgetRow({ widget: w, layoutMode, index, total, onGripMouseDown
               <div className="flex items-center gap-1.5">
                 <label className="relative w-5 h-5 rounded border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm">
                   <span className="absolute inset-0" style={{ background: w.color }} />
-                  <input type="color" value={w.color} onChange={(e) => updateWidget(w.id, { color: e.target.value })} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                  <input type="color" aria-label="Accent color" value={w.color} onChange={(e) => updateWidget(w.id, { color: e.target.value })} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                 </label>
                 <input type="text" maxLength={7} className="w-full h-6 bg-white/5 border border-white/15 rounded px-1.5 text-[10px] text-white font-mono uppercase focus:outline-none focus:border-white/30" value={w.color}
                   onChange={(e) => { if (e.target.value.startsWith('#')) updateWidget(w.id, { color: e.target.value }); }} />
@@ -268,7 +275,7 @@ export function WidgetRow({ widget: w, layoutMode, index, total, onGripMouseDown
               <div className="flex items-center gap-1.5">
                 <label className="relative w-5 h-5 rounded border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm">
                   <span className="absolute inset-0" style={{ background: w.fontColor ?? '#ffffff' }} />
-                  <input type="color" value={w.fontColor ?? '#ffffff'} onChange={(e) => updateWidget(w.id, { fontColor: e.target.value })} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                  <input type="color" aria-label="Font color" value={w.fontColor ?? '#ffffff'} onChange={(e) => updateWidget(w.id, { fontColor: e.target.value })} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                 </label>
                 <input type="text" maxLength={7} className="w-full h-6 bg-white/5 border border-white/15 rounded px-1.5 text-[10px] text-white font-mono uppercase focus:outline-none focus:border-white/30" value={w.fontColor ?? '#ffffff'}
                   onChange={(e) => { if (e.target.value.startsWith('#')) updateWidget(w.id, { fontColor: e.target.value }); }} />
@@ -279,7 +286,7 @@ export function WidgetRow({ widget: w, layoutMode, index, total, onGripMouseDown
               <div className="flex items-center gap-1.5">
                 <label className="relative w-5 h-5 rounded border border-white/20 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center shadow-sm">
                   <span className="absolute inset-0" style={{ background: w.bgColor ?? '#0a0a14' }} />
-                  <input type="color" value={w.bgColor ?? '#0a0a14'} onChange={(e) => updateWidget(w.id, { bgColor: e.target.value })} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                  <input type="color" aria-label="Background color" value={w.bgColor ?? '#0a0a14'} onChange={(e) => updateWidget(w.id, { bgColor: e.target.value })} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                 </label>
                 <input type="text" maxLength={7} className="w-full h-6 bg-white/5 border border-white/15 rounded px-1.5 text-[10px] text-white font-mono uppercase focus:outline-none focus:border-white/30" value={w.bgColor ?? '#0a0a14'}
                   onChange={(e) => { if (e.target.value.startsWith('#')) updateWidget(w.id, { bgColor: e.target.value }); }} />
@@ -301,7 +308,7 @@ export function WidgetRow({ widget: w, layoutMode, index, total, onGripMouseDown
                 }}>
                   <div className="w-full h-full rounded" style={{ background: w.bgColor ?? '#0a0a14', opacity: w.opacity ?? 0.88 }} />
                 </div>
-                <div className="flex-1" data-nodrag onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+                <div className="flex-1" data-nodrag>
                   <input type="range" min="0" max="100" step="2"
                     className="w-full accent-[var(--t-primary)] h-1.5 rounded-lg cursor-pointer bg-white/10"
                     value={Math.round((w.opacity ?? 0.88) * 100)}
@@ -344,7 +351,7 @@ export function WidgetRow({ widget: w, layoutMode, index, total, onGripMouseDown
           {w.type === 'sparkline' && (
             <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5 space-y-1">
               <span className="text-[10px] text-white/50 uppercase">Sparkline Window</span>
-              <div className="flex items-center gap-3" data-nodrag onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-3" data-nodrag>
                 <input type="range" min="2" max="60" step="1" className="w-full accent-[var(--t-primary)] h-1 rounded-lg cursor-pointer bg-white/10" value={w.sparklineWindowS ?? 10} onChange={(e) => updateWidget(w.id, { sparklineWindowS: Number(e.target.value) })} />
                 <span className="text-[10px] text-white/70 font-mono w-10 text-right shrink-0">{w.sparklineWindowS ?? 10}s</span>
               </div>

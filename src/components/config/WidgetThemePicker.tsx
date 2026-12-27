@@ -171,7 +171,10 @@ export function WidgetThemePicker() {
             {customThemes.map((theme) => (
               <div
                 key={theme.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => applyTheme(theme)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyTheme(theme); } }}
                 className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white/5 border border-white/10 hover:border-white/20 transition-all text-xs text-white font-medium hover:bg-white/10 text-left cursor-pointer group"
               >
                 <div className="flex items-center gap-2 min-w-0">

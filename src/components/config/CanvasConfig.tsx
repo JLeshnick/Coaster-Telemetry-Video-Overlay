@@ -11,9 +11,9 @@ export function CanvasConfig() {
 
   return (
     <div className="space-y-3">
-      <label className="block mb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+      <p className="block mb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
         HUD Layout Mode
-      </label>
+      </p>
       <div className="flex w-full bg-[var(--t-bg-alt)] p-1 rounded-lg border gap-1" style={{ borderColor: 'var(--t-border)' }}>
         {(['docked', 'freeform', 'grid'] as const).map((m) => {
           const active = layoutMode === m;
@@ -33,9 +33,9 @@ export function CanvasConfig() {
         })}
       </div>
 
-      <label className="block mb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)] pt-2">
+      <p className="block mb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)] pt-2">
         Split-Screen View
-      </label>
+      </p>
       <div className="flex flex-col gap-1 w-full bg-[var(--t-bg-alt)] p-1 rounded-lg border" style={{ borderColor: 'var(--t-border)' }}>
         {[
           { value: 'none', label: 'None (Direct POV Overlay)' },
@@ -60,9 +60,9 @@ export function CanvasConfig() {
       </div>
 
       <div className="flex items-center justify-between pt-2">
-        <label className="text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+        <p className="text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
           Canvas Bounds
-        </label>
+        </p>
         <label className="flex items-center gap-2 cursor-pointer select-none">
           <span className="text-xs text-[var(--t-text-muted)]">Allow Outside Video</span>
           <input 

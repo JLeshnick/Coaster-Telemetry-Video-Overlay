@@ -100,9 +100,9 @@ export function HUDConfigPanel() {
 
       {/* Add widget */}
       <div className="pt-2 border-t" style={{ borderColor: 'var(--t-border)' }}>
-        <label className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+        <p className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
           Add New Widget
-        </label>
+        </p>
         <div className="flex gap-2">
           <Select value={addMetric} onValueChange={(v) => setAddMetric(v as MetricKey)}>
             <SelectTrigger className="flex-1 h-9 text-xs border rounded-md bg-[var(--t-card)] border-[var(--t-border)] text-[var(--t-text)]">
@@ -184,9 +184,9 @@ export function HUDConfigPanel() {
 
       {/* Animation Style */}
       <div className="border-t pt-3" style={{ borderColor: 'var(--t-border)' }}>
-        <label className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+        <p className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
           Value Animation Style
-        </label>
+        </p>
         <div className="flex w-full bg-[var(--t-bg-alt)] p-1 rounded-lg border gap-1" style={{ borderColor: 'var(--t-border)' }}>
           {(['smooth', 'bouncy'] as const).map((a) => {
             const active = valueAnimation === a;
@@ -209,9 +209,9 @@ export function HUDConfigPanel() {
 
       {/* Telemetry Input */}
       <div className="border-t pt-3" style={{ borderColor: 'var(--t-border)' }}>
-        <label className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+        <p className="block mb-2 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
           Widget Telemetry Input
-        </label>
+        </p>
         <div className="flex w-full bg-[var(--t-bg-alt)] p-1 rounded-lg border gap-1" style={{ borderColor: 'var(--t-border)' }}>
           {([
             { id: false, label: 'Raw Data' },

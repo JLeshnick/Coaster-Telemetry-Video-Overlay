@@ -25,51 +25,7 @@ export function UploadPanel() {
 
   const handleVideoChange = useCallback(async () => {
     try {
-      const electronAPI = (window as any).electronAPI;
-      
-      // In Electron, use native dialog to get actual file path
-      if (electronAPI?.selectLocalVideo) {
-        const filePath = await electronAPI.selectLocalVideo();
-        if (!filePath) return;
-
-        // Fetch file size asynchronously without blocking
-        let size = 0;
-        if (electronAPI.statFile) {
-          const statResult = await electronAPI.statFile(filePath);
-          if (statResult.success) {
-            size = statResult.size;
-          }
-        }
-
-        // In Electron, we DO NOT read the entire video file over IPC!
-        // It causes major performance lag and out-of-memory crashes for large POV files.
-        // Instead, create a dummy File object, assign the path & size properties, and stream it via file:// url.
-        const file = new File([], filePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-        try {
-          Object.defineProperty(file, 'path', { value: filePath, writable: false });
-          Object.defineProperty(file, 'size', { value: size, writable: false });
-        } catch {
-          (file as any).path = filePath;
-          (file as any).size = size;
-        }
-        
-        setVideoFile(file);
-        const pStore = useProjectStore.getState();
-        pStore.setVideoFilePath(filePath);
-        setError(null);
-
-        // Probe video metadata immediately
-        if (electronAPI.probeVideo) {
-          try {
-            const probeResult = await electronAPI.probeVideo(filePath);
-            if (probeResult.success) {
-              pStore.setVideoMetadata(probeResult.metadata);
-            }
-          } catch (e) {
-            console.error('Failed to probe video metadata', e);
-          }
-        }
-      } else if ('showOpenFilePicker' in window) {
+      if ('showOpenFilePicker' in window) {
         const [handle] = await (window as any).showOpenFilePicker({
           types: [{ description: 'Video Files', accept: { 'video/*': ['.mp4', '.mov', '.webm'] } }],
           multiple: false
@@ -111,27 +67,7 @@ export function UploadPanel() {
 
   const handleDataChange = useCallback(async () => {
     try {
-      const electronAPI = (window as any).electronAPI;
-      if (electronAPI) {
-        const dirPath = await electronAPI.selectDirectory('Select Telemetry CSV Folder');
-        if (!dirPath) return;
-
-        const res = await electronAPI.readDirectoryCSVFiles(dirPath);
-        if (res.success && res.files) {
-          const files = res.files.map((f: any) => {
-            const file = new File([f.buffer], f.name, { type: 'text/csv' });
-            try { Object.defineProperty(file, 'path', { value: f.path, writable: true, configurable: true }); }
-            catch { (file as any).path = f.path; }
-            return file;
-          });
-          const detected = detectFiles(files);
-          setDetectedFiles(detected);
-          useProjectStore.getState().setDataDirHandle(dirPath);
-          setError(null);
-        } else {
-          setError(`Failed to read telemetry folder: ${res.error}`);
-        }
-      } else if ('showDirectoryPicker' in window) {
+      if ('showDirectoryPicker' in window) {
         const handle = await (window as any).showDirectoryPicker();
         const files = [];
         for await (const entry of handle.values()) {
@@ -157,43 +93,27 @@ export function UploadPanel() {
       setVideoFile(f);
       setError(null);
 
-      const filePath = (f as any).path;
-      if (filePath) {
-        useProjectStore.getState().setVideoFilePath(filePath);
-        const electronAPI = (window as any).electronAPI;
-        if (electronAPI?.probeVideo) {
-          electronAPI.probeVideo(filePath).then((probeResult: any) => {
-            if (probeResult.success) {
-              useProjectStore.getState().setVideoMetadata(probeResult.metadata);
-            }
-          }).catch((e: any) => {
-            console.error('Failed to probe video metadata', e);
-          });
-        }
-      } else {
-        // Web fallback: extract dimensions/duration using video element
-        const videoUrl = URL.createObjectURL(f);
-        const v = document.createElement('video');
-        v.onloadedmetadata = () => {
-          useProjectStore.getState().setVideoMetadata({
-            width: v.videoWidth,
-            height: v.videoHeight,
-            fps: null,
-            codec: null,
-            audioCodec: null,
-            duration: v.duration,
-            fileSizeBytes: f.size,
-            cameraMake: null,
-            cameraModel: null,
-            recordDate: null,
-            location: null,
-            software: null,
-            allTags: []
-          });
-          URL.revokeObjectURL(videoUrl);
-        };
-        v.src = videoUrl;
-      }
+      const videoUrl = URL.createObjectURL(f);
+      const v = document.createElement('video');
+      v.onloadedmetadata = () => {
+        useProjectStore.getState().setVideoMetadata({
+          width: v.videoWidth,
+          height: v.videoHeight,
+          fps: null,
+          codec: null,
+          audioCodec: null,
+          duration: v.duration,
+          fileSizeBytes: f.size,
+          cameraMake: null,
+          cameraModel: null,
+          recordDate: null,
+          location: null,
+          software: null,
+          allTags: []
+        });
+        URL.revokeObjectURL(videoUrl);
+      };
+      v.src = videoUrl;
     } else {
       setError('Please select a video file (.mp4, .mov, .webm)');
     }
@@ -292,22 +212,13 @@ export function UploadPanel() {
         displayTimezone: pStore.displayTimezone
       };
 
-      const electronAPI = (window as any).electronAPI;
-      if (electronAPI && electronAPI.saveProjectFile) {
-        const result = await electronAPI.saveProjectFile(projectName.trim(), projectData, null, true);
-        if (result.success && result.filePath) {
-          pStore.setProjectFilePath(result.filePath);
-          pStore.setProjectName(result.name);
-        }
-      } else {
-        await saveProject({
-          ...projectData,
-          videoHandle: typeof videoHandleToSave === 'object' && videoHandleToSave !== null && typeof videoHandleToSave.getPath === 'function' 
-            ? { isVideoHandle: true } 
-            : videoHandleToSave,
-          dataDirHandle: dataDirHandleToSave
-        });
-      }
+      await saveProject({
+        ...projectData,
+        videoHandle: typeof videoHandleToSave === 'object' && videoHandleToSave !== null && typeof videoHandleToSave.getPath === 'function'
+          ? { isVideoHandle: true }
+          : videoHandleToSave,
+        dataDirHandle: dataDirHandleToSave
+      });
 
       pStore.setProjectId(id);
       pStore.setLastSaved(saveTime);
@@ -325,17 +236,20 @@ export function UploadPanel() {
   return (
     <div className="flex flex-col gap-4 text-left text-[var(--t-text)]">
       <div>
-        <label className="block mb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+        <p className="block mb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
           Source POV Video & Telemetry Data
-        </label>
+        </p>
         <p className="text-xs text-[var(--t-text-muted)]">Upload your POV video and Coaster Logger CSV data</p>
       </div>
 
       {/* Video upload */}
       <div
+        role="button"
+        tabIndex={0}
         className="rounded-xl p-5 border-2 border-dashed transition-all cursor-pointer bg-[var(--t-card)]"
         style={{ borderColor: videoFile ? 'var(--t-primary)' : 'var(--t-border)' }}
         onClick={handleVideoChange}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleVideoChange(); } }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); handleFallbackVideoChange(e.dataTransfer.files); }}
       >
@@ -408,9 +322,12 @@ export function UploadPanel() {
 
       {/* Data folder upload */}
       <div
+        role="button"
+        tabIndex={0}
         className="rounded-xl p-5 border-2 border-dashed transition-all cursor-pointer bg-[var(--t-card)]"
         style={{ borderColor: detectedFiles.length ? 'var(--t-primary)' : 'var(--t-border)' }}
         onClick={handleDataChange}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDataChange(); } }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); handleFallbackDataChange(e.dataTransfer.files); }}
       >
@@ -444,10 +361,11 @@ export function UploadPanel() {
       {detectedFiles.length > 0 && <FileDetector detectedFiles={detectedFiles} />}
 
       <div className="space-y-1.5">
-        <label className="text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
+        <label htmlFor="project-name" className="text-[11px] font-semibold tracking-wider uppercase text-[var(--t-text-muted)]">
           Project Name <span className="text-red-400">*</span>
         </label>
         <input 
+          id="project-name"
           type="text" 
           placeholder="e.g. Millennium Force POV" 
           className="w-full bg-[var(--t-bg-alt)] border border-[var(--t-border)] rounded-md px-3 py-2 text-xs text-[var(--t-text)] outline-none focus:border-[var(--t-primary)] transition-colors"

@@ -1,15 +1,13 @@
 import { useState, useMemo } from 'react';
-import { Loader2, FileJson, Trash2, Play, AlertTriangle, Film, FolderOpen, ExternalLink, Database, ChevronUp, ChevronDown, Eye, EyeOff, Cpu } from 'lucide-react';
+import { Loader2, FileJson, Trash2, Play, AlertTriangle, Film, Database, ChevronUp, ChevronDown, Eye, EyeOff, Cpu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useProjectStore } from '@/stores/useProjectStore';
-import { useHUDStore } from '@/stores/useHUDStore';
-import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { METRICS } from '@/lib/constants';
 import type { MetricKey } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { loadProjects, deleteProject } from '@/lib/db';
+import { rehydrateProject } from '@/lib/project-loader';
 import {
   ComposedChart, Line, XAxis, YAxis, ResponsiveContainer,
   CartesianGrid, Tooltip as RechartsTooltip,
@@ -65,20 +63,14 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
   const [metricGroupExpanded, setMetricGroupExpanded] = useState(true);
   const [visiblePreviewMetrics, setVisiblePreviewMetrics] = useState<Set<MetricKey>>(DEFAULT_VISIBLE_METRICS);
 
-  const pStore = useProjectStore();
-  const electronAPI = (window as any).electronAPI;
-
   const handleSelectProject = async (proj: LocalProject) => {
     setSelectedProject(proj);
     setShowDeleteConfirm(false);
-    if (!electronAPI) return;
     setLoadingPreview(true);
     try {
-      const res = await electronAPI.readFile(proj.filePath);
-      if (res.success) {
-        const parsed = JSON.parse(new TextDecoder().decode(res.buffer));
-        setPreviewContent(parsed);
-      }
+      const list = await loadProjects();
+      const match = list.find((p) => p.id === proj.id);
+      setPreviewContent(match ?? null);
     } catch (err) {
       console.error('Failed to load project details for preview:', err);
       setPreviewContent(null);
@@ -87,88 +79,36 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
     }
   };
 
-  const handleLoadProject = async (proj: LocalProject, rawData: any) => {
-    if (!electronAPI || !rawData) return;
-    const pStore = useProjectStore.getState();
+  const handleLoadProject = async (_proj: LocalProject, rawData: any) => {
+    if (!rawData) return;
     try {
-      let videoDuration = 300;
-      if (rawData.videoFilePath) {
-        // In Electron, bypass reading video file content into memory and stream it via local file:// url.
-        const size = rawData.videoMetadata?.fileSizeBytes || 0;
-        const file = new File([], rawData.videoFilePath.split('/').pop() || 'video.mp4', { type: 'video/mp4' });
-        try {
-          Object.defineProperty(file, 'path', { value: rawData.videoFilePath, writable: false });
-          Object.defineProperty(file, 'size', { value: size, writable: false });
-        } catch {
-          (file as any).path = rawData.videoFilePath;
-          (file as any).size = size;
-        }
-        pStore.setVideoFilePath(rawData.videoFilePath);
-        pStore.setVideoFile(file);
-
-        const cleanPath = rawData.videoFilePath.replace(/\\/g, '/');
-        const videoUrl = cleanPath.startsWith('/') ? `file://${cleanPath}` : `file:///${cleanPath}`;
-
-        videoDuration = await new Promise<number>((resolve) => {
-          const v = document.createElement('video');
-          v.onloadedmetadata = () => { resolve(v.duration); };
-          v.onerror = () => { resolve(300); };
-          v.src = videoUrl;
-        });
-        usePlaybackStore.getState().setDuration(videoDuration);
+      const result = await rehydrateProject(rawData, { alreadyResolved: true });
+      if (result.ok) {
+        useUIStore.getState().setStep(result.landingStep);
+        onCloseSettings();
       }
-
-      if (rawData.telemetryData) {
-        useTelemetryStore.getState().setData(rawData.telemetryData as any);
-        if (rawData.detectedFilePaths) {
-          const files = rawData.detectedFilePaths.map((df: any) => {
-            const file = new File([], df.name, { type: 'text/csv' });
-            try { Object.defineProperty(file, 'path', { value: df.path, writable: true, configurable: true }); }
-            catch { (file as any).path = df.path; }
-            return { sensor: df.sensor, file };
-          });
-          pStore.setDetectedFiles(files);
-        }
-      }
-
-      if (rawData.videoMetadata) {
-        pStore.setVideoMetadata(rawData.videoMetadata);
-      }
-      if (rawData.displayTimezone) {
-        pStore.setDisplayTimezone(rawData.displayTimezone);
-      }
-
-      pStore.setProjectId(rawData.id);
-      pStore.setProjectName(rawData.name);
-      pStore.setProjectFilePath(proj.filePath);
-      pStore.setLastSaved(rawData.updatedAt);
-      localStorage.setItem('hud-storage', rawData.hudState);
-      localStorage.setItem('playback-storage', rawData.playbackState);
-      
-      useHUDStore.persist.rehydrate();
-      usePlaybackStore.persist.rehydrate();
-      
-      useUIStore.getState().setStep('sync');
-      onCloseSettings();
     } catch (err) {
       console.error('Failed to load project:', err);
     }
   };
 
   const handleDeleteProject = async () => {
-    if (!electronAPI || !selectedProject) return;
+    if (!selectedProject) return;
     setDeleting(true);
     try {
-      const res = await electronAPI.deleteProjectFile(selectedProject.filePath);
-      if (res.success) {
-        const projectList = await electronAPI.listProjects();
-        setProjects(projectList || []);
-        setSelectedProject(null);
-        setPreviewContent(null);
-        setShowDeleteConfirm(false);
-      }
+      await deleteProject(selectedProject.id);
+      const list = await loadProjects();
+      setProjects(list.map((p) => ({
+        id: p.id,
+        name: p.name,
+        filePath: `browser://${p.id}`,
+        updatedAt: p.updatedAt,
+      })));
+      setSelectedProject(null);
+      setPreviewContent(null);
+      setShowDeleteConfirm(false);
     } catch (err) {
-      console.error('Failed to delete project file:', err);
+      console.error('Failed to delete project:', err);
     } finally {
       setDeleting(false);
     }
@@ -248,7 +188,10 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                 {projects.map((proj) => (
                   <div 
                     key={proj.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleSelectProject(proj)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectProject(proj); } }}
                     className={cn(
                       'group flex flex-col p-3 rounded-xl border text-left transition-all cursor-pointer',
                       selectedProject?.id === proj.id 
@@ -559,7 +502,7 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                                 const d = new Date(previewContent.videoMetadata.recordDate);
                                 if (isNaN(d.getTime())) return previewContent.videoMetadata.recordDate;
                                 
-                                const displayTimezone = previewContent.displayTimezone || pStore.displayTimezone;
+                                const displayTimezone = previewContent.displayTimezone || 'America/Chicago';
                                 
                                 const local = d.toLocaleString([], {
                                   timeZone: displayTimezone,
@@ -642,16 +585,6 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                     )}
                   </div>
                 )}
-                {electronAPI?.revealFile && (
-                  <button
-                    onClick={() => electronAPI.revealFile(previewContent.videoFilePath)}
-                    className="mt-3 flex items-center gap-1.5 text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-primary)] transition-colors group font-normal"
-                  >
-                    <FolderOpen className="w-3.5 h-3.5" />
-                    <span>Show in Finder</span>
-                    <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </button>
-                )}
                 {previewContent.videoMetadata?.allTags && previewContent.videoMetadata.allTags.length > 0 && (
                   <details className="mt-3 pt-3 border-t border-[var(--t-border)] group/details text-left font-normal">
                     <summary className="cursor-pointer flex items-center gap-1.5 text-[10px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] transition-colors list-none">
@@ -693,15 +626,6 @@ export function ProjectsTab({ projects, loadingProjects, setProjects, onCloseSet
                         </div>
                         <p className="text-[9px] text-[var(--t-text-muted)] font-mono break-all leading-relaxed mt-1">{df.path}</p>
                       </div>
-                      {electronAPI?.revealFile && df.path && (
-                        <button
-                          onClick={() => electronAPI.revealFile(df.path)}
-                          className="shrink-0 text-[var(--t-text-muted)]/40 hover:text-[var(--t-tertiary)] transition-colors mt-0.5"
-                          title="Show in Finder"
-                        >
-                          <FolderOpen className="w-3.5 h-3.5" />
-                        </button>
-                      )}
                     </div>
                   ))}
                 </div>
