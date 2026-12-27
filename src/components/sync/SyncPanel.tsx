@@ -15,9 +15,18 @@ interface Props {
 }
 
 export function SyncPanel({ videoRef }: Props) {
-  const { syncPanelTab, setSyncPanelTab } = useUIStore();
+  const syncPanelTab = useUIStore((s) => s.syncPanelTab);
+  const setSyncPanelTab = useUIStore((s) => s.setSyncPanelTab);
   const setStep = useUIStore((s) => s.setStep);
-  const { duration, trimStart, trimEnd, isTrimming, toggleTrimMode, syncOffset, syncPoint, syncConfirmed, setSyncConfirmed } = usePlaybackStore();
+  const duration = usePlaybackStore((s) => s.duration);
+  const trimStart = usePlaybackStore((s) => s.trimStart);
+  const trimEnd = usePlaybackStore((s) => s.trimEnd);
+  const isTrimming = usePlaybackStore((s) => s.isTrimming);
+  const toggleTrimMode = usePlaybackStore((s) => s.toggleTrimMode);
+  const syncOffset = usePlaybackStore((s) => s.syncOffset);
+  const syncPoint = usePlaybackStore((s) => s.syncPoint);
+  const syncConfirmed = usePlaybackStore((s) => s.syncConfirmed);
+  const setSyncConfirmed = usePlaybackStore((s) => s.setSyncConfirmed);
 
   return (
     <div className="space-y-6">

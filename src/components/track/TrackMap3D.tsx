@@ -34,8 +34,8 @@ const getCameraForViewMode = (mode: '3d' | 'top' | 'side') => {
   }
 };
 
-export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', fullHeight, videoRef }: Props) {
-  const { trackPoints } = useTelemetryStore();
+export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', fullHeight: _fullHeight, videoRef }: Props) {
+  const trackPoints = useTelemetryStore((s) => s.trackPoints);
   const divRef = useRef<HTMLDivElement | null>(null);
   const markerUpdateRef = useRef<number>(0);
   const prevClosestRef = useRef(-1);
@@ -59,11 +59,16 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', f
         const syncOffset = usePlaybackStore.getState().syncOffset;
         const telemetryTime = Math.max(0, activeTime - syncOffset);
 
-        let closest = 0;
-        let minDiff = Infinity;
-        for (let i = 0; i < trackPoints.length; i++) {
-          const diff = Math.abs(trackPoints[i].t - telemetryTime);
-          if (diff < minDiff) { minDiff = diff; closest = i; }
+        let lo = 0;
+        let hi = trackPoints.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (trackPoints[mid].t < telemetryTime) lo = mid + 1;
+          else hi = mid;
+        }
+        let closest = lo;
+        if (lo > 0 && Math.abs(trackPoints[lo - 1].t - telemetryTime) < Math.abs(trackPoints[lo].t - telemetryTime)) {
+          closest = lo - 1;
         }
 
         // Only restyle when the marker moves to a new point — avoids fighting user drags
@@ -85,12 +90,29 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', f
           }
         }
       }
-
-      markerUpdateRef.current = requestAnimationFrame(loop);
     };
 
-    markerUpdateRef.current = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(markerUpdateRef.current);
+    const tick = () => {
+      const playing = usePlaybackStore.getState().isPlaying;
+      loop();
+      if (!playing) {
+        markerUpdateRef.current = 0;
+        return;
+      }
+      markerUpdateRef.current = requestAnimationFrame(tick);
+    };
+
+    markerUpdateRef.current = requestAnimationFrame(tick);
+    const unsub = usePlaybackStore.subscribe((state, prev) => {
+      if (state.currentTime !== prev.currentTime || state.isPlaying !== prev.isPlaying || state.syncOffset !== prev.syncOffset) {
+        if (!state.isPlaying) loop();
+        else if (!markerUpdateRef.current) markerUpdateRef.current = requestAnimationFrame(tick);
+      }
+    });
+    return () => {
+      unsub();
+      if (markerUpdateRef.current) cancelAnimationFrame(markerUpdateRef.current);
+    };
   }, [trackPoints, videoRef]);
 
   // Initial plot rendering & view updates
@@ -170,7 +192,10 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', f
       }
     });
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      try { Plotly.purge(container); } catch { /* chart may already be gone */ }
+    };
   }, []);
 
   if (!trackPoints.length) {
@@ -182,7 +207,7 @@ export const TrackMap3D = memo(function TrackMap3D({ colorBy, viewMode = '3d', f
   }
 
   return (
-    <div style={{ width: '100%', height: fullHeight ? '100%' : '100%' }}>
+    <div style={{ width: '100%', height: '100%' }}>
       <div
         ref={divRef}
         style={{ width: '100%', height: '100%' }}
